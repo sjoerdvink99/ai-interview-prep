@@ -1,0 +1,122 @@
+import { LevelsViz } from '../../viz/foundations/LevelsViz'
+
+export const meta = {
+  title: 'Levels of automation',
+  summary: 'Automation is a set of dials and not a switch. You can turn it up for one part of a task and keep it low for another.',
+  goals: [
+    'Name the four stages of a task that can be automated',
+    'Place a system on the ten levels from no help to full automation',
+    'Explain why the deciding stage needs the most care',
+    'Describe how high automation and high control can go together',
+  ],
+  terms: [
+    ['Level of automation', 'How much of a stage the machine does, from nothing to everything.', 'Suggesting one option is level 4'],
+    ['Four stages', 'Gathering information, analyzing it, deciding, and acting.', 'Camera, detection, choice to brake, braking'],
+    ['Human control', 'How well a person can steer, stop and correct a system.', 'A camera with an automatic mode and a shutter button'],
+  ],
+  papers: ['sheridan-1978', 'parasuraman-2000', 'shneiderman-2020'],
+}
+
+Is a car with parking sensors automated? Is a car that parks itself? Most people say that the second is and the first is not. But the first one also does something by itself. It watches. The question should be which part of the work is automated, and how far.
+
+## The idea in plain words
+
+Think of a doctor's visit. Somebody gathers facts, such as your temperature. Somebody works out what they mean. Somebody decides on a treatment. Somebody carries it out.
+
+A machine could take over each of these parts, a little or completely. A thermometer gathers. A computer that marks spots on an X-ray analyzes. You may be happy with a machine for the first two and still want a doctor for the third.
+
+## Ten levels
+
+[Sheridan and Verplank (1978)](https://doi.org/10.21236/ADA057655) studied how people steer robots under the sea. They wrote down ten steps from full human control to full machine control. You can see the later wording of these steps in the figure.
+
+The important change happens around the middle. At level 5 the machine needs your yes. At level 6 it needs your no. At level 7 it has already happened.
+
+## Four dials
+
+[Parasuraman, Sheridan and Wickens (2000)](https://doi.org/10.1109/3468.844354) added a second idea. One number for a whole system is too coarse. Split the task into four stages, and give each stage its own level.
+
+1. **Gather** information
+2. **Analyze** it
+3. **Decide** what to do
+4. **Act**
+
+<LevelsViz />
+
+<Callout type="try">
+
+1. Look at the **route planner**. It gathers and analyzes almost alone, suggests one route, and leaves the driving to you.
+2. Switch to **spam filter**. Every bar is high. That is fine, because a mistake is small and you can look in the spam folder.
+3. Choose the **coding agent** and drag the last bar from 5 to 10. It now runs its code without asking. Would you still use it on your own computer?
+
+</Callout>
+
+## Which dial to turn
+
+The authors give a way to choose. First ask what the automation does to the person. Does it lower the workload? Does the person still know what is going on? Does the person keep the skill? Then ask how reliable the machine is, and what a wrong decision costs.
+
+This often leads to the same shape. Automate gathering and analyzing, and be careful with deciding and acting when the stakes are high. If the machine decides, people lose sight of why. The lesson on the [ironies of automation](#/learn/trust/ironies-of-automation) shows what follows.
+
+## Is it really one line?
+
+The ten levels suggest that more automation means less human control. [Shneiderman (2020)](https://arxiv.org/abs/2002.04087) disagrees. He draws two axes, one for automation and one for control, and aims for the corner where both are high.
+
+A phone camera is there. It sets focus, light and color by itself. You choose what to shoot, see the result before you press, and can change it afterwards. An airbag has high automation and no control, which is right because there is no time. The bad corner is a system that acts a lot and lets you do nothing about it.
+
+<Callout type="example">
+
+A bank wants AI for loan requests.
+
+| Stage | Level | Why |
+| --- | --- | --- |
+| Gather | 9 | Copying numbers from documents is dull, and errors are easy to spot |
+| Analyze | 7 | The model computes the risk and shows its main reasons |
+| Decide | 4 | It suggests, and a person decides, because a wrong no hurts someone |
+| Act | 8 | Sending the letter is routine once the decision is made |
+
+"We use AI for loans" could mean this, or it could mean level 10 everywhere. The four numbers tell you which.
+
+</Callout>
+
+<Callout type="warn">
+
+**Saying that a human is in the loop.** This can mean level 3 or level 6. At level 6 a busy person who does nothing has approved everything. Always say at which stage, at which level, and how much time the person has.
+
+</Callout>
+
+<Callout type="research">
+
+Use the four stages when you describe a system in a paper. They make two systems comparable that otherwise look very different. Newer work adapts the idea to [agents](#/learn/teams/working-with-agents), with levels named after the role that is left for the user.
+
+</Callout>
+
+<Callout type="plain">
+
+Split a task into gathering, analyzing, deciding and acting. Choose the level of automation for each. Be careful with deciding when mistakes are expensive. And remember that a well-designed system can do a lot while you stay in control.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A system will send your payment in 30 seconds unless you cancel. Which level is this, and what is the risk?
+
+<Answer>
+Level 6. The machine acts unless you say no. If you are busy or away, it counts as a yes.
+</Answer>
+</Question>
+
+<Question>
+Why is one level for a whole system not enough?
+
+<Answer>
+A system can be highly automated in one stage and not in another. A route planner gathers data alone, but you still drive.
+</Answer>
+</Question>
+
+<Question>
+Give an example of high automation with high control.
+
+<Answer>
+A phone camera. It sets everything by itself, and you choose the moment, see the result first and can change it later.
+</Answer>
+</Question>

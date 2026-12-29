@@ -1,0 +1,128 @@
+import { MachineRun } from '../../viz/MachineRun'
+
+export const meta = {
+  title: 'Nondeterminism',
+  summary: 'Let the machine guess. An NFA can be in many states at once, and it accepts if any branch accepts.',
+  plain: 'Imagine exploring a maze by sending a helper down every fork at once. Most helpers hit dead ends, but if even one reaches the exit, the maze is solved. An NFA works the same way: whenever there is a choice, it follows all options in parallel, and it says yes if any of them ends in an accept state. This makes machines much easier to write, without letting them recognize anything new.',
+  goals: [
+    'Simulate an NFA by tracking the set of active states',
+    'Compute an ε-closure',
+    'State the NFA acceptance condition: some path ends in F',
+    'Explain why NFAs are often much smaller and easier to design than DFAs',
+  ],
+  notation: [
+    ['\\delta : Q \\times \\Sigma_\\varepsilon \\to \\mathcal{P}(Q)', 'delta maps a state and a symbol-or-epsilon to a set of states', 'NFA transition function'],
+    ['\\Sigma_\\varepsilon', 'sigma epsilon', 'Σ ∪ {ε}'],
+    ['E(S)', 'epsilon closure of S', 'All states reachable from S using only ε-arrows'],
+    ['\\hat\\delta(q_0, w) \\cap F \\neq \\emptyset', 'some reached state accepts', 'NFA acceptance'],
+  ],
+  terms: [
+    ['Nondeterministic finite automaton (NFA)', 'A finite automaton that may have several arrows, or none, for the same state and symbol, and may also have arrows that read nothing.'],
+    ['Nondeterminism', 'Allowing a machine several possible next moves and counting the input as accepted if at least one sequence of choices leads to acceptance.'],
+    ['ε-arrow', 'An arrow labelled ε that the machine may follow without reading any input symbol; also called an ε-transition.'],
+    ['Branch', 'One possible sequence of choices through an NFA; a branch dies when it has no arrow to follow.'],
+    ['Active set', 'The set of all states some branch could be in after reading the input so far.'],
+    ['ε-closure', 'A set of states together with every state reachable from it by following ε-arrows only.'],
+    ['Succinctness', 'How small a description can be; NFAs are often far more succinct than equivalent DFAs.'],
+  ],
+}
+
+A **nondeterministic finite automaton** (NFA), an idea from [Rabin and Scott (1959)](https://doi.org/10.1147/rd.32.0114), relaxes two rules of a DFA:
+
+1. A state may have **zero, one or several** arrows for the same symbol.
+2. There may be **ε-arrows**: arrows labelled $\varepsilon$ that the machine may follow without reading any input.
+
+So at some moments the machine has a *choice*, and at others it has *no* move at all. The formal definition changes in only one place, the type of $\delta$. It now takes a state and either a symbol or $\varepsilon$, and returns a *set* of possible next states:
+
+$$
+\delta : Q \times \Sigma_\varepsilon \to \mathcal{P}(Q)
+$$
+
+Here $\Sigma_\varepsilon$ is shorthand for $\Sigma \cup \{\varepsilon\}$, and $\mathcal{P}(Q)$ is the power set of $Q$, the set of all its subsets (lesson 0.5). An empty result means "no arrow", and a result with several states means "a choice".
+
+## Two ways to think about it
+
+- **Guessing**: the machine magically picks the right arrow every time. It accepts if *some* sequence of guesses leads to an accept state.
+- **Parallel**: the machine splits into copies at every choice and runs all copies at once. Each copy follows one *branch*. A copy with no arrow to follow dies. The machine accepts if *any* copy ends in an accept state.
+
+The two views give the same answer. The second one also gives an algorithm: **track the set of active states**, meaning every state that some copy is in right now.
+
+The figure below runs three NFAs. Step through each one and watch several states light up at once. In "ends with ab", notice that each `a` lights up both $q_0$ and $q_1$: one copy keeps looping, the other bets that this `a` is the second-to-last symbol.
+
+<MachineRun presets={['nfa-ends-ab', 'nfa-third', 'nfa-eps']} caption="The highlighted set is every state some branch could be in. A branch with nowhere to go simply disappears. The machine accepts if at least one active state is accepting at the end." />
+
+What you should have seen: the active set grows and shrinks as copies split and die, and a wrong guess costs nothing, because some other copy made the right one. In the third machine, the start state already lights up three states before any input is read. The next section explains why.
+
+## ε-closure: following free moves
+
+An ε-arrow is a free move, so wherever a copy can go for free, it might as well already be. The **ε-closure** $E(S)$ of a set of states $S$ adds every state reachable through ε-arrows alone, possibly several in a row:
+
+$$
+E(S) = \{ q \mid q \text{ is reachable from some } s \in S \text{ by following only } \varepsilon\text{-arrows} \}
+$$
+
+$E(S)$ always contains $S$ itself (zero ε-arrows). In the third machine, `(ab)* ∪ a*`, the start state $s$ has ε-arrows to $p_0$ and $r_0$, so $E(\{s\}) = \{s, p_0, r_0\}$. Both $p_0$ and $r_0$ are accepting, which is why the empty string is accepted.
+
+Now the whole run fits in two lines. Write the input as $w = w_1 w_2 \cdots w_n$. Start with the closure of the start state. For each symbol, follow every arrow for that symbol out of every active state, collect the results, and take the closure again:
+
+$$
+S_0 = E(\{q_0\}), \qquad S_{k+1} = E\Big(\bigcup_{q \in S_k} \delta(q, w_{k+1})\Big)
+$$
+
+Read aloud: "the next active set is the ε-closure of everywhere you can get from the current set by reading the next symbol". The NFA accepts if the final set contains an accept state, $S_n \cap F \neq \emptyset$.
+
+A worked example, on the third machine with input `ab`:
+
+- $S_0 = E(\{s\}) = \{s, p_0, r_0\}$.
+- Read `a`: $p_0 \to p_1$ and $r_0 \to r_0$; $s$ has no `a`-arrow. So $S_1 = E(\{p_1, r_0\}) = \{p_1, r_0\}$.
+- Read `b`: $p_1 \to p_0$; $r_0$ has no `b`-arrow, so that copy dies. So $S_2 = \{p_0\}$.
+
+$p_0$ is accepting, so `ab` is accepted, as it should be: `ab` is in $(ab)^*$.
+
+## Why bother?
+
+Compare "ends with ab". The NFA reads like the English description: *loop on anything, then guess that this `a` is the second-to-last symbol, then expect `b`*. The DFA in lesson 1.1 has to encode that guess in its states, which is harder to see.
+
+The gap can be large. For "the third-from-last symbol is a", the NFA has 4 states while the smallest possible DFA needs 8. In general, an NFA with $n$ states can need as many as $2^n$ DFA states. The next lesson shows where that bound comes from.
+
+<Callout type="idea">
+Nondeterminism adds **no power** to finite automata: every NFA has a DFA that accepts exactly the same strings (lesson 1.3). What it adds is **succinctness**: much shorter descriptions of the same language. This split between *what* can be described (expressive power) and *how compactly* (description size) comes back again and again. [Meyer and Fischer (1971)](https://doi.org/10.1109/SWAT.1971.11) studied it as *economy of description*.
+</Callout>
+
+<Callout type="lens">
+NFAs are natural for describing what is permitted; DFAs are natural for executing it. A specification written by a person, or proposed by an LLM, is often nondeterministic: "the user may do X or Y here", without saying how a program should decide which. The runtime that enforces it should be deterministic, so it never has to search. Keeping both representations, and converting between them automatically, lets each audience read the form that suits it.
+</Callout>
+
+## Check yourself
+
+<Question>
+In the "ends with ab" NFA, what is the active set after reading just `a` from the start?
+
+<Answer>
+$\{q_0, q_1\}$. From $q_0$, the symbol `a` has two arrows: the loop back to $q_0$ and the arrow to $q_1$.
+</Answer>
+</Question>
+
+<Question>
+In the third-from-last NFA, what is the active set after reading `ab`?
+
+<Answer>
+Start at $\{q_0\}$. Reading `a` gives $\{q_0, q_1\}$. Reading `b`: $q_0 \to q_0$ and $q_1 \to q_2$, giving $\{q_0, q_2\}$.
+</Answer>
+</Question>
+
+<Question>
+An NFA has a branch that dies (no arrow for the current symbol). Does the NFA reject?
+
+<Answer>
+Not necessarily. Only that branch dies. The NFA rejects only if no branch ends in an accept state, which includes the case where every branch has died.
+</Answer>
+</Question>
+
+<Question>
+Does the `(ab)* ∪ a*` machine accept `aab`? Compute the active sets.
+
+<Answer>
+No. $S_0 = \{s, p_0, r_0\}$. Reading `a` gives $\{p_1, r_0\}$. Reading the second `a`: $p_1$ has no `a`-arrow, $r_0 \to r_0$, so $\{r_0\}$. Reading `b`: $r_0$ has no `b`-arrow, so the set becomes $\emptyset$. Every branch has died, so the NFA rejects. This matches the language: `aab` is neither in $(ab)^*$ nor in $a^*$.
+</Answer>
+</Question>

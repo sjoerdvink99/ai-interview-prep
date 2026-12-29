@@ -1,0 +1,137 @@
+import { DebateViz } from '../../viz/group-decisions/DebateViz'
+import { MajorityViz } from '../../viz/group-decisions/MajorityViz'
+
+export const meta = {
+  title: 'Majority and debate',
+  summary: 'A majority of agents can be more often right than any one of them. It works only if they are usually right and make different mistakes.',
+  goals: [
+    'Explain why a majority can beat its members',
+    'Say for which agents a majority makes things worse',
+    'Compute the chance that a majority of three is right',
+    'Describe a debate between agents and what it adds to a vote',
+  ],
+  notation: [
+    ['p', 'p', 'The chance that one agent is right'],
+    ['3p^2 - 2p^3', 'three p squared minus two p cubed', 'The chance that a majority of three agents is right'],
+  ],
+  terms: [
+    ['Majority', 'More than half of the votes.', 'Two of three'],
+    ['Independent mistakes', 'One agent being wrong tells you nothing about the others.', 'Two people who each toss a coin'],
+    ['Debate', 'Agents read the answers of the others and may change their own.', 'A meeting before the vote'],
+  ],
+}
+
+One agent is right 70% of the time. You cannot buy a better one. Can you build something better out of what you have?
+
+## The idea in plain words
+
+At a fair, visitors guess the weight of an ox. Most guesses are off, some too high and some too low. The middle of all guesses can still be very close, because many mistakes cancel out. In a contest that Francis Galton described in 1907, the middle of 787 guesses was [less than 1% off](https://galton.org/essays/1900-1911/galton-1907-vox-populi.pdf).
+
+A vote does the same with answers. If wrong agents are wrong in different ways, they rarely win together. With one model you can also vote over several samples, which is called [self-consistency](https://arxiv.org/abs/2203.11171).
+
+<MajorityViz />
+
+<Callout type="try">
+
+1. Start with agents that are right 70% of the time. Three of them reach 78%, and one agent stays at 70%.
+2. Raise the number of agents. With 15 agents the majority is right 95% of the time.
+3. Set one agent to 0.50. Now the number of agents does not matter at all.
+4. Set one agent to 0.40. A bigger team is now worse than a smaller one.
+
+</Callout>
+
+This result is more than two hundred years old. The Marquis de Condorcet published it in 1785, in a book about decisions by majority vote. Today it is called [**Condorcet's jury theorem**](https://plato.stanford.edu/entries/jury-theorems/).
+
+<Callout type="example">
+
+Three agents are each right with chance $p = 0.7$. The majority is right in two cases.
+
+- **All three are right.** $0.7^3 = 0.343$.
+- **Exactly two are right.** There are three ways to pick the wrong one, so $3 \cdot 0.7^2 \cdot 0.3 = 0.441$.
+
+Together that is $0.784$. The short formula is $3p^2 - 2p^3$.
+
+</Callout>
+
+## The two conditions
+
+**Agents must be right more often than wrong.** The jury theorem is about questions with two answers. There the mark is 50%. If your agents are below it, a vote makes the mistake more certain.
+
+**Agents must make different mistakes.** This is the hard one. Ten copies of one model with one prompt share their blind spots. The lesson on [collusion and conformity](#/learn/multi-agent/collusion) computes how fast the gain disappears. Different models, different sources and different tools can help.
+
+## From vote to debate
+
+In a vote, agents never learn from each other. One agent may have seen the key fact, and it still loses two to one. In a **debate**, agents read each other's answers and reasons first, and then answer again.
+
+<DebateViz />
+
+<Callout type="research">
+
+[Du and colleagues](https://arxiv.org/abs/2305.14325) tested this in 2023 with three copies of ChatGPT and two rounds of debate.
+
+| Test | One agent | Vote of three | Debate of three |
+| --- | --- | --- | --- |
+| Arithmetic | 67% | 69% | 82% |
+| [Grade school math](https://arxiv.org/abs/2110.14168) | 77% | 81% | 85% |
+
+These are older models and small tests. On the math test, the gap of 4 points between vote and debate is about as large as the error margin.
+
+</Callout>
+
+Look at the arithmetic row. The vote adds almost nothing, which is what you expect when three copies make the same mistakes. The debate adds more. The authors even saw cases in which every agent started wrong and the debate still found the right answer, because the agents criticized each other's reasoning.
+
+## What can go wrong in a debate
+
+Debate also removes what made the vote work. After the first round, the answers are no longer independent. An agent that sounds sure can pull the others along, even when it is wrong. In [a 2025 study](https://arxiv.org/abs/2509.05396), agents often moved from a right answer to a wrong one after reading their peers.
+
+Three habits keep a debate honest.
+
+- Let everyone answer alone first, and keep those answers.
+- Pass on the reasons and hide who said what.
+- Stop after a few rounds. In the study above, more than four rounds gave no further gain on arithmetic.
+
+<Callout type="warn">
+
+**Reading agreement as proof.** After a debate, agents agree more, and that is what a debate does. It does not mean that they are right. Look at how often they agreed in the first round, when nobody had seen the others.
+
+</Callout>
+
+<Callout type="plain">
+
+A majority beats its members if they are usually right and make different mistakes. Copies of one model share mistakes, so a plain vote adds little. A debate lets agents correct each other, and it can also spread an error.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Three agents are each right 80% of the time and make independent mistakes. How often is the majority right?
+
+<Answer>
+$3 \cdot 0.8^2 - 2 \cdot 0.8^3 = 1.92 - 1.024 = 0.896$, so about 90% of the time.
+</Answer>
+</Question>
+
+<Question>
+Your agents are right 40% of the time on yes or no questions. Would you use 3 or 15 of them in a vote?
+
+<Answer>
+Neither. Below 50%, a majority is worse than one agent, and 15 is worse than 3. Improve the agents first, for example with a tool or a better source.
+</Answer>
+</Question>
+
+<Question>
+Five copies of one model all give the same answer. How much more certain are you than with one copy?
+
+<Answer>
+Only a little. The copies share their knowledge and their blind spots, so they would also agree on a shared mistake.
+</Answer>
+</Question>
+
+<Question>
+Why should agents answer alone before a debate starts?
+
+<Answer>
+It gives you independent answers. If they talk first, they may all follow the first or loudest one, and you lose the different views that make a group useful.
+</Answer>
+</Question>

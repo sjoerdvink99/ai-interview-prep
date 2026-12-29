@@ -1,0 +1,157 @@
+import { ReboundBlockViz } from '../../viz/resources/ReboundBlockViz'
+import { ReboundViz } from '../../viz/resources/ReboundViz'
+import { Flow } from '@core/viz/Flow'
+
+export const meta = {
+  title: 'Efficiency and rebound',
+  summary: 'Each AI answer takes less energy every year, and the total still goes up, because people ask for more. The lesson ends with a checklist for every claim about AI and resources.',
+  goals: [
+    'Split a total into use per answer and number of answers',
+    'Explain the rebound effect with an example',
+    'Work out how fast use can grow before the total rises',
+    'Use a checklist to judge a published number',
+    'Measure and report the energy of your own experiments',
+  ],
+  terms: [
+    ['Intensity', 'The energy, water or carbon for one unit of work.', '0.24 Wh per prompt'],
+    ['Volume', 'The number of units of work.', 'One billion prompts a day'],
+    ['Rebound effect', 'Savings that are partly lost, because cheaper things get used more.', 'You leave an efficient lamp on for longer'],
+    ['Jevons paradox', 'A rebound so strong that the total goes up instead of down.', 'Better steam engines and more coal use'],
+    ['Agent', 'An AI program that works on a task by itself and calls the model many times.', 'A program that fixes a bug in your code'],
+  ],
+  notation: [
+    ['v = \\frac{1}{1 - g} - 1', 'v equals one divided by one minus g, minus one', 'Yearly growth in volume at which the total stays the same'],
+    ['g', 'g', 'Part of the energy per answer that is saved each year, such as 0.3 for 30%'],
+  ],
+}
+
+Two facts about Google sit side by side. The energy of its median Gemini prompt [fell 33 times](https://arxiv.org/abs/2508.15734) between May 2024 and May 2025. Its total electricity use [grew 27% in 2024 and 37% in 2025](https://sustainability.google/google-2026-environmental-report/). Both are true. This lesson shows how that works.
+
+## The idea in plain words
+
+Suppose your new car uses half the fuel per kilometer. Driving is now cheap, so you visit friends more often and move farther from work. If you drive three times as far, you burn more fuel than before.
+
+Any total is made of two parts. **Intensity** is the use for one unit of work, such as one kilometer or one answer. **Volume** is how many units there are. Multiply them and you get the total.
+
+<ReboundBlockViz />
+
+<Callout type="try">
+
+1. Look at the start position. Each answer takes half the energy and the number of answers is the same. The total is 50%.
+2. Set the answers to 2 times as many. The total is back at 100%.
+3. Set them to 3 times. The total is 150%, even though each answer is twice as efficient.
+
+</Callout>
+
+When cheaper use leads to more use, we speak of the **rebound effect**. Sometimes the extra use is larger than the whole saving. That is called the **Jevons paradox**, after the economist William Stanley Jevons. In 1865 he [wrote about coal](https://www.econlib.org/library/YPDBooks/Jevons/jvnCQ.html?chapter_num=9) that it is "wholly a confusion of ideas" to think that using it economically means using less. Better steam engines made coal useful for more things, so Britain burned more of it.
+
+## The race between saving and growth
+
+Let the energy per answer fall by a part $g$ every year. The total stays the same if the number of answers grows by exactly
+
+$$
+v = \frac{1}{1 - g} - 1
+$$
+
+If use grows faster than that, the total goes up.
+
+<Callout type="example">
+
+Suppose each answer takes 30% less energy every year. These are invented rates.
+
+- **The limit.** 1 / 0.7 − 1 ≈ 0.43. Use can grow **43% a year** before the total rises.
+- **Faster growth.** Say use grows 60% a year. Each year the total is multiplied by 0.7 × 1.6 = 1.12, so it goes up 12%.
+- **After eight years.** Each answer takes about 6% of today's energy. The total is about 2.5 times today's.
+
+</Callout>
+
+<ReboundViz />
+
+<Callout type="try">
+
+1. Look at the start position after 8 years. Energy per answer is at 0.06 times today, and the total is at 2.5 times.
+2. Lower the growth to 43%. The amber line is flat.
+3. Set the saving to 60% and the growth to 150%. This is a very fast pace, and the total only stays the same.
+4. Set the growth to 0. The total now falls as fast as the energy per answer.
+
+</Callout>
+
+AI has an extra push. A chat answer is a few hundred tokens. An **agent**, a program that works on a task by itself, can read and write hundreds of thousands of tokens for one job. When tokens get cheaper, makers design products that use more of them. The [IEA reported in 2026](https://www.iea.org/reports/key-questions-on-energy-and-ai/executive-summary) that video, reasoning and agents can take hundreds or thousands of times more energy than a simple text answer.
+
+<Callout type="warn">
+
+**Concluding that efficiency is useless.** Without it, the same growth would need far more power, water and chips. But efficiency alone does not put a limit on the total. Limits come from prices, from the grid, from laws and from choices about what is worth doing.
+
+</Callout>
+
+## Seven questions for any claim
+
+Two numbers for the same thing can differ by ten times, and often nobody is lying. Before you compare them, go through these questions.
+
+<Flow
+  nodes={[
+    { name: 'What it counts', detail: 'Only the chip, the whole server, or the whole building with idle machines? Google finds 0.24 Wh per prompt for everything and 0.10 Wh for a narrow count.' },
+    { name: 'Kind of work', detail: 'The median or the average? How long is the answer? Is it text, a picture or video? A median hides the few very large requests.' },
+    { name: 'Year and chip', detail: 'Which chip and which model? A number from 2023 says little about today.' },
+    { name: 'Method', detail: 'For carbon, location-based or market-based? For water, taken or used up, and with or without the power plant?' },
+    { name: 'What it leaves out', detail: 'Training, failed experiments, the network, your own device, the making of the chips. Leaving things out is normal. Not saying so is the problem.' },
+    { name: 'Who measured it', detail: 'Is it a real measurement or an estimate? Has someone independent checked it?' },
+    { name: 'Per unit or total', detail: 'Is the claim about one answer or about all of them? The two can move in opposite directions.' },
+  ]}
+  caption="Seven questions to ask before you trust or compare a number."
+/>
+
+## Measuring your own work
+
+As a researcher, you can report better numbers than most published ones. [Henderson et al. (2020)](https://arxiv.org/abs/2002.05651) give a framework for this.
+
+- **Read the power.** The command `nvidia-smi --query-gpu=power.draw --format=csv -l 1` prints the power of each GPU every second. Add up the seconds and you have joules. This counts only the GPUs, so say so.
+- **Use a tool.** [CodeCarbon](https://codecarbon.io/) logs energy while your program runs and turns it into carbon. Treat the carbon as an estimate.
+- **Report the basics.** Give the GPU-hours, the type of GPU, the region and the PUE you assumed. Say whether the number includes your earlier experiments, which often use several times more.
+- **Put energy first.** Energy is measured. Carbon depends on choices, and a reader can redo it from your energy and your region.
+
+<Callout type="field">
+
+Reporting is becoming normal. In the EU, larger data centers must send their energy and water use to a [European database](https://energy.ec.europa.eu/topics/energy-efficiency/energy-efficiency-targets-directive-and-rules/energy-efficiency-directive/energy-performance-data-centres_en). Makers of general AI models must [document the energy use](https://artificialintelligenceact.eu/annex/11/) of their models. Projects such as the [AI Energy Score](https://huggingface.github.io/AIEnergyScore/) compare models on the same tasks and the same hardware.
+
+</Callout>
+
+<Callout type="plain">
+
+A total is the use per answer times the number of answers. Answers get cheaper, people ask for more of them, and the total can still rise. When you read a number, first find out what it counts.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+The energy per query falls 40% a year. How fast can the number of queries grow before the total rises?
+
+<Answer>
+1 / (1 − 0.4) − 1 ≈ 0.67, so 67% a year. If use grows faster, the total goes up.
+</Answer>
+</Question>
+
+<Question>
+One paper reports 0.1 Wh for a text query and another reports 3 Wh. Give three reasons why both can be right.
+
+<Answer>
+One may count only the chip and the other the whole building. One may use a short question and the other a long answer. One may use a new, busy server and the other an old server with few users.
+</Answer>
+</Question>
+
+<Question>
+Energy per token falls 30% a year. Tokens per task grow 50% a year and the number of tasks grows 20% a year. What happens to the total?
+
+<Answer>
+Volume is multiplied by 1.5 × 1.2 = 1.8 a year. The total is multiplied by 0.7 × 1.8 = 1.26. It rises 26% a year and doubles in about three years.
+</Answer>
+</Question>
+
+<Question>
+You trained a model on 8 GPUs that drew 550 W each on average, for 30 hours. What do you report?
+
+<Answer>
+The GPUs used 8 × 0.55 kW × 30 h = 132 kWh. Say that this counts only the GPUs. Add the 240 GPU-hours, the type of GPU and the region. Say whether earlier experiments are included. If you give carbon, name the grid value you used.
+</Answer>
+</Question>

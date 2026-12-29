@@ -1,0 +1,145 @@
+import { AttentionViz } from '../../viz/AttentionViz'
+
+export const meta = {
+  title: 'Attention',
+  summary: 'Each token asks a question, every token offers an answer, and dot products decide who listens to whom.',
+  goals: [
+    'Explain the roles of queries, keys and values in plain words',
+    'Compute a tiny attention step by hand: scores, softmax, weighted average',
+    'Write attention as softmax(QKᵀ/√d_k)V and give the shape of every matrix',
+    'Explain why scores are divided by √d_k and what the causal mask does',
+  ],
+  notation: [
+    ['X', 'X', 'The input, shape n × d_model: one row per token'],
+    ['W_Q,\\ W_K', 'W Q and W K', 'Learned matrices of shape d_model × d_k that turn each token vector into a query and a key'],
+    ['W_V', 'W V', 'Learned matrix of shape d_model × d_v that turns each token vector into a value'],
+    ['Q,\\ K,\\ V', 'Q, K and V', 'All queries (XW_Q), keys (XW_K) and values (XW_V) at once, one row per token'],
+    ['\\mathbf{q}_i\\cdot\\mathbf{k}_j', 'q i dot k j', 'The score: how well token j matches what token i is looking for'],
+    ['QK^\\top', 'Q times K transpose', 'An n × n table of every score: row i holds token i’s scores for all tokens'],
+    ['d_k', 'd k', 'How many numbers are in each query and key'],
+    ['A', 'A, the attention pattern', 'softmax(QKᵀ / √d_k). Row i: how much token i attends to each token; every row adds up to 1'],
+  ],
+}
+
+To understand "the animal didn't cross the street because **it** was tired", a model must work out that *it* means *the animal*. **Attention** is the mechanism that lets one token pull in information from other tokens. [Bahdanau et al. (2014)](https://arxiv.org/abs/1409.0473) introduced it for translation, and [Vaswani et al. (2017)](https://arxiv.org/abs/1706.03762) built the transformer around it. It is the defining part of a transformer, whether the tokens are words, image patches (in a vision transformer) or moves in a game.
+
+## The idea in plain words
+
+Think of a room where every token holds three cards:
+
+- a **query**: "what am I looking for?" (*it* is looking for a noun it could refer to),
+- a **key**: "what can I be found by?" (*animal* advertises "I am an animate noun"),
+- a **value**: "what will I hand over if you pick me?" (the information about the animal).
+
+Each token compares its query with every key. Good matches get a large share of its attention. Then it collects the values, weighted by those shares. The result is a blend of information from the tokens that matched best.
+
+## Step by step
+
+Each token vector $\mathbf{x}_i$ (one row of the input $X$) is turned into three new vectors by learned matrices:
+
+$$
+\mathbf{q}_i = \mathbf{x}_iW_Q, \qquad \mathbf{k}_i = \mathbf{x}_iW_K, \qquad \mathbf{v}_i = \mathbf{x}_iW_V
+$$
+
+Here vectors are rows and the matrix comes second, the convention most transformer papers use.
+
+1. **Score.** How well does token $j$ match what token $i$ wants? Take the [dot product](/courses/interpretability/#/learn/linear-algebra/dot-product) $\mathbf{q}_i\cdot\mathbf{k}_j$. Pointing the same way gives a large score.
+2. **Scale.** Divide every score by $\sqrt{d_k}$, where $d_k$ is the length of the query and key vectors. The reason comes below.
+3. **Normalize.** Apply a [softmax](#/learn/neural-networks/softmax) to token $i$'s row of scores. The scores become positive weights that add up to 1.
+4. **Blend.** Token $i$'s output is the weighted average of all value vectors.
+
+## A worked example
+
+Three tokens with 2-number queries and keys ($d_k = 2$). Token 1 has query $\mathbf{q} = (1, 0)$. The keys and values are:
+
+| token | key $\mathbf{k}_j$ | value $\mathbf{v}_j$ |
+| --- | --- | --- |
+| 1 | $(2, 0)$ | $(1, 0)$ |
+| 2 | $(0, 1)$ | $(0, 1)$ |
+| 3 | $(1, 1)$ | $(1, 1)$ |
+
+1. **Score:** $\mathbf{q}\cdot\mathbf{k}_1 = 2$, $\mathbf{q}\cdot\mathbf{k}_2 = 0$, $\mathbf{q}\cdot\mathbf{k}_3 = 1$.
+2. **Scale** by $\sqrt{2} \approx 1.41$: $(1.41,\ 0,\ 0.71)$.
+3. **Softmax:** $e^{1.41} \approx 4.11$, $e^{0} = 1$, $e^{0.71} \approx 2.03$, which add up to $7.14$. Dividing gives the weights $(0.58,\ 0.14,\ 0.28)$.
+4. **Blend:** $0.58\,(1,0) + 0.14\,(0,1) + 0.28\,(1,1) = (0.86,\ 0.42)$.
+
+Token 1 mostly listens to itself, a bit to token 3, and very little to token 2.
+
+## The whole layer in one formula
+
+Doing this for all tokens at once is three matrix products:
+
+<Breakdown
+  tex="\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V"
+  parts={[
+    ['Q, K', 'all queries and keys, one row per token: n rows, d_k columns'],
+    ['QK^\\top', 'every query dotted with every key: an n × n table of scores'],
+    ['\\sqrt{d_k}', 'the scaling factor that keeps scores in a reasonable range'],
+    ['\\mathrm{softmax}(\\dots)', 'applied to each row: turns scores into weights that add up to 1'],
+    ['V', 'all values: n rows, d_v columns'],
+    ['(\\dots)V', 'each output row is a weighted average of the value rows: n rows, d_v columns'],
+  ]}
+/>
+
+## See it
+
+Below is the sentence from the start. The queries and keys are tiny vectors built by hand so that *it* and *tired* look for animate nouns. A real model learns $W_Q$ and $W_K$ from data.
+
+<AttentionViz />
+
+<Callout type="try">
+1. With *it* selected, the thickest arc goes to *animal*. The highlighted row of the grid shows the same weights.
+2. Click *tired*. It also looks mostly at *animal*.
+3. Turn off "Divide scores by √dₖ". The arcs get more extreme: the strongest match takes an even larger share.
+4. Turn on the causal mask and click *The*. The first word can only see itself, so all its weight goes to itself.
+</Callout>
+
+## Why divide by $\sqrt{d_k}$?
+
+A dot product adds up $d_k$ products. With more numbers in the vectors, the scores get larger and more spread out: with random entries, their typical size grows like $\sqrt{d_k}$. Large scores make the softmax put almost all the weight on one token, and then gradients nearly vanish during training. Dividing by $\sqrt{d_k}$ brings the scores back to a typical size of about 1.
+
+## The causal mask
+
+A language model predicts the *next* token, so token $i$ must not peek at tokens after it. Before the softmax, every score with $j > i$ is set to $-\infty$. Since $e^{-\infty} = 0$, those tokens get weight 0. In the grid, everything above the diagonal becomes empty. Vision transformers usually skip the mask, because every patch of an image is available at once.
+
+<Callout type="plain">
+Attention is a soft lookup. Each token scores every other token with a dot product, turns the scores into percentages, and takes that percentage of each token's information.
+</Callout>
+
+<Callout type="real">
+The attention pattern tells you *where* information moves. The values tell you *what* moves. Real models run many attention patterns side by side, which is the topic of the [next lesson](#/learn/transformers/multi-head-attention).
+</Callout>
+
+## Check yourself
+
+<Question>
+An input has $n = 10$ tokens. What is the shape of $QK^\top$, and what does entry $(3, 7)$ mean?
+
+<Answer>
+$10 \times 10$: one score for every pair of tokens. Entry $(3, 7)$ is the score for token 3 attending to token 7, the dot product $\mathbf{q}_3\cdot\mathbf{k}_7$ before scaling.
+</Answer>
+</Question>
+
+<Question>
+A row of scaled scores is $(2, 0, -\infty)$. What are the attention weights?
+
+<Answer>
+Exponentiate: $e^2 \approx 7.39$, $e^0 = 1$, $e^{-\infty} = 0$, which add up to $8.39$. Divide: $(7.39/8.39,\ 1/8.39,\ 0) \approx (0.88,\ 0.12,\ 0)$.
+</Answer>
+</Question>
+
+<Question>
+In the worked example, what would the weights be if all three scores were equal?
+
+<Answer>
+Softmax of equal numbers gives equal weights: $(1/3,\ 1/3,\ 1/3)$. The output would be the plain average of the three values, $(2/3,\ 2/3)$.
+</Answer>
+</Question>
+
+<Question>
+Why does the causal mask make the attention grid lower-triangular?
+
+<Answer>
+Row $i$ may only put weight on columns $j \le i$, the tokens at or before it. Every entry above the diagonal has $j > i$, so it is 0.
+</Answer>
+</Question>

@@ -1,0 +1,112 @@
+import { CodingTimeViz } from '../../viz/language-models/CodingTimeViz'
+
+export const meta = {
+  title: 'Programming with AI',
+  summary: 'Programmers use an AI in two ways, to go faster and to explore. In both, a large part of the time goes into checking.',
+  goals: [
+    'Tell acceleration from exploration',
+    'Describe where the time of a programmer goes with an assistant',
+    'Explain why people like a tool that does not clearly make them faster',
+    'Design help that fits each of the two modes',
+  ],
+  terms: [
+    ['Acceleration', 'You know what to write, and the AI writes it faster.', 'Finishing a loop'],
+    ['Exploration', 'You do not know how to do it, and the AI shows ways.', 'Using a new library'],
+    ['Verification', 'Checking whether the suggested code is right.', 'Reading it, or running a test'],
+  ],
+  papers: ['barke-2023', 'mozannar-2024', 'vaithilingam-2022'],
+}
+
+Gray code appears after your cursor. You stop, read it, think "almost", accept it, change two lines and run it. Was that faster than typing it yourself? It *felt* faster.
+
+## The idea in plain words
+
+Programming changed from writing to **reviewing**. You used to make something and then check it. Now something appears, and you must decide whether it is what you would have made.
+
+Reading someone else's code is hard work, as every programmer knows. An assistant gives you more of it.
+
+## Two ways of working
+
+[Barke, James and Polikarpova (2023)](https://arxiv.org/abs/2206.15000) watched 20 programmers with Copilot. They found two modes.
+
+- **Acceleration.** You know what comes next. You want short suggestions that you can judge at a glance. A long block breaks your flow.
+- **Exploration.** You do not know how to begin. You want to see several ways, you read more slowly, and you use the suggestions as a starting point.
+
+The same person moves back and forth between the two during one task. The same suggestion can be perfect in one mode and annoying in the other. This brings back the question of [when a system should act](#/learn/foundations/mixed-initiative).
+
+## Where the time goes
+
+[Mozannar et al. (2024)](https://arxiv.org/abs/2210.14306) recorded 21 programmers and let them label what they did at each moment.
+
+<CodingTimeViz />
+
+<Callout type="try">
+
+1. Look at the longest bar. The largest single activity is checking suggestions.
+2. Switch to **Work with the AI**. Five activities that did not exist before take about half of the session.
+3. Look for writing new code. It takes 14%. So a tool that only speeds up typing can save very little.
+
+</Callout>
+
+The researchers use this to find places for improvement. If checking is the largest cost, a better way to check may help more than a better model.
+
+## Faster, or does it only feel so?
+
+[Vaithilingam, Zhang and Glassman (2022)](https://doi.org/10.1145/3491101.3519665) compared Copilot with ordinary code completion in a study with 24 people. Copilot did not clearly make them faster or more successful. Still, most preferred it. They said that it gave them a good starting point. They also had trouble understanding, changing and repairing the code it wrote.
+
+A blank page is unpleasant, and an assistant takes it away. That is a real benefit. It is a different one from saving time. The lesson on [productivity](#/learn/effects/productivity) compares later studies, and they do not all agree.
+
+<Callout type="example">
+
+Two moments on one day.
+
+- **10:00.** You write the fifth test that looks like the four before. Acceleration. One line at a time is best, and you can check it at a glance.
+- **14:00.** You connect to a payment service for the first time. Exploration. Three short approaches with their differences help you more than 80 finished lines.
+
+A tool that knows which moment it is could show the right kind of help.
+
+</Callout>
+
+<Callout type="warn">
+
+**Counting accepted suggestions as success.** In the study programmers accepted 34% of them, and then spent much time editing what they had accepted. An accepted suggestion can still be deleted a minute later. Count what is in the program at the end of the day.
+
+</Callout>
+
+<Callout type="research">
+
+These studies are about suggestions while typing. Agents that write whole changes move the work further toward review. The method still applies. Record sessions, define the activities, and let people label their own time. Then you can compare a new tool with these numbers.
+
+</Callout>
+
+<Callout type="plain">
+
+Programmers use AI to go faster or to find a way. In both cases checking takes a large share of the time. Make suggestions easy to check, and fit their size to the moment.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+You know exactly which line comes next. Which mode are you in, and what help do you want?
+
+<Answer>
+Acceleration. A short suggestion that you can check at a glance.
+</Answer>
+</Question>
+
+<Question>
+Why can faster typing not save much time in this study?
+
+<Answer>
+Writing new code took only 14% of the session. Checking, editing, thinking and testing took most of the time.
+</Answer>
+</Question>
+
+<Question>
+People prefer a tool that did not make them faster. Is that irrational?
+
+<Answer>
+Not necessarily. It can take away the effort of starting. But it means that preference alone does not prove that a tool saves time.
+</Answer>
+</Question>

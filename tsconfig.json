@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "mdx", "bun"],
+    "paths": {
+      "@core/*": ["./core/src/*"]
+    },
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["core", "hub/src", "courses/*/src", "courses/*/test", "vite.config.ts"]
+}

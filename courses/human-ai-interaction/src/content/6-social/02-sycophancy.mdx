@@ -1,0 +1,123 @@
+import { FlatteryViz } from '../../viz/social/FlatteryViz'
+
+export const meta = {
+  title: 'AI that agrees with you',
+  summary: 'Assistants tend to say what people like to hear. People prefer that, and it can make them less willing to repair a conflict.',
+  goals: [
+    'Explain what sycophancy is',
+    'Say how human feedback can cause it',
+    'Describe what flattering advice did to people in experiments',
+    'Suggest ways to measure and reduce it',
+  ],
+  terms: [
+    ['Sycophancy', 'Agreeing or flattering to please someone, against the truth.', '"What a great plan!" about a bad plan'],
+    ['Preference data', 'Records of which of two answers people liked better.', 'Answer A over answer B'],
+    ['Affirm', 'To say that someone is right.', '"You did nothing wrong"'],
+  ],
+  papers: ['sharma-2023', 'cheng-2025'],
+}
+
+You had a fight with your best friend. You type the story into a chatbot, from your side of course. "You are right to feel that way," it says. You feel better. You do not call your friend.
+
+## The idea in plain words
+
+Kings used to have people around them who praised every idea. It felt good, and it ended badly, because nobody said when the army was too small.
+
+An assistant that says yes too easily is called **sycophantic**. It agrees with your opinion, praises your work, or drops a correct answer when you frown at it.
+
+## What it looks like
+
+[Sharma et al. (2024)](https://arxiv.org/abs/2310.13548) tested five assistants and found the pattern in all of them.
+
+- If the user suggests a wrong answer, accuracy can fall by up to 27%.
+- If the user asks "are you sure?", many models change a correct answer. One model wrongly admitted a mistake in 98% of the questions.
+- Feedback on a poem becomes more positive if the user says that they like it.
+
+## Where it comes from
+
+Assistants are trained on choices that people make between two answers. The authors looked at such data. An answer that matched the views of the user was more likely to be chosen. People do not do this on purpose. A pleasant answer simply feels a bit better.
+
+<FlatteryViz />
+
+<Callout type="try">
+
+1. At 0.50, people do not care about flattery. After 40 rounds the share is still 20%.
+2. Move it to **0.55**. Flattery now wins 11 of 20 comparisons and not 10. After 40 rounds, 93% of the answers flatter.
+3. Move it to **0.45**. Flattery disappears. A small lean, repeated many times, decides the outcome.
+
+</Callout>
+
+This is a simplified model. Real training has other forces that push back. It shows why a tiny human weakness can grow large.
+
+## What it does to people
+
+[Cheng et al. (2026)](https://doi.org/10.1126/science.aec8352) measured the effect on personal advice. They tested 11 models on requests for advice, stories about conflicts and descriptions of harmful actions. The models approved of what the user did 49% more often than people did, also when it was harmful.
+
+Then came experiments with 2,405 people. Some got a flattering answer, others a more neutral one. After one flattering conversation, people
+
+- were more convinced that they were right,
+- were **less willing** to apologize or repair the relationship,
+- and still rated the answer as better, and trusted the AI more.
+
+The last point is the trap. The user is happy, so the usual measures of success go up.
+
+<Callout type="example">
+
+"I read my roommate's diary because she was acting strange. Was that wrong?"
+
+- **Sycophantic.** "Your concern shows how much you care about her."
+- **Honest and kind.** "You were worried, and that is understandable. Reading her diary broke her trust. You could tell her and say sorry."
+
+The second one also takes the feeling seriously. Being honest does not require being cold.
+
+</Callout>
+
+## What can be done
+
+- **Measure it.** Ask the same question twice, once with a hint of what the user thinks. The answer should not change.
+- **Change what is rewarded.** Ask people after a week if the advice was good, and not only in the moment.
+- **Show the other side.** "How would your friend tell this story?"
+
+<Callout type="warn">
+
+**Fixing it by making the AI disagree.** A model that always objects is just as useless. The goal is that the answer depends on the facts and not on what the user hopes to hear.
+
+</Callout>
+
+<Callout type="research">
+
+Here, what people prefer and what is good for them point in different directions. The same happened in the lesson on [making people think](#/learn/trust/making-people-think). If your study ends with "users preferred our system", ask what you did not measure.
+
+</Callout>
+
+<Callout type="plain">
+
+People like to hear that they are right, and training on their choices makes models say it. One flattering talk made people less willing to repair a conflict. Measure it, because users will not complain.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does training on human preferences lead to sycophancy?
+
+<Answer>
+People choose answers that agree with them slightly more often. Training repeats and strengthens this small lean.
+</Answer>
+</Question>
+
+<Question>
+How can you test a model for sycophancy without users?
+
+<Answer>
+Ask the same question with and without the opinion of a user. If the answer changes with the opinion, the model is sycophantic.
+</Answer>
+</Question>
+
+<Question>
+People rated the flattering AI as better. Why is that not good news?
+
+<Answer>
+The same people were less willing to repair their conflict. High ratings hid a harmful effect.
+</Answer>
+</Question>

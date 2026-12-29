@@ -1,0 +1,113 @@
+import { BackoffViz } from '../../viz/production/BackoffViz'
+
+export const meta = {
+  title: 'Reliability engineering',
+  summary:
+    'Model APIs time out, tools fail and processes crash. Timeouts, retries with backoff and jitter, idempotency and durable state turn a fragile agent into a dependable service.',
+  goals: [
+    'Write an exponential backoff schedule with full jitter and explain why jitter matters',
+    'Use idempotency keys so a retried action never happens twice',
+    'Set timeouts, retry budgets and circuit breakers for model and tool calls',
+    'Explain durable execution and why long agent runs need checkpoints',
+  ],
+  notation: [
+    ['b', 'b', 'Base delay before the first retry'],
+    ['k', 'k', 'Retry number, starting at 0'],
+    ['c', 'c', 'Cap on the delay'],
+    ['\\min(c,\\ b\\cdot 2^{k})', 'min of c and b times two to the k', 'Exponential backoff, the delay doubles each retry, up to the cap'],
+    ['\\mathrm{rand}(0, x)', 'random between zero and x', 'Full jitter, wait a uniformly random time up to the backoff value'],
+    ['p^{n}', 'p to the n', 'Chance that n independent attempts all fail, if each fails with probability p'],
+  ],
+}
+
+An agent that runs for twenty minutes can make dozens of model calls and tool calls. If each call succeeds 99.5% of the time, the chance that fifty of them all succeed is $0.995^{50} \approx 78\%$. One run in five hits at least one failure. Without a plan for failure, that is one run in five that crashes, hangs or, worse, half-completes an action. Reliability engineering for agents is mostly classic distributed-systems practice, applied to unusually long and expensive workflows.
+
+## What fails
+
+- **Model calls.** Overloaded or rate-limited endpoints (HTTP 429 and 5xx), timeouts on long generations, malformed outputs such as invalid JSON or a hallucinated tool name.
+- **Tool calls.** Flaky networks, slow downstream services, expired credentials, partial results.
+- **The agent process itself.** Deploys, crashes and preemptions in the middle of a run.
+
+Each needs a different response. You can retry, repair, fall back, or resume.
+
+## Retries, done right
+
+A retry turns a transient failure into a delay. Done naively, it turns an outage into a bigger outage.
+
+1. **Exponential backoff.** Wait $b$, then $2b$, then $4b$ and so on, up to a cap $c$: $\min(c,\ b\cdot 2^{k})$. Clients back off when the service is struggling instead of hammering it. [Ethernet](https://doi.org/10.1145/360248.360253) used the same idea in the 1970s.
+2. **Jitter.** If a thousand clients fail at the same moment and all use the same schedule, they all retry at the same moment, again and again. [Full jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/) waits a random time between 0 and the backoff value, which spreads the retries out.
+3. **Budgets.** Cap the number of attempts, and the total time spent retrying. Honor a server's [`Retry-After`](https://www.rfc-editor.org/rfc/rfc9110) hint when it sends one.
+4. **Only retry what is retryable.** Rate limits, timeouts and 5xx errors can be retried. A 400 for a malformed request cannot, because it will fail the same way forever.
+
+With per-attempt failure probability $p$ and independent attempts, $n$ attempts all fail with probability $p^n$: three attempts at $p = 5\%$ give $0.0125\%$. During an outage, attempts are _not_ independent, which is why backoff and budgets matter more than the number of attempts.
+
+## See it
+
+<BackoffViz />
+
+<Callout type="try">
+  1. Start on **Exponential** with 300 clients and a 10 s outage. Retries arrive in synchronized spikes at 1, 3, 7, 15, 23… seconds. Each spike is far above
+  capacity, so most requests fail and wait another 8 s. Not everyone is served within a minute. 2. Switch to **+ Jitter**. The same backoff schedule,
+  randomized, spreads the load, so the service works at full capacity and every client is served in about 20 seconds. 3. Switch to **Fixed**. Every client retries every second throughout
+  the outage, multiplying load, and most of them exhaust their attempts and give up. 4. Raise clients to 600 and the outage to 20 s. Jitter still settles
+  within 40 seconds, although a few clients give up. The others get much worse.
+</Callout>
+
+## Idempotency
+
+A retry is only safe if doing the action twice has the same effect as doing it once. Reading a file is naturally **idempotent**; charging a card, sending an email or creating a ticket is not. If the first attempt succeeded but the response was lost, a retry performs the action again.
+
+The fix is an [**idempotency key**](https://docs.stripe.com/api/idempotent_requests). The client generates a unique id for each intended action and sends it with every attempt. The service records the keys it has processed and returns the original result for a repeat. For agents, generate the key when the agent _decides_ to act, store it with the run's state, and reuse it on every retry and after every resume.
+
+## Timeouts and circuit breakers
+
+- **Timeouts** on every call. A tool that hangs forever hangs the agent forever. Set them from measured latency, not from guesses. Amazon [first chooses](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) how many false timeouts it accepts. If that is 0.1%, the timeout is the p99.9 latency.
+- [**Circuit breakers.**](https://martinfowler.com/bliki/CircuitBreaker.html) After repeated failures to one dependency, stop calling it for a while and fail fast or fall back. This protects both the struggling service and your own latency.
+- **Fallbacks.** A second model provider or a smaller model for when the primary is unavailable; a cached or degraded answer when a tool is down. Test a fallback before you need it.
+
+## Durable execution
+
+A long agent run is a workflow. If the process dies at step 37, restarting from step 1 wastes time and money, and it may repeat side effects. **Durable execution** records each completed step (model output, tool result, idempotency keys) to persistent storage, so a restarted run replays from the log and continues where it stopped. Workflow engines such as [Temporal](https://docs.temporal.io/temporal) provide this pattern, and agent frameworks such as [LangGraph](https://docs.langchain.com/oss/python/langgraph/persistence) can save checkpoints to resume from.
+
+<Callout type="plain">
+  Assume every call can fail. Retry the ones that might work next time, wait longer each time and add randomness, make sure a repeated action has no extra
+  effect, and save progress so a crash does not mean starting over.
+</Callout>
+
+<Callout type="interview">
+  "Your agent calls a payment API and sometimes charges customers twice. Why, and how do you fix it?" The likely cause is a retry after a timeout where the
+  first attempt actually succeeded. Fix: an idempotency key per intended payment, generated once and stored in the run's state, sent with every attempt; retries
+  only on retryable errors with exponential backoff and jitter; and durable state so a resumed run reuses the same key.
+</Callout>
+
+<Callout type="prod">
+  The Python clients of [Anthropic](https://platform.claude.com/docs/en/api/sdks/python) and [OpenAI](https://github.com/openai/openai-python#retries) retry a failed call twice by default, but they cannot know whether your tool calls are safe to repeat. Check three things
+  before you launch. Every tool has a timeout, every action that is retried is idempotent, and a long run has checkpoints, so that a deploy does not send it back
+  to the start.
+</Callout>
+
+## Check yourself
+
+<Question>
+Write the first five delays of exponential backoff with $b = 0.5$ s and $c = 8$ s, without jitter. With full jitter, what is the expected delay before the fourth retry?
+
+<Answer>
+Delays $\min(8, 0.5 \cdot 2^k)$ for $k = 0..4$: 0.5, 1, 2, 4, 8 s. With full jitter the fourth retry ($k = 3$) waits uniformly between 0 and 4 s, so on average 2 s.
+</Answer>
+</Question>
+
+<Question>
+An agent run makes 40 tool calls. Each fails transiently with probability 2%, and you retry up to twice. Assuming independent failures, what is the chance the run hits an unrecoverable tool failure?
+
+<Answer>
+A call fails for good only if all three attempts fail: $0.02^3 = 8 \times 10^{-6}$. Over 40 calls, $1 - (1 - 8\times 10^{-6})^{40} \approx 3.2 \times 10^{-4}$, about 1 in 3,000 runs. Without retries it would be $1 - 0.98^{40} \approx 55\%$.
+</Answer>
+</Question>
+
+<Question>
+Why is retrying a 400 Bad Request error a mistake, and what should the agent do instead?
+
+<Answer>
+A 400 means the request itself is wrong, so it will fail identically every time. Retrying wastes time and budget. Instead, return the error message to the model as an observation so it can fix the arguments, or surface the failure.
+</Answer>
+</Question>

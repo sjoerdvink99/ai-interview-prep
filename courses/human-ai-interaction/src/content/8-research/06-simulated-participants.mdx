@@ -1,0 +1,114 @@
+import { SimulationViz } from '../../viz/research/SimulationViz'
+
+export const meta = {
+  title: 'Can a model stand in for people?',
+  summary: 'Language models can answer surveys and play participants. This can help you prepare a study. It cannot replace the people that the study is about.',
+  goals: [
+    'Describe how well simulations match real answers',
+    'Name what is lost when models replace participants',
+    'Choose tasks where simulated people are useful',
+    'Report the use of simulated participants honestly',
+  ],
+  terms: [
+    ['Simulated participant', 'A model that is asked to answer like a person.', '"Answer as a nurse of 45"'],
+    ['Test and retest', 'Asking the same people again later.', 'The same survey after two weeks'],
+    ['Representation', 'The people a study is about are present in it.', 'Patients in a study on patients'],
+  ],
+  papers: ['park-2023', 'park-2024', 'agnew-2024', 'kapania-2025'],
+}
+
+Your study needs 200 nurses. Finding them takes four months. A language model offers to be 200 nurses by this afternoon. It never gets tired, it costs a few euros, and its answers sound right. Why not?
+
+## The idea in plain words
+
+A flight simulator is very useful. Pilots practice in it, and engineers try ideas. But nobody would put passengers on a new plane that has flown only in the simulator. The simulator knows what we already know about planes. It cannot show us what we did not know.
+
+A model that plays a person is such a simulator. It was trained on what people wrote. You can use it to practice. You cannot use it to discover what nobody wrote down.
+
+## How good is it?
+
+[Park et al. (2023)](https://arxiv.org/abs/2304.03442) made the idea famous. They put 25 simulated people into a small game world. The characters made plans, talked and remembered. One was given the wish to hold a party. The others heard about it, invited each other and came. It was *believable*. The paper did not claim that real people would do the same.
+
+The next study asked how *accurate* it can be. [Park et al. (2024)](https://arxiv.org/abs/2411.10109) interviewed 1,052 real people for a simulation of each of them, and then compared the answers in a large survey.
+
+<SimulationViz />
+
+<Callout type="try">
+
+1. Read the first bar. With only some facts about a person, the simulation gave the right answer 60% of the time.
+2. With a long interview or survey it rises to 69%, and with both to 73%.
+3. Switch to **Compared with the person**. People do not always repeat their own answers after two weeks. Measured against that, the best simulation reaches 92%.
+
+</Callout>
+
+This is impressive. Look at what it needed. The good versions came from hours of real talk with the real people. The cheap version, a few facts and a prompt, was much weaker. That is also the easiest version to make.
+
+## What is lost
+
+[Agnew et al. (2024)](https://arxiv.org/abs/2401.08572) looked at proposals to replace participants. They argue that these clash with the reasons for having participants at all. People take part so that they are **represented**, **included** and **understood**. A model gives you data about a group without giving the group a voice.
+
+[Kapania et al. (2025)](https://arxiv.org/abs/2409.19430) let 19 researchers who do interviews try a model as participant. At first the answers looked surprisingly good. After a while the researchers noticed what was missing. The stories were smooth and general. There was no body, no place, no surprise. And nobody had agreed to speak for the group.
+
+## When it helps
+
+| Use | Good idea? |
+| --- | --- |
+| Test your survey for unclear questions | Yes |
+| Practice an interview | Yes |
+| Find bugs in a system before people use it | Yes |
+| Guess which of ten ideas is worth a real study | With care |
+| Report results about a group of people | No |
+| Learn about groups that rarely write online | No, and here it is most tempting |
+
+<Callout type="example">
+
+You plan a study on how farmers use an advice app.
+
+- **Before.** Let a model play ten farmers. You find that question 4 has two meanings and that the app crashes on long names. This saves you a day in the field.
+- **The study.** You talk to 15 farmers. One tells you that they never use the app outdoors, because they wear gloves. No model said that.
+
+</Callout>
+
+<Callout type="warn">
+
+**Reading a smooth answer as a true one.** A model gives you what is typical. Real groups contain people who are not typical, and they are often the reason for the study.
+
+</Callout>
+
+<Callout type="research">
+
+If you use simulated people, say so in the method, name the model and the prompt, and compare with real answers for at least a part. Never write "participants" when you mean a model. And ask who would object if they knew that a model had spoken for them.
+
+</Callout>
+
+<Callout type="plain">
+
+Simulated people are good for practice. With rich data about real people they can match many survey answers. They cannot surprise you with something new, and they cannot give anyone a voice.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why compare a simulation with the same person two weeks later?
+
+<Answer>
+People do not always repeat their own answers. That sets a fair upper limit for what a simulation can reach.
+</Answer>
+</Question>
+
+<Question>
+Name one good and one bad use of simulated participants.
+
+<Answer>
+Good is testing whether survey questions are clear. Bad is reporting what a group thinks without asking the group.
+</Answer>
+</Question>
+
+<Question>
+The answers of a model sound just like real interviews. Why is that not enough?
+
+<Answer>
+It repeats what is typical in text that already exists. You cannot tell from the sound whether it is true for the people you study.
+</Answer>
+</Question>

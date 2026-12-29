@@ -1,0 +1,202 @@
+import { SemanticsViz } from '../../viz/SemanticsViz'
+
+export const meta = {
+  title: 'Operational semantics',
+  summary: 'Define what programs mean with inference rules. Evaluating a program means building a proof tree.',
+  plain: 'Operational semantics pins down what a program means by writing down, one rule per construct, how it is run. Each rule reads like a line in a recipe: to work out a sum, first work out both parts, then add them. Running a program then amounts to stacking these rules into a tree that shows every step of the calculation. That tree is also a proof that the answer is right.',
+  terms: [
+    ['semantics', 'The meaning of programs, as opposed to their syntax, which is only their form.'],
+    ['operational semantics', 'A way of defining meaning by giving rules for how a program is evaluated.'],
+    ['judgement', 'A statement in a fixed format that may or may not hold, such as "in this environment, this expression evaluates to 9".'],
+    ['inference rule', 'A rule of the form "if the statements above the line hold, then the statement below the line holds".'],
+    ['premise', 'A statement above the line of an inference rule: something that must already be established.'],
+    ['conclusion', 'The statement below the line of an inference rule: what the rule lets you establish.'],
+    ['axiom', 'An inference rule with nothing above the line, so its conclusion holds unconditionally.'],
+    ['derivation', 'A tree of rule applications whose leaves are axioms and whose root is the statement being proved; also called a proof tree.'],
+    ['big-step semantics', 'Rules that relate a program directly to its final value. Also called natural semantics.'],
+    ['small-step semantics', 'Rules that describe one small simplification of a program at a time.'],
+    ['stuck', 'A program is stuck when it has not finished but no rule applies to it, such as 1 + true.'],
+  ],
+  goals: [
+    'Read a big-step judgement σ ⊢ e ⇓ v',
+    'Read and apply inference rules such as E-Add and E-Let',
+    'Build an evaluation derivation by hand for a small program',
+    'Distinguish big-step from small-step semantics',
+  ],
+  notation: [
+    ['\\sigma \\vdash e \\Downarrow v', 'in environment sigma, e evaluates to v', 'Big-step evaluation judgement'],
+    ['\\dfrac{P_1 \\quad \\cdots \\quad P_n}{C}\\ \\textsf{Rule}', 'if P1 … Pn then C', 'An inference rule'],
+    ['e \\longrightarrow e\'', 'e steps to e prime', 'Small-step reduction'],
+    ['\\llbracket e \\rrbracket', 'the meaning of e', 'Semantic brackets (denotation)'],
+  ],
+}
+
+Syntax tells us which trees exist. **Semantics** tells us what they mean. You might think an interpreter already answers that: just run the program and see. But an interpreter is a large piece of code with its own quirks. Does `if` evaluate both branches? What does `1 + true` do? A precise answer needs a definition that is short enough to read in full.
+
+The most common way to give one in programming-language papers is **operational semantics**: a handful of rules describing how a program runs. This lesson teaches you to read those rules, which look intimidating at first and turn out to be very regular.
+
+## Judgements: statements that can be true or false
+
+A **judgement** is a statement in a fixed format. Ours says that an expression evaluates to a value:
+
+$$
+\sigma \vdash e \Downarrow v \qquad \text{“in environment } \sigma\text{, expression } e \text{ evaluates to value } v\text{”}
+$$
+
+Piece by piece:
+
+- $\sigma$ is the environment from lesson 4.2: the table of current variable values. The empty environment is written $\varnothing$.
+- $\vdash$ ("turnstile") separates the assumptions on the left from the claim on the right. Read it as "in" or "given".
+- $\Downarrow$ means "evaluates to".
+
+Some judgements hold and some do not. $x \mapsto 3 \vdash x * x \Downarrow 9$ holds: if $x$ is 3, then `x * x` evaluates to 9. $\varnothing \vdash 1 + 1 \Downarrow 3$ does not. The rules below decide which is which.
+
+## How to read an inference rule
+
+Every rule has the same shape: some statements above a horizontal line, one statement below it, and a name on the right.
+
+$$
+\frac{P_1 \qquad P_2 \qquad \cdots \qquad P_n}{C}\ \textsf{Name}
+$$
+
+Read it as: **"if everything above the line is true, then the thing below the line is true."** The statements above are the **premises**. The statement below is the **conclusion**.
+
+A rule with nothing above the line is an **axiom**: its conclusion holds with no conditions at all.
+
+The letters in a rule are metavariables (lesson 4.1), so each rule is a *template*. You use it by filling in actual expressions and values, consistently: the same letter must get the same thing everywhere it appears in the rule.
+
+## The rules, one per construct
+
+**Numbers.** A number evaluates to itself, unconditionally, so this is an axiom. (Two more axioms, E-True and E-False, do the same for `true` and `false`.)
+
+$$
+\frac{}{\sigma \vdash n \Downarrow n}\ \textsf{E-Num}
+$$
+
+**Variables.** A variable evaluates to whatever the environment says it is. The premise $\sigma(x) = v$ means "looking up $x$ in $\sigma$ gives $v$". It is a lookup, not another evaluation.
+
+$$
+\frac{\sigma(x) = v}{\sigma \vdash x \Downarrow v}\ \textsf{E-Var}
+$$
+
+**Addition.** If $e_1$ evaluates to a number $n_1$, and $e_2$ to a number $n_2$, then $e_1 + e_2$ evaluates to their sum.
+
+$$
+\frac{\sigma \vdash e_1 \Downarrow n_1 \qquad \sigma \vdash e_2 \Downarrow n_2}{\sigma \vdash e_1 + e_2 \Downarrow n_1 + n_2}\ \textsf{E-Add}
+$$
+
+Look closely at the conclusion. The $+$ in $e_1 + e_2$ is a piece of *syntax*, a node in the AST. The $+$ in $n_1 + n_2$ is actual arithmetic on numbers. The rule explains the first in terms of the second. Each of the other operators has a rule of the same shape: E-Sub, E-Mul, E-Lt, E-Eq and E-And.
+
+**Conditionals.** If the condition evaluates to `true`, and the `then` branch evaluates to $v$, then the whole `if` evaluates to $v$.
+
+$$
+\frac{\sigma \vdash e_1 \Downarrow \textsf{true} \qquad \sigma \vdash e_2 \Downarrow v}{\sigma \vdash \textsf{if}\ e_1\ \textsf{then}\ e_2\ \textsf{else}\ e_3 \Downarrow v}\ \textsf{E-IfTrue}
+$$
+
+There is a matching rule, E-IfFalse, for when the condition is `false`. You will write it yourself below.
+
+**Let.** Evaluate $e_1$ to a value $v_1$. Then evaluate the body $e_2$ in an environment where $x$ is $v_1$. Whatever the body gives is the answer.
+
+$$
+\frac{\sigma \vdash e_1 \Downarrow v_1 \qquad \sigma[x \mapsto v_1] \vdash e_2 \Downarrow v}{\sigma \vdash \textsf{let}\ x = e_1\ \textsf{in}\ e_2 \Downarrow v}\ \textsf{E-Let}
+$$
+
+Notice that the extended environment $\sigma[x \mapsto v_1]$ appears only in the premise about $e_2$. That is the scope rule of the last lesson, written as a formula: $x$ is visible in the body and nowhere else.
+
+## A derivation worked by hand
+
+Let's prove what `let x = 3 in x * x` evaluates to, starting from the empty environment.
+
+1. The expression is a `let`, so the only rule whose conclusion can match it is E-Let, with $x$ as the name, $e_1 = 3$ and $e_2 = x * x$. E-Let has two premises, so we owe two smaller proofs.
+2. First premise: $\varnothing \vdash 3 \Downarrow v_1$. E-Num is an axiom and gives $v_1 = 3$ immediately. That branch is finished.
+3. Second premise: the body in the extended environment, $x \mapsto 3 \vdash x * x \Downarrow\ ?$. This is a multiplication, so we use E-Mul, which owes two more proofs: one for each `x`.
+4. Each is E-Var: looking up $x$ gives 3. Both branches are finished.
+5. Now we fill in the answers on the way back down. E-Mul concludes $3 \times 3 = 9$, and E-Let passes the 9 on as the value of the whole program.
+
+Written as a tree, with the program we started from at the bottom:
+
+$$
+\dfrac{
+  \dfrac{}{\varnothing \vdash 3 \Downarrow 3}\ \textsf{E-Num}
+  \qquad
+  \dfrac{
+    \dfrac{}{x \mapsto 3 \vdash x \Downarrow 3}\ \textsf{E-Var}
+    \quad
+    \dfrac{}{x \mapsto 3 \vdash x \Downarrow 3}\ \textsf{E-Var}
+  }{x \mapsto 3 \vdash x * x \Downarrow 9}\ \textsf{E-Mul}
+}{\varnothing \vdash \textsf{let}\ x = 3\ \textsf{in}\ x * x \Downarrow 9}\ \textsf{E-Let}
+$$
+
+(The E-Var leaves are drawn without their lookup premise, as in the figure below, because a lookup is a simple check rather than something that needs its own proof.)
+
+This tree is a **derivation**, or proof tree. Every bar is one rule application, every leaf is an axiom or a lookup, and the root is the statement we wanted.
+
+## Evaluation is proof search
+
+To evaluate a program $e$ is to find a derivation whose root is $\varnothing \vdash e \Downarrow v$, and then read off $v$. The tree's shape follows the AST, because each rule matches one kind of node.
+
+<SemanticsViz mode="eval" />
+
+You can read a derivation in two directions:
+
+- **From the root upwards**, it is a recursive interpreter: "to evaluate `let x = 3 in x * x`, first evaluate `3`, then evaluate `x * x` with `x ↦ 3`."
+- **From the leaves downwards**, it is a proof: each bar combines established facts into a new one.
+
+The interpreter behind this figure, in `lib/lang.ts`, is a direct transcription of these rules, with one `case` per kind of node.
+
+## Big-step and small-step
+
+The rules above are **big-step** semantics (also called *natural semantics*, [Kahn, 1987](https://doi.org/10.1007/BFb0039592)): they relate a program directly to its *final* value, skipping everything in between. **Small-step** semantics, from [Plotkin (1981)](https://doi.org/10.1016/j.jlap.2004.05.001), instead describes one simplification at a time. Read $\longrightarrow$ as "steps to":
+
+$$
+(1 + 2) * 3 \;\longrightarrow\; 3 * 3 \;\longrightarrow\; 9
+$$
+
+Each step rewrites the program into a slightly simpler program, until only a value is left.
+
+Why have both? Big-step rules are shorter and closer to an interpreter. But they say nothing about a program that runs forever: such a program simply has no derivation, just like one that crashes, so the two cases cannot be told apart. Small-step rules can tell them apart, because they describe the states in between. A program that runs forever is an endless chain of steps, and a crashing one is a chain that gets **stuck**. The same in-between states are what you need to describe programs that run in parallel.
+
+There is a third style, **denotational** semantics ([Scott and Strachey, 1971](https://www.cs.ox.ac.uk/publications/publication3723-abstract.html)), which maps each program directly to a mathematical object, its meaning, written $\llbracket e \rrbracket$. We will meet the double brackets again in module 5.
+
+<Callout type="idea">
+A semantics is a **specification**. It lets you state and prove properties such as "optimization preserves meaning" (lesson 5.3) or "well-typed programs don't get stuck" (next lesson), independently of any particular implementation.
+</Callout>
+
+<Callout type="lens">
+Proof trees are **explanations with structure**. "Why is the result 7?" has a precise answer here: this subtree computed 6, that one 1, and E-Add combined them. Systems that explain AI-generated programs or plans can borrow this format: every claim justified by a named rule, every rule's premises open to inspection, and detail that folds away until it is wanted (click a conclusion in the figure). It is a principled alternative to free-text rationales, which cannot be checked step by step.
+</Callout>
+
+## Check yourself
+
+<Question>
+What does $\varnothing \vdash 2 + 3 \Downarrow 5$ say in words, and which rules prove it?
+
+<Answer>
+"In the empty environment, `2 + 3` evaluates to 5." E-Add proves it, with two premises, $\varnothing \vdash 2 \Downarrow 2$ and $\varnothing \vdash 3 \Downarrow 3$, each an E-Num axiom.
+</Answer>
+</Question>
+
+<Question>
+Write the rule E-IfFalse.
+
+<Answer>
+$$\frac{\sigma \vdash e_1 \Downarrow \textsf{false} \qquad \sigma \vdash e_3 \Downarrow v}{\sigma \vdash \textsf{if}\ e_1\ \textsf{then}\ e_2\ \textsf{else}\ e_3 \Downarrow v}\ \textsf{E-IfFalse}$$
+Note that $e_2$ is never evaluated: the rule has no premise about it.
+</Answer>
+</Question>
+
+<Question>
+Type `1 + true` into the figure. What happens to the derivation, and what does that say about the rules?
+
+<Answer>
+No rule applies: E-Add requires both premises to produce numbers, and `true` is not a number. Evaluation is **stuck**, and the tree marks the failing node. The rules simply give this program no meaning. The next lesson rejects such programs before they run.
+</Answer>
+</Question>
+
+<Question>
+Build the derivation for `let x = 2 in let y = x + 1 in x * y` by hand, then check it against the figure's preset.
+
+<Answer>
+The root uses E-Let: $\varnothing \vdash 2 \Downarrow 2$ (E-Num), then the body in $x \mapsto 2$. The body is another E-Let: $x \mapsto 2 \vdash x + 1 \Downarrow 3$ (E-Add over E-Var and E-Num), then $x * y$ in $x \mapsto 2, y \mapsto 3$, which is E-Mul over two E-Var leaves and gives 6. The whole program evaluates to 6, with 9 rule applications in total.
+</Answer>
+</Question>

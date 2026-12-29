@@ -1,0 +1,96 @@
+import { ActivationViz } from '../../viz/ActivationViz'
+
+export const meta = {
+  title: 'Activation functions',
+  summary: 'The bend between layers is what lets a network learn curved shapes. Without it, a hundred layers collapse into one.',
+  goals: [
+    'Show with a small example why two linear layers without an activation equal one linear layer',
+    'Sketch sigmoid, tanh, ReLU and GELU and give each one’s output range',
+    'Point out where each function’s slope is zero or nearly zero, and why that matters',
+    'Explain why ReLU-like activations make neurons behave like on/off detectors',
+  ],
+  notation: [
+    ['\\phi', 'phi', 'A generic activation function, applied to each number separately'],
+    ['\\sigma(x)', 'sigma of x, the sigmoid', '1 / (1 + e^(−x)): squashes any number into the range 0 to 1'],
+    ['\\tanh x', 'tanch of x, hyperbolic tangent', 'Squashes into the range −1 to 1, centered at zero'],
+    ['\\mathrm{ReLU}(x)', 'relu of x, rectified linear unit', 'max(0, x): keeps positive numbers, turns negative ones into 0'],
+    ['\\mathrm{GELU}(x)', 'gelu of x, Gaussian error linear unit', 'x · Φ(x): a smooth version of ReLU used in many transformers'],
+    ['\\Phi(x)', 'capital phi of x', 'The chance that a standard Gaussian sample is below x'],
+    ['f\'(x)', 'f prime of x', 'The slope (derivative) of f at x'],
+    ['\\mathbb{1}[x > 0]', 'indicator of x greater than zero', '1 when the condition is true, 0 otherwise'],
+  ],
+}
+
+Between every pair of layers, a network applies a small fixed function to each number. This **activation function** looks like a detail, but without it deep learning would not work at all.
+
+## Why we need a bend
+
+A layer without an activation computes $W\mathbf{x} + \mathbf{b}$: multiply by a matrix, add a vector. That is a **linear** map. It can stretch, rotate and shift space, but it cannot bend it.
+
+Here is the problem. Stack two linear layers:
+
+$$
+W_2(W_1\mathbf{x} + \mathbf{b}_1) + \mathbf{b}_2 = \underbrace{(W_2W_1)}_{\text{one matrix}}\mathbf{x} + \underbrace{(W_2\mathbf{b}_1 + \mathbf{b}_2)}_{\text{one vector}}
+$$
+
+The result is again "a matrix times $\mathbf{x}$ plus a vector". Two layers did nothing that one layer could not do. With numbers: if layer 1 doubles its input and layer 2 triples it, together they multiply by 6, which a single layer could do.
+
+An activation function $\phi$ between the layers breaks this collapse. Because $\phi$ is curved, $W_2\,\phi(W_1\mathbf{x} + \mathbf{b}_1)$ can no longer be rewritten as one matrix. With enough neurons, these bends let a network approximate any continuous function ([Hornik et al., 1989](https://doi.org/10.1016/0893-6080%2889%2990020-8)).
+
+<Callout type="plain">
+Linear layers can only stretch and rotate. The activation function is the bend. Stack stretches and bends, and you can fold space into whatever shape the task needs.
+</Callout>
+
+## Meet the family
+
+Pick a function and drag the point along the curve. The orange line touches the curve at that point; its steepness is the **slope** $f'(x)$. During training, [backpropagation](#/learn/neural-networks/backpropagation) multiplies these slopes together, so where the slope is zero, no learning signal gets through.
+
+<ActivationViz />
+
+<Callout type="try">
+1. On **sigmoid**, drag the point far to the right, to $x = 5$. The curve is almost flat and the slope is close to 0. This is called **saturation**.
+2. On **relu**, drag the point to any negative $x$. The output and the slope are both exactly 0.
+3. On **gelu**, look near $x = 0$. It looks like ReLU with the sharp corner smoothed out, and it dips slightly below zero.
+</Callout>
+
+| Function | Output range | Slope is (nearly) zero where | Typical use |
+| --- | --- | --- | --- |
+| Sigmoid | 0 to 1 | far left and far right | probabilities, gates |
+| Tanh | −1 to 1 | far left and far right | older recurrent networks |
+| ReLU | 0 to ∞ | every negative input | vision networks, many MLPs |
+| GELU | about −0.17 to ∞ | very negative inputs | many transformers |
+
+- **Sigmoid** turns any number into something that can be read as a probability.
+- **Tanh** is a stretched sigmoid centered at zero.
+- **ReLU** keeps positive numbers and replaces negatives with 0. It is fast and does not saturate for positive inputs. [Glorot et al. (2011)](https://proceedings.mlr.press/v15/glorot11a.html) showed that it trains deep networks well.
+- **GELU** ([Hendrycks and Gimpel, 2016](https://arxiv.org/abs/1606.08415)) multiplies $x$ by the chance $\Phi(x)$ that a standard [Gaussian](/courses/interpretability/#/learn/probability/gaussian) sample lands below $x$. The effect is a smooth ReLU. GPT-2, BERT, vision transformers and many other modern models use GELU or a close relative such as SwiGLU ([Shazeer, 2020](https://arxiv.org/abs/2002.05202)).
+
+<Callout type="warn">
+A ReLU neuron whose input is negative for every example outputs 0 *and* has slope 0. No gradient reaches its weights, so it cannot learn its way back. It can recover if earlier layers happen to change its input. This is a **dead neuron**.
+</Callout>
+
+## Check yourself
+
+<Question>
+Compute $\mathrm{ReLU}(-3) + \mathrm{ReLU}(2)$.
+
+<Answer>
+$\mathrm{ReLU}(-3) = \max(0, -3) = 0$ and $\mathrm{ReLU}(2) = \max(0, 2) = 2$, so the sum is $0 + 2 = 2$.
+</Answer>
+</Question>
+
+<Question>
+Layer 1 is $y = 2x + 1$ and layer 2 is $z = 3y - 4$, with no activation between them. Write $z$ as a single linear layer.
+
+<Answer>
+Substitute: $z = 3(2x + 1) - 4 = 6x + 3 - 4 = 6x - 1$. One layer with weight 6 and bias −1 does the same job.
+</Answer>
+</Question>
+
+<Question>
+Where is the slope of the sigmoid largest, and how large is it there?
+
+<Answer>
+At $x = 0$. The slope formula is $\sigma'(x) = \sigma(x)(1 - \sigma(x))$, and $\sigma(0) = 0.5$, so the slope is $0.5 \cdot 0.5 = 0.25$. Everywhere else it is smaller.
+</Answer>
+</Question>

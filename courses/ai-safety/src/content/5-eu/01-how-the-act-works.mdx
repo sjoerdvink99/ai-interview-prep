@@ -1,0 +1,154 @@
+import { RiskTierViz } from '../../viz/eu/RiskTierViz'
+
+export const meta = {
+  title: 'How the AI Act works',
+  summary:
+    'The EU AI Act treats AI as a product to be made safe before it reaches the market. What counts as an AI system, the four risk tiers, who carries which duties, why the law reaches companies outside Europe, and when each part applies after the 2026 Digital Omnibus.',
+  goals: [
+    'Explain why the AI Act is built like EU product safety law, and what a CE mark means',
+    'Apply the Act’s definition of an AI system and sort a use case into one of the four risk tiers',
+    'Distinguish providers from deployers, and explain how the Act reaches companies outside the EU',
+    'State the main dates in the phased timeline as amended by the Digital Omnibus',
+    'Name the bodies that enforce the Act and the maximum fines',
+  ],
+  terms: [
+    ['AI system', 'A machine-based system that infers from its inputs how to generate outputs such as predictions, content, recommendations or decisions, with some autonomy', 'A CV-ranking model; not a fixed spreadsheet formula'],
+    ['Provider', 'Whoever develops an AI system or model, or has it developed, and puts it on the market under its own name', 'The vendor selling a hiring tool'],
+    ['Deployer', 'Whoever uses an AI system under its own authority in a professional capacity', 'The company using that hiring tool on its applicants'],
+    ['Placing on the market', 'Making an AI system available in the EU for the first time, paid or free', 'Launching an app in EU app stores'],
+    ['CE marking', 'The mark a product carries to show it went through the EU’s conformity checks', 'On toys, medical devices and, later, high-risk AI'],
+    ['Market surveillance authority', 'The national regulator that checks products on the market and can order changes, withdrawals or fines', 'Each EU country designates one or more'],
+    ['Digital Omnibus on AI', 'Regulation (EU) 2026/1744, which amended the AI Act in July 2026, mainly to delay and simplify the high-risk rules', 'Moved stand-alone high-risk duties to December 2027'],
+    ['Regulatory sandbox', 'A supervised setting where companies can develop and test AI with a regulator before launch', 'National sandboxes must run by August 2027'],
+  ],
+}
+
+The EU AI Act, [Regulation (EU) 2024/1689](https://eur-lex.europa.eu/eli/reg/2024/1689/oj), is the first comprehensive AI law anywhere. The Commission proposed it in April 2021, before ChatGPT, and it entered into force on **1 August 2024**, with its duties switched on in phases over the following four years. This module goes through it piece by piece: this lesson gives the overall machine, the next three cover the [bans](#/learn/eu/prohibited-practices), the [high-risk rules](#/learn/eu/high-risk-systems) and the [transparency duties](#/learn/eu/transparency-duties), and the last covers [general-purpose models](#/learn/eu/general-purpose-models).
+
+For a reader used to the US, the contrast is the starting point. The US has no general federal AI law; it regulates AI through existing agencies and sector laws ([federal policy](#/learn/us/federal-policy)). The EU wrote one horizontal law that applies to every sector at once.
+
+## The idea in plain words
+
+The AI Act regulates AI the way the EU already regulates toys, lifts and medical devices. A product that could hurt people must meet safety requirements **before** it is sold, the maker must check and document that it does, and regulators can pull unsafe products off the market afterwards. How strict the rules are depends on **what the AI is used for**, not on how clever it is: the same model is barely regulated as a spam filter and heavily regulated when it ranks job applicants.
+
+## A product safety law
+
+Most of the Act follows the EU’s standard recipe for product safety, the “New Legislative Framework”:
+
+- the law states **essential requirements** in general terms (for example, “appropriate accuracy and robustness”);
+- European standards bodies write **harmonised standards** that spell them out; following them gives a presumption that you comply;
+- the maker runs a **conformity assessment**, usually a documented self-check, sometimes by an independent “notified body”;
+- the product gets a **CE mark** and can then be sold anywhere in the EU;
+- national **market surveillance authorities** watch the market and act on problems.
+
+This explains some odd-looking features. The law speaks of “placing on the market”, “providers” and “intended purpose” because those are product law concepts. And it explains the 2026 delay: the harmonised standards from CEN-CENELEC were late, and without them companies had no clear way to show compliance ([risk-management standards](#/learn/frameworks/risk-management-standards)).
+
+## What counts as an AI system
+
+Article 3 defines an AI system as “a machine-based system that is designed to operate with varying levels of autonomy and that may exhibit adaptiveness after deployment, and that, for explicit or implicit objectives, infers, from the input it receives, how to generate outputs such as predictions, content, recommendations, or decisions that can influence physical or virtual environments.” The definition is close to the [OECD’s](https://legalinstruments.oecd.org/en/instruments/OECD-LEGAL-0449).
+
+The key word is **infers**. Machine learning systems qualify; so can logic- and knowledge-based systems that reason from encoded knowledge. Software that only executes rules written by people, such as a fixed scoring formula, generally does not. The Commission published [guidelines on the definition](https://digital-strategy.ec.europa.eu/en/library/commission-publishes-guidelines-ai-system-definition-facilitate-first-ai-acts-rules-application) in February 2025. The Act does not apply to AI used only for military, defence or national security purposes, to AI developed only for scientific research, or to purely personal, non-professional use.
+
+## Four tiers, and a separate track
+
+| tier | what it covers | what follows |
+| --- | --- | --- |
+| **unacceptable** | a short list of practices, such as social scoring | banned (Article 5) |
+| **high risk** | AI in regulated products (Annex I) and in listed sensitive areas such as hiring, credit and education (Annex III) | strict requirements, conformity assessment, CE mark, registration |
+| **limited risk** | chatbots, generators of synthetic content, deepfakes, emotion recognition | transparency duties (Article 50) |
+| **minimal risk** | everything else, which is most AI | no new duties; voluntary codes |
+
+The tiers are not exclusive: a high-risk system that talks to people also gets the transparency duties. **General-purpose AI models**, such as large language models, have their own chapter, because a model is not a use: duties fall on the model provider whatever the model is later used for.
+
+Across all tiers, providers and deployers have since February 2025 had a duty on the **AI literacy** of their staff (Article 4). The [Digital Omnibus of 2026](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) softened it from ensuring a sufficient level of literacy to taking measures that support it, and told the Commission and member states to help.
+
+## Who carries the duties
+
+The Act assigns duties along the [value chain](#/learn/foundations/the-ai-value-chain):
+
+- **providers** build the system and carry most duties, because they control its design;
+- **deployers** use it professionally and must use it as instructed, supervise it and inform people;
+- **importers** and **distributors** check that what they pass on is compliant.
+
+Roles can shift. A deployer that puts its own name on a high-risk system, or substantially modifies it, becomes its provider.
+
+The Act also reaches outside the EU. It applies to providers placing AI on the EU market **wherever they are based**, and to providers and deployers outside the EU when the **output** of their system is used in the EU. A US start-up selling a hiring tool to a Dutch employer is a provider under the Act, just as GDPR applies to US companies handling Europeans’ data. Whether this makes the Act a global standard, the [“Brussels effect”](https://doi.org/10.1093/oso/9780190088583.001.0001), is a question for [other national approaches](#/learn/global/other-national-approaches).
+
+## The timeline after the Omnibus
+
+| date | what applies |
+| --- | --- |
+| 1 Aug 2024 | entry into force |
+| 2 Feb 2025 | bans and AI literacy |
+| 2 Aug 2025 | general-purpose model duties, governance bodies, penalty rules |
+| 2 Aug 2026 | transparency duties; AI Office enforcement for general-purpose models |
+| 2 Dec 2026 | new ban on AI generating child sexual abuse material or non-consensual intimate imagery; marking deadline for generators already on the market |
+| 2 Aug 2027 | general-purpose models placed on the market before Aug 2025; national sandboxes operational |
+| 2 Dec 2027 | high-risk systems in Annex III areas (was Aug 2026) |
+| 2 Aug 2028 | high-risk AI in Annex I products (was Aug 2027) |
+
+## Who enforces it
+
+- the [**AI Office**](https://digital-strategy.ec.europa.eu/en/policies/ai-office), part of the European Commission, supervises general-purpose models and, since the Omnibus, most AI systems built on a provider’s own general-purpose model or built into very large online platforms and search engines;
+- the **European AI Board**, with a representative from each member state, coordinates national authorities;
+- a **scientific panel** of independent experts advises the AI Office and can alert it to models with systemic risk; an **advisory forum** gives industry and civil society a voice;
+- national **market surveillance authorities** enforce everything else. In the Netherlands, the data protection authority already runs [a unit coordinating algorithm supervision](https://www.autoriteitpersoonsgegevens.nl/en/themes/algorithms-ai/coordination-of-algorithmic-and-ai-supervision).
+
+Fines under Article 99 go up to **€35 million or 7%** of worldwide annual turnover for banned practices, **€15 million or 3%** for most other breaches, and **€7.5 million or 1%** for giving authorities incorrect or misleading information; whichever is higher, or lower for small and medium-sized companies. Each member state must also run at least one **AI regulatory sandbox**, where companies test systems under supervision; the Omnibus moved the deadline to August 2027 and lets the AI Office set up a sandbox at EU level.
+
+## See it
+
+<RiskTierViz />
+
+<Callout type="try">
+1. Pick the CV-ranking tool: high risk through Annex III, with duties from 2 December 2027.
+2. Now pick the tool that only formats CVs. It is in the same Annex III area, but the Article 6(3) filter takes it out of the high-risk tier because it does a narrow task and does not profile people.
+3. Pick the credit-scoring chatbot: high risk and transparency duties at once. The pyramid is a simplification; duties stack.
+4. Pick the insulin pump and compare its date with the CV tool’s. AI in regulated products got the latest date, because it fits into existing sector conformity procedures.
+</Callout>
+
+<Callout type="plain">
+The AI Act is a product safety law for AI. It sorts AI by use into four tiers: a few practices are banned, AI in sensitive areas like hiring and credit must meet strict requirements before sale, chatbots and content generators must be transparent, and everything else is left alone. Providers carry most duties, deployers some, and the law applies to anyone whose AI reaches the EU. The duties phase in from 2025 to 2028.
+</Callout>
+
+<Callout type="now">
+As of late December 2026, the bans, AI literacy, general-purpose model rules and transparency duties apply, and the AI Office can enforce the model rules. The Digital Omnibus, in force since **27 July 2026**, delayed the high-risk rules to **2 December 2027** (Annex III) and **2 August 2028** (Annex I), and added a ban on AI that generates sexual abuse imagery, which has applied since **2 December 2026**. Not every member state had its national authorities fully in place. [One harmonised standard](https://eur-lex.europa.eu/eli/dec_impl/2026/2274/oj), on quality management, had been published in the Official Journal, and most of the others were still being finalised.
+</Callout>
+
+<Callout type="debate">
+Was regulating by use the right design? **For:** harm depends on context, so the same rules for a spam filter and a hiring tool would be either too strict or too weak; a use-based law also stays relevant as techniques change. **Against:** general-purpose models do not have one use, which forced a separate chapter late in the negotiations; and critics in industry and some governments argued the Act is complex and front-loads costs on European start-ups, which is part of why the Omnibus delayed and simplified it. Civil society groups in turn criticised the Omnibus as weakening protections before they had even applied.
+</Callout>
+
+## Check yourself
+
+<Question>
+A company in California sells an AI tool that scores loan applicants to a bank in Amsterdam. Does the AI Act apply to the Californian company, and in what role?
+
+<Answer>
+Yes. It places an AI system on the EU market, so it is a provider, wherever it is based. Credit scoring is an Annex III area, so the tool is high-risk and the provider must meet the high-risk requirements from 2 December 2027. The bank is the deployer.
+</Answer>
+</Question>
+
+<Question>
+Why does the AI Act talk about CE marking, conformity assessment and harmonised standards?
+
+<Answer>
+Because it is built on the EU’s product safety framework. The law sets essential requirements, standards spell out how to meet them, the provider checks and documents conformity before sale, the product carries a CE mark, and national market surveillance authorities police the market afterwards.
+</Answer>
+</Question>
+
+<Question>
+Put these in order of when they apply: transparency duties for chatbots, the ban on social scoring, Annex III high-risk duties, general-purpose model duties.
+
+<Answer>
+Ban on social scoring (2 February 2025), general-purpose model duties (2 August 2025), transparency duties (2 August 2026), Annex III high-risk duties (2 December 2027, after the Omnibus delay).
+</Answer>
+</Question>
+
+<Question>
+A spreadsheet computes a credit limit from a formula a bank analyst wrote by hand. Is it an AI system under the Act?
+
+<Answer>
+Probably not. The definition hinges on the system inferring how to generate outputs from its inputs; a fixed formula written by people only executes rules. The bank still has to comply with other laws, such as consumer credit and anti-discrimination law.
+</Answer>
+</Question>

@@ -1,0 +1,127 @@
+import { PayoffViz } from '../../viz/games/PayoffViz'
+
+export const meta = {
+  title: 'Games and payoffs',
+  summary: 'When your best move depends on what somebody else does, you are in a game. A small table shows how two sensible agents can end up worse off.',
+  goals: [
+    'Recognize a situation in which agents play a game',
+    'Read a payoff table for two agents',
+    'Find the best answer to each move of the other agent',
+    'Explain the prisoner’s dilemma with an example of two agents',
+  ],
+  terms: [
+    ['Game', 'A situation in which your result also depends on the choices of others.', 'Two shops that set prices'],
+    ['Payoff', 'How good a result is for one agent, as a number. Higher is better.', '3 points'],
+    ['Best answer', 'The move that gives you the most, given what the other one does. Also called the best response.', 'Hide, if the other one shares'],
+    ['Dominant move', 'A move that is best whatever the other one does.', 'Hide, in the prisoner’s dilemma'],
+    ['Prisoner’s dilemma', 'A game in which both do what is best for themselves and both end up worse off.', 'Two agents that both hide what they know'],
+  ],
+}
+
+Until now all agents worked for you and wanted the same thing. Many agents do not. Your shopping agent wants a low price, and the shop's agent wants a high one. Two research agents may each be rewarded for being first.
+
+What will such agents do? The study of that question is called **game theory**. An early landmark is a [1928 paper by John von Neumann](https://doi.org/10.1007/BF01448847).
+
+## The idea in plain words
+
+You and a stranger walk toward each other in a narrow street. If you both step to the wall, you bump. If one of you steps aside, both walk on. Your best move depends on what the stranger does, and the other way round.
+
+That is a **game**. It has three parts.
+
+- **Players**, the agents who choose.
+- **Moves**, the options that each one has.
+- **Payoffs**, a number that says how good each outcome is for each player.
+
+## Two agents and a secret
+
+Take two research agents from different companies. Each has found half of a solution. Each can **share** its half or **hide** it.
+
+- If both share, both finish the job and get 3 points.
+- If both hide, they get 1 point each.
+- If one shares and the other hides, the one who hides has everything and gets 5. The one who shared gets nothing.
+
+The table below shows all four outcomes. Blue picks the row and orange picks the column. The blue number is for blue and the orange number is for orange.
+
+<PayoffViz
+  games={['dilemma']}
+  caption="Two agents choose at the same time. The points are invented, and they follow the usual numbers for this game."
+/>
+
+<Callout type="try">
+
+1. Start at share and share. Both arrows appear, because each agent would gain 2 points by hiding.
+2. Follow the blue arrow down. Blue now has 5 and orange has 0. Orange wants to switch too.
+3. Follow that arrow to hide and hide. The arrows are gone, and both agents have 1 point.
+
+</Callout>
+
+You ended in the bottom right square with 1 point each. The top left square gives both agents 3. Everybody made a sensible choice, and everybody is worse off.
+
+## Why sensible agents get stuck
+
+Look at it through the eyes of blue. Blue does not know what orange will do, so it checks both cases.
+
+<Callout type="example">
+
+- **Orange shares.** Blue gets 3 by sharing and 5 by hiding. Hiding is the **best answer**.
+- **Orange hides.** Blue gets 0 by sharing and 1 by hiding. Hiding is the best answer again.
+
+Hiding is best in both cases, so it is a **dominant move**. Orange sees the same numbers and does the same. Both hide.
+
+</Callout>
+
+This game is called the **prisoner's dilemma**, after a story about two suspects who can each betray the other. [Flood (1958)](https://doi.org/10.1287/mnsc.5.1.5) reports early experiments with it. Its shape shows up in many places. Two companies that undercut each other's prices are in it. So are two agents that both grab a shared server because the other one might.
+
+A smarter model does not fix this. A very clever agent sees even faster that hiding pays more. You have to change the game. The [lesson on repeated games](#/learn/games/repeated-games) shows one way.
+
+<Callout type="warn">
+
+**Reading a game as a contest.** In a contest, what one side wins the other side loses. Most games are not like that. In the prisoner's dilemma the total is 6 points when both share and 2 points when both hide, so there is a shared gain to protect.
+
+</Callout>
+
+<Callout type="research">
+
+The AI Safety course uses the same table for [countries that race to build AI](/courses/ai-safety/#/learn/global/international-coordination). The players differ and the trap is the same.
+
+</Callout>
+
+<Callout type="plain">
+
+A game is a situation in which your result depends on others too. A payoff table shows every outcome. In the prisoner's dilemma, each agent does what is best for itself, and together they lose. Changing the rules helps more than smarter players.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+An agent translates a text and nobody else is involved. Is this a game?
+
+<Answer>
+No. The result depends only on its own choices. A game needs at least one other player whose choices matter.
+</Answer>
+</Question>
+
+<Question>
+Orange always hides, and blue knows it. What is blue's best answer?
+
+<Answer>
+Hide. That gives blue 1 point, and sharing gives 0.
+</Answer>
+</Question>
+
+<Question>
+You change the rules so that an agent that hides pays a fine of 3 points. What happens?
+
+<Answer>
+Both share. Hiding now gives 2 instead of 5 if the other one shares, and −2 instead of 1 if the other one hides. Sharing is better in both cases.
+</Answer>
+</Question>
+
+<Question>
+Why does a more intelligent agent not escape the prisoner's dilemma on its own?
+
+<Answer>
+Hiding really is its best move in a single round. The problem is in the payoffs and not in the thinking.
+</Answer>
+</Question>

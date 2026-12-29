@@ -1,0 +1,195 @@
+import { ClimateGridViz } from '../../viz/building/ClimateGridViz'
+import { DesignViz } from '../../viz/building/DesignViz'
+
+export const meta = {
+  title: 'Design your own',
+  summary: 'You have the land, the money and the planner. Pick the size, the climate, the cooling, the spares and the grid, and live with the results.',
+  goals: [
+    'See how one choice changes energy, water, carbon, cost and downtime together',
+    'Solve three design briefs and defend your answer',
+    'Say which assumptions a planner like this makes and how they could be wrong',
+    'Explain why there is no best data center, only a best one for a purpose',
+  ],
+  terms: [
+    ['Design brief', 'A short text that says what a client needs and what is fixed.', 'A site in the desert with little water'],
+    ['Trade-off', 'Getting more of one thing by giving up some of another.', 'Less water for a higher building cost'],
+    ['N, N+1 and 2N', 'Exactly enough machines, one spare, or two full sets.', '4, 5 or 8 generators for the same load'],
+    ['Model', 'A simplified version of reality that you can calculate with.', 'The planner in this lesson'],
+  ],
+  notation: [
+    ['E = P_{\\text{IT}} \\times 8760 \\times \\text{PUE}', 'E equals P IT times 8,760 times PUE', 'Energy a year from the power of the computers, the hours in a year and the overhead'],
+  ],
+}
+
+This is the last lesson. You know how power gets in, how heat gets out, what breaks and what the neighbors say. Now somebody hands you an empty field and asks what to build.
+
+## The idea in plain words
+
+Think of packing for a trip. A warm coat is great in Norway and useless in Egypt. Nobody asks what the best suitcase is. They ask where you are going.
+
+A data center is the same. Each choice gives you something and costs you something else. That is a **trade-off**. A good designer knows what the client can give up.
+
+## The planner
+
+You make five choices:
+
+- **Size**, as the power of the computers in megawatts
+- **Climate**, from cold to hot and humid
+- **Cooling**. Chillers work like a fridge, evaporation uses water, and liquid with dry coolers brings water to the chips and uses little of it up.
+- **Spare equipment**. **N** is exactly enough, **N+1** adds one spare, and **2N** is two full sets. See [the redundancy lesson](#/learn/reliability/redundancy-and-tiers).
+- **Grid**, which sets how clean the power is
+
+The drawing changes with you, and so do the numbers under it.
+
+<DesignViz />
+
+<Callout type="try">
+
+1. Stay in free play with 50 MW, a mild climate, chillers, N+1 and the US average grid. The PUE is 1.32 and the site uses as much energy as 55,000 homes.
+2. Change the climate to hot and dry. The PUE climbs to 1.45, and water on site almost doubles to 832 million liters.
+3. Switch the cooling to evaporation. The PUE falls to 1.18, but the water goes up to 1.1 billion liters. Then try liquid. Both are low now, for \$50 million more in building cost.
+4. Go back to the start and change only the grid to "mostly coal". Nothing on the site changes, yet the carbon almost doubles.
+5. Try the three kinds of spares. The expected downtime goes from 19 hours to 61 minutes to 20 minutes. The last step costs the most and gives the least.
+
+</Callout>
+
+## How the planner thinks
+
+The planner is a **model**, so it leaves things out. The energy is one multiplication. Take the power of the computers, times the hours in a year, times the overhead:
+
+$$
+E = P_{\text{IT}} \times 8760 \times \text{PUE}
+$$
+
+The rest rests on these assumptions. They are rounded and meant for learning.
+
+| part | what the planner assumes |
+| --- | --- |
+| load | computers at full power all year |
+| PUE and water on site | the values from [the PUE lesson](#/learn/datacenters/pue-and-efficiency) |
+| carbon | 30, 380 or 700 g of CO₂ per kWh, from [the carbon lesson](#/learn/resources/carbon) |
+| water at power plants | 2.5 liters per kWh, or 4.5 on the US average grid |
+| building | \$12, \$15 or \$20 million per MW for N, N+1 and 2N, plus \$1 million for liquid |
+| computers | \$35 million per MW, replaced after 5 years |
+| cost a year | loans at 8%, a building paid off in 15 years, 3% for upkeep, power at \$0.08 per kWh |
+
+The downtime needs a word. The planner sees the power and cooling as 4 large units. Each is out 0.05% of the time, or about 4 hours a year. With N, every one of those hours hurts. With N+1, two units must fail together. On top of that comes one hour a year for faults that hit everything at once, such as a mistake or a fire. With 2N this is 0.3 hours, because the two sets are kept apart. These downtime values are invented. The pattern is real, but do not use the hours to plan anything.
+
+## Climate and cooling belong together
+
+Before you start on the briefs, look at the two choices that depend on each other most.
+
+<ClimateGridViz />
+
+Read it by row. In a cold place all three designs do well, so the cheapest may win. In a hot and dry place chillers cost energy and evaporation costs water. Switch between the two measures and see how the dark cells move.
+
+## Three briefs
+
+Pick a **design brief** in the planner. Some choices are then fixed. Try to turn every cross into a check before you open the answer.
+
+**Brief 1. Desert training site.** A company trains AI models on 100 MW in the desert. Training can pause and pick up from its last save. Water is scarce and money is tight.
+
+<Question>
+What do you choose for the desert?
+
+<Answer>
+**Liquid cooling with dry coolers, and N.**
+
+Evaporation has nearly the same PUE, but it uses 2.3 billion liters a year. Liquid uses 88 million. Then the budget decides. With N+1 the building costs \$1.6 billion, which is over the limit. With N it costs \$1.3 billion.
+
+The price is about 19 hours of downtime a year. A training job can live with that, because it [saves its work](#/learn/datacenters/failures-at-scale) and continues. This is the only answer in the planner that meets all three goals.
+</Answer>
+</Question>
+
+**Brief 2. Hospital records.** A group of hospitals needs 4 MW near its own buildings, in a mild climate. The servers are ordinary ones that need cold air. A doctor must be able to open a patient file at any hour.
+
+<Question>
+What do you choose for the hospitals?
+
+<Answer>
+**Evaporation, and 2N.**
+
+Only 2N gets below 30 minutes a year. It raises the building cost from \$60 to \$80 million. That is a lot per MW, but small next to the harm of a hospital without records.
+
+The servers rule out liquid cooling. Chillers give a PUE of 1.34, so evaporation is left, with 1.17. It uses 32 million liters of water a year, a bit more than one large office building. In a mild climate with enough water that may be fine. In the desert you would have to ask again.
+</Answer>
+</Question>
+
+**Brief 3. Low-carbon cloud.** A cloud company wants 50 MW with very low carbon. It can go anywhere, but it has a limit on water, downtime and money.
+
+<Question>
+What do you choose for the cloud company?
+
+<Answer>
+**A cold climate, liquid cooling, N+1, and a grid with hydro and nuclear power.**
+
+The grid does most of the work. On the US average grid no design in the planner gets below 180,000 tons of CO₂. On the clean grid this one lands near 15,000. The water limit counts the power plants too, so you also need a low PUE. The budget rules out 2N and the downtime rules out N.
+
+A mild climate works as well. When two answers pass, the client picks on something the planner does not know, such as the distance to its users.
+</Answer>
+</Question>
+
+<Callout type="example">
+
+The energy of brief 1, by hand.
+
+1. 100 MW is 100,000 kW, as much as 50,000 kettles.
+2. 100,000 × 8,760 hours = 876 million kWh for the computers.
+3. Times a PUE of 1.158 = **1,015 million kWh**, or about 1 TWh.
+4. At \$0.08 per kWh that is **\$81 million** a year.
+
+The whole site costs about \$1.25 billion a year in this model. Power is only 6% of it. Most of the rest pays for the computers. That is why owners fear idle chips more than a high power bill.
+
+</Callout>
+
+<Callout type="warn">
+
+**Trusting the last digit.** The planner says 61 minutes, and that looks exact. It comes from a few round guesses. Use a model to compare designs and to see which choice matters. Do not use it to promise a number to a client.
+
+</Callout>
+
+<Callout type="field">
+
+Real designers face the same trade. In 2024 Microsoft described [a design that evaporates no water for cooling](https://www.microsoft.com/en-us/microsoft-cloud/blog/2024/12/09/sustainable-by-design-next-generation-datacenters-consume-zero-water-for-cooling/). It fills a closed loop once and keeps it going round. The company says each site avoids more than 125 million liters a year, and that the design uses a little more energy. It chose to spend power to save water.
+
+</Callout>
+
+<Callout type="plain">
+
+There is no best data center. There is one that fits its place, its work and its budget. Know what each choice costs, write down what you assumed, and ask the client what they can give up.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+You may improve only one thing to cut the carbon of a site on a coal-heavy grid. What do you pick?
+
+<Answer>
+The grid. In the planner it moves carbon by a factor of more than twenty. The best cooling saves about a fifth at most.
+</Answer>
+</Question>
+
+<Question>
+Why does going from N+1 to 2N help so little in the planner?
+
+<Answer>
+With N+1, two units rarely fail together. What is left are faults that hit everything at once, such as a human mistake. A second full set helps only a bit against those.
+</Answer>
+</Question>
+
+<Question>
+Name one thing the planner ignores that could change a real decision.
+
+<Answer>
+There are many. The time to get a grid connection, the neighbors, taxes, the price of land, the distance to users and the noise are all missing. Any of them can overrule the numbers.
+</Answer>
+</Question>
+
+<Question>
+A client asks for low water use, low cost, no downtime and a hot, dry place. What do you say?
+
+<Answer>
+Ask which one they can give up. Liquid cooling saves the water but adds building cost, and less downtime means paying for spares. You can improve all of them only up to a point.
+</Answer>
+</Question>

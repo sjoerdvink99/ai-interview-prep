@@ -1,0 +1,124 @@
+import { ThresholdViz } from '../../viz/frameworks/ThresholdViz'
+
+export const meta = {
+  title: 'Frontier safety frameworks',
+  summary:
+    'The if-then policies frontier labs publish: if a model reaches a dangerous capability level, then these safeguards must be in place before it is deployed. How Google DeepMind’s Frontier Safety Framework, Anthropic’s Responsible Scaling Policy and OpenAI’s Preparedness Framework work, how they differ, and what critics say about them.',
+  goals: [
+    'Explain the if-then structure shared by all frontier safety frameworks',
+    'Describe Google DeepMind’s Critical Capability Levels and alert thresholds',
+    'Describe Anthropic’s ASL safeguards and OpenAI’s High and Critical thresholds',
+    'Compare the three frameworks on domains, thresholds and governance',
+    'Explain why an early-warning buffer is needed, and state the main critiques',
+  ],
+  terms: [
+    ['Frontier safety framework', 'A developer’s published if-then policy: when a model reaches a capability threshold, these safeguards are required', 'Anthropic’s RSP, Google DeepMind’s FSF, OpenAI’s Preparedness Framework'],
+    ['Critical Capability Level (CCL)', 'Google DeepMind: a capability at which, without mitigations, a model may pose a significant risk of severe harm', 'Meaningful uplift towards a biological weapon'],
+    ['Responsible Scaling Policy (RSP)', 'Anthropic’s frontier safety framework', 'Version 3 took effect in February 2026'],
+    ['AI Safety Level (ASL)', 'Anthropic: a named bundle of security and deployment safeguards', 'ASL-3, first activated in May 2025'],
+    ['Alert threshold', 'An earlier, lower capability level that triggers preparation before a critical level is reached', 'An early-warning evaluation score'],
+    ['Lead time', 'Time between the early warning and the moment the true capability crosses the critical level', 'Must cover building the safeguards the threshold requires'],
+  ],
+}
+
+The [risk landscape](#/learn/foundations/the-risk-landscape) listed what could go wrong. A frontier safety framework is a developer's written promise about what it will do about it. Since 2023, most frontier developers have published one; at the 2024 Seoul AI Summit, sixteen companies [committed to do so](https://www.gov.uk/government/publications/frontier-ai-safety-commitments-ai-seoul-summit-2024/frontier-ai-safety-commitments-ai-seoul-summit-2024), and the EU's [Code of Practice](https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai) and California's [SB 53](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB53) now require something similar (see [the lessons on the EU AI Act](#/learn/eu/general-purpose-models) and [US frontier laws](#/learn/us/frontier-model-laws)).
+
+## The idea in plain words
+
+All these frameworks share one shape: an **if-then commitment** ([Karnofsky, 2024](https://carnegieendowment.org/research/2024/09/if-then-commitments-for-ai-risk-reduction)). *If* testing shows a model has reached a defined dangerous capability, *then* specific protections must be in place before it is released, or before training continues. Like a building code that says "above six storeys you need sprinklers": nobody has to agree on how likely a fire is; they agree on what height triggers what protection, and inspect for it.
+
+The hard parts are all in the details: what counts as reaching the level, who decides, how early you must notice, and what happens if the protections are not ready.
+
+## Google DeepMind: the Frontier Safety Framework
+
+- **Critical Capability Levels (CCLs).** For each risk domain, a CCL describes the capability at which a model, without mitigations, may pose a significant risk of severe harm. Domains include CBRN, cyber, machine-learning R&D, and, since [version 3](https://storage.googleapis.com/deepmind-media/DeepMind.com/Blog/strengthening-our-frontier-safety-framework/frontier-safety-framework_3.pdf) (September 2025), **harmful manipulation** and an expanded treatment of **misalignment**, including models that might resist being shut down or modified.
+- **Alert thresholds.** Early-warning levels set below each CCL. When an evaluation crosses one, the team prepares a response plan before the CCL itself is reached.
+- **Safety cases and reviews.** Before deploying a model at a CCL, the team must argue that risk is acceptably low given the mitigations ([Clymer et al., 2024](https://arxiv.org/abs/2403.10462)), and the argument is reviewed internally.
+- **Tracked Capability Levels.** [Version 3.1](https://storage.googleapis.com/deepmind-media/DeepMind.com/Blog/strengthening-our-frontier-safety-framework/frontier-safety-framework_3-1.pdf) (April 2026) added these for capabilities that create significant but less severe risks, so they are monitored before any CCL comes close.
+
+## Anthropic: the Responsible Scaling Policy
+
+- **AI Safety Levels (ASLs),** named after biosafety levels in laboratories: increasingly strict groups of security and deployment safeguards. Since version 2 (October 2024), separate **capability thresholds** say when a stricter group is needed. In May 2025, Anthropic [activated **ASL-3** safeguards](https://www.anthropic.com/news/activating-asl3-protections) for the first time, with Claude Opus 4, as a precaution because it could not rule out that the model had reached the relevant CBRN capability threshold.
+- [**Version 3.0 (February 2026)**](https://www.anthropic.com/news/responsible-scaling-policy-v3) was a full rewrite. It kept capability thresholds but fixed fewer safeguards in advance as firm commitments, and presented others as recommendations for the whole industry. It added public **Frontier Safety Roadmaps** with safety goals and **Risk Reports** that assess risk across deployed models. [Later 3.x versions](https://www.anthropic.com/responsible-scaling-policy) revised individual thresholds, such as the one for AI R&D in version 3.4 (July 2026).
+
+## OpenAI: the Preparedness Framework
+
+- [**Version 2 (April 2025)**](https://cdn.openai.com/pdf/18a02b5d-6b67-4cec-ab64-68cdfbddebcd/preparedness-framework-v2.pdf) tracks three categories: **biological and chemical**, **cybersecurity**, and **AI self-improvement**. Each has two thresholds. A model at **High** capability needs safeguards that sufficiently minimize the risk before deployment; a model at **Critical** capability needs safeguards during development itself.
+- **Research categories** cover less understood risks without fixed thresholds yet, including long-range autonomy, sandbagging (deliberately underperforming on tests), autonomous replication, undermining safeguards, and nuclear and radiological risks.
+- A **Safety Advisory Group** reviews the evidence and advises leadership. Version 2 also states that OpenAI may adjust its requirements if another developer releases a high-risk system without comparable safeguards, after confirming the risk landscape has changed and saying so publicly.
+- **A revision is under way.** In August 2026 [OpenAI said](https://openai.com/index/pacing-model-development-cyber-capabilities/) it would update the framework so that safeguards cover training as well as deployment. Version 2 was still the latest published version in late 2026.
+
+## Side by side
+
+| | Google DeepMind FSF | Anthropic RSP | OpenAI Preparedness |
+| --- | --- | --- | --- |
+| trigger | Critical Capability Levels, with alert thresholds below them | capability thresholds | High and Critical thresholds per category |
+| response | safety case and mitigations before deployment | required ASL safeguard group | safeguards report; for Critical, safeguards during development |
+| domains (2025–26) | CBRN, cyber, ML R&D, harmful manipulation, misalignment | CBRN, AI R&D, others | bio and chemical, cyber, AI self-improvement; research categories |
+| recent version | v3.1, April 2026 | v3.x, 2026 | v2, April 2025 |
+
+Versions change often. Check the developers' own pages before quoting details.
+
+## Why the buffer matters
+
+An evaluation is a noisy snapshot, taken every few weeks or at each new model, and it underestimates what the model can really do (the [dangerous-capability evaluations lesson](#/learn/evaluation/dangerous-capability-evals) explains why). Meanwhile safeguards such as new classifiers or stronger security take weeks or months to build. So you need to see trouble coming **before** the critical level: that is what alert thresholds and tracked levels are for.
+
+**Worked case.** A capability score rises 1.5 points a month from 40 towards a critical level of 80, so the true crossing comes after about 27 months (week 115). Evaluations every 8 weeks read 5 points low with some noise. With an alert threshold at 70, the first evaluation to read 70 or more comes when the true score is about 76, at week 104: a lead of roughly 11 weeks. If safeguards need 8 weeks, that is in time. Set the alert at 78 instead and the warning comes after the true crossing.
+
+## See it
+
+<ThresholdViz />
+
+<Callout type="try">
+1. With the defaults, read the lead time: about 11 weeks, enough for 8 weeks of preparation.
+2. Raise the alert threshold to 78. The warning now comes too late, because measured scores run below the truth.
+3. Reset the alert to 70 and double the growth rate to 3 points a month. The lead time shrinks to under 2 weeks, too little to build safeguards: faster progress needs a bigger buffer or more frequent evaluations.
+4. Raise the elicitation gap to 15. The first alert now comes weeks after the true crossing. Better elicitation is a safety measure.
+</Callout>
+
+## The critiques
+
+The frameworks are a real advance in transparency, and they are also widely criticized, including by people who support them:
+
+- **Self-governed.** The developer writes the thresholds, runs most of the evaluations, interprets the results and decides whether safeguards are adequate. External testing by government institutes and third parties helps but is limited.
+- **Revisable.** Frameworks have been rewritten often. Critics argued, for example, that Anthropic's 2026 rewrite dropped an explicit commitment to pause, and that OpenAI's competitor clause weakens its commitments; both companies defended the changes, and Anthropic said it was not lowering any existing safeguards.
+- **Vague thresholds.** "Meaningful uplift" or "significant risk" leave room for judgment, and evaluations only give lower bounds.
+- **Competitive pressure.** A commitment to pause is only credible if pausing is affordable when rivals do not.
+
+<Callout type="plain">
+Frontier safety frameworks are if-then rules: if a model reaches a dangerous capability, then specific safeguards must be ready before release. Google DeepMind uses Critical Capability Levels with early-warning alerts, Anthropic uses AI Safety Levels of safeguards, and OpenAI uses High and Critical thresholds. Warnings have to come early because tests underestimate capability and safeguards take time to build. The main weakness is that companies grade themselves.
+</Callout>
+
+<Callout type="think">
+"How would you design a capability threshold policy?" Define domains from threat models; for each, a measurable capability level and the safeguards it triggers; an alert threshold set below it by enough margin to cover growth rate × (evaluation interval + time to build safeguards) plus elicitation gap and noise; who decides, with external review; and what happens if safeguards are not ready (delay deployment, or stop training).
+</Callout>
+
+<Callout type="practice">
+Each major model release now comes with a system card that reports the framework evaluations: which thresholds were tested, the results, and which safeguards apply. Reading the "frontier safety" or "preparedness" section of a recent system card is the quickest way to see a framework in action.
+</Callout>
+
+## Check yourself
+
+<Question>
+What is the difference between a Critical Capability Level and an alert threshold?
+
+<Answer>
+The CCL is the capability at which a model, without mitigations, may pose a significant risk of severe harm; reaching it requires mitigations and a safety case before deployment. The alert threshold sits below it and triggers preparation, so that the mitigations are ready by the time the CCL is reached.
+</Answer>
+</Question>
+
+<Question>
+A capability grows 2 points a month, evaluations happen every 2 months, and safeguards take 3 months to build. Ignoring noise and elicitation gaps, at least how many points below the critical level should the alert threshold be?
+
+<Answer>
+In the worst case, the capability crosses the alert just after an evaluation and is caught up to 2 months later, then 3 more months pass while safeguards are built: 5 months × 2 points = 10 points below the critical level, plus extra for noise and the elicitation gap.
+</Answer>
+</Question>
+
+<Question>
+Name one strength and one weakness shared by all three frameworks.
+
+<Answer>
+Strength: they make commitments explicit and public, tie them to measurable capabilities, and force evaluations before release. Weakness: the developer sets, measures and judges its own thresholds and can revise the framework, so external verification is limited.
+</Answer>
+</Question>

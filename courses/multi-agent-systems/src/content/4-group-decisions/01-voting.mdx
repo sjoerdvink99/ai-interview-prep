@@ -1,0 +1,118 @@
+import { VotingViz } from '../../viz/group-decisions/VotingViz'
+
+export const meta = {
+  title: 'Voting',
+  summary: 'Agents that disagree can vote. The same votes can give different winners, so the rule you pick is part of the decision.',
+  goals: [
+    'Find the winner of a small vote with three different rules',
+    'Explain how similar options split a vote',
+    'Show how a group can prefer A to B, B to C and C to A',
+    'Say what Arrow’s theorem means for the search for a perfect rule',
+  ],
+  terms: [
+    ['Ranking', 'A list of options from best to worst.', 'A, then B, then C'],
+    ['Most first places', 'Only the top of each ranking counts. Also called plurality.', 'Many national elections'],
+    ['Points per place', 'The last option gets 0 points, the next one 1, and so on. Also called the Borda count.', 'Points in a song contest'],
+    ['Condorcet winner', 'An option that beats every other option in a vote of one against one.', 'B, in the split vote below'],
+    ['Condorcet cycle', 'A beats B, B beats C and C beats A.', 'Rock, paper, scissors'],
+  ],
+}
+
+Nine agents read a bug report and propose a cause. Four say A, three say C and two say B. So the answer is A?
+
+Ask one more question first. Five of the nine agents think that A is the worst of the three.
+
+## The idea in plain words
+
+You go out for dinner with friends. Four want pizza, three want sushi and two want Thai food. Pizza has the most votes. But the other five cannot eat cheese, and everyone is fine with Thai.
+
+Counting only first choices throws away what people think of the rest. A **ranking** keeps it. Each agent lists the options from best to worst, and a voting rule turns all rankings into one winner.
+
+<VotingViz />
+
+<Callout type="try">
+
+1. Read the three rankings. The first group has four agents, and they like A most. The others put A last.
+2. Look at the three rules. A has the most first places, and B wins under the other two rules.
+3. Set group 3 to 1 and then to 7. See how each rule reacts.
+4. Choose Circle. A beats B, B beats C, and C beats A. No answer beats all the others.
+
+</Callout>
+
+## Three rules
+
+- **Most first places.** Count who is on top most often. It is simple, and it ignores everything below the top.
+- **Points per place.** With three options, first place gives 2 points, second gives 1 and last gives 0. Options that everyone finds acceptable do well. This is the [Borda count](https://plato.stanford.edu/entries/voting-methods/).
+- **One against one.** Compare two options at a time. An option that beats every other one is called the **Condorcet winner**. If it exists, it is a strong choice.
+
+<Callout type="example">
+
+Take the split vote, with groups of 4, 3 and 2.
+
+- **First places.** A has 4, C has 3 and B has 2. **A wins.**
+- **Points.** A gets $4 \cdot 2 = 8$. B gets $4 \cdot 1 + 3 \cdot 1 + 2 \cdot 2 = 11$. C gets $3 \cdot 2 + 2 \cdot 1 = 8$. **B wins.**
+- **One against one.** B beats A by 5 to 4 and beats C by 6 to 3. **B wins.**
+
+</Callout>
+
+A wins the first count because the other five split their votes between B and C. This is called **vote splitting**. It can easily happen to agents, because a simple count treats the same answer in other words as another option. Group equal answers before you count.
+
+## When the group goes in circles
+
+In the Circle example, every agent has a clear ranking. The group as a whole does not. Two thirds prefer A to B, two thirds prefer B to C, and two thirds prefer C to A.
+
+Now the order of the votes decides. If you first compare A with B and let the winner meet C, then C wins. Start with another pair and another option wins. Whoever sets the order chooses the winner. [McKelvey (1976)](https://doi.org/10.1016/0022-0531%2876%2990040-5) showed how far this power can reach.
+
+## There is no perfect rule
+
+Can a better rule fix all of this? Kenneth Arrow [proved in 1950](https://doi.org/10.1086/256963) that it cannot. [Arrow's theorem](https://plato.stanford.edu/entries/arrows-theorem/) is about rules that turn rankings of three or more options into one ranking for the group. You would like such a rule to do three things.
+
+- If everyone prefers A to B, then the group does too.
+- Whether the group prefers A to B depends only on how the agents rank A and B.
+- No single agent decides everything.
+
+If the agents may have any ranking, no rule does all three. So pick a rule whose weak side does the least harm to you, and pick it before you see the votes.
+
+<Callout type="research">
+
+This happens in real elections. In August 2022, Alaska held a special election for its seat in the US House, and the winner was Mary Peltola. The published ballots show that Nick Begich [would have beaten each of the other two](https://arxiv.org/abs/2209.04764) one against one. He went out first, because he had the fewest first places.
+
+</Callout>
+
+<Callout type="warn">
+
+**Voting on something you can check.** If a test can tell which answer is right, run the test. Votes are for questions without a quick check. Nine agents that agree can still be wrong together.
+
+</Callout>
+
+<Callout type="plain">
+
+A vote is a rule applied to rankings, and different rules can give different winners. Similar options split votes, and a group can go in circles. No rule is perfect, so choose one before you count.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Seven agents answer. Three say "42", two say "forty-two" and two say "41". What goes wrong if you count the texts?
+
+<Answer>
+The votes for 42 are split. It has five votes in total, and a simple count shows only three. Bring equal answers together first.
+</Answer>
+</Question>
+
+<Question>
+Group 1 has 5 agents with A, B, C and group 2 has 4 agents with B, C, A. Who wins by first places, and who wins by points?
+
+<Answer>
+By first places A wins, 5 to 4. By points A gets $5 \cdot 2 = 10$ and B gets $5 \cdot 1 + 4 \cdot 2 = 13$, so B wins.
+</Answer>
+</Question>
+
+<Question>
+Why should you fix the voting rule before you see the votes?
+
+<Answer>
+The rule can decide the winner. If you choose it afterward, you can choose the winner, even without noticing.
+</Answer>
+</Question>

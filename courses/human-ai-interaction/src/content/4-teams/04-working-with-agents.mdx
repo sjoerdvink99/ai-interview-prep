@@ -1,0 +1,114 @@
+import { AutonomyViz } from '../../viz/teams/AutonomyViz'
+
+export const meta = {
+  title: 'Working with agents',
+  summary: 'An agent can work for an hour without you. How much it does alone is a design choice, and it is separate from how capable it is.',
+  goals: [
+    'Describe five levels of agent autonomy by the role of the user',
+    'Explain why autonomy and capability are different things',
+    'Say what co-planning and co-execution are',
+    'Choose where an agent should stop for a person',
+  ],
+  terms: [
+    ['Agent', 'An AI that takes several steps on its own to reach a goal.', 'It searches, compares and books'],
+    ['Autonomy', 'How far an agent acts without the user.', 'It asks only before it pays'],
+    ['Co-planning', 'Making and changing the plan together before the work starts.', 'You cross out step 3'],
+    ['Checkpoint', 'A place in the plan where the agent waits for you.', '"May I send this?"'],
+  ],
+  papers: ['feng-levels-2025', 'feng-cocoa', 'magentic-2025', 'shao-gym'],
+}
+
+You hire a painter. With one you choose every brush. Another asks about the color and then works alone. A third sends you a bill and a photo. All three may be great painters. They differ in what they leave for you.
+
+## The idea in plain words
+
+An **agent** gets a goal and takes many steps to reach it. It can search, write, click and pay. So it is no longer enough to ask if one answer is right. You must decide at which steps a person is needed.
+
+[Feng, McDonald and Zhang (2025)](https://arxiv.org/abs/2506.12469) describe five levels and name each one after the job of the **user**. That is a helpful choice. It tells you at once what the person will be doing.
+
+## See it
+
+<AutonomyViz />
+
+<Callout type="try">
+
+1. Go from **L1** to **L5**. Your time falls from 70 to 10 minutes.
+2. Watch the last number. At L3 no choice is made without you. At L4 the agent picks the neighborhood and the hotel. At L5 it also pays.
+3. Compare L3 and L4. You save 4 more minutes and give up two choices. For your own holiday that is a bad deal. For the tenth business trip to the same city it is a good one.
+
+</Callout>
+
+## Autonomy is not capability
+
+The authors make one point very clear. **Capability** is what an agent *can* do. **Autonomy** is what it is *allowed* to do alone. A very capable agent can be set to ask at each step. A weak agent can be left alone, which is a bad idea.
+
+So a better model does not have to mean less control for people. You choose the level for each task. This continues the lesson on [levels of automation](#/learn/foundations/levels-of-automation).
+
+## Plan together, work together
+
+A good moment to work together is before the work starts. A plan is short, and you can change it with one click. A finished result is long, and changing it means doing it again.
+
+- **Cocoa**, by [Feng et al. (2026)](https://arxiv.org/abs/2412.10999), puts the plan in a document. You and the agent both write in it. For each step you choose who does it. You can change the plan after half of the work is done. In a study with 16 researchers this gave them more ways to steer, and they did not find it clearly harder to use than a chat.
+- **Magentic-UI**, by [Mozannar et al. (2025)](https://arxiv.org/abs/2507.22358), is an open system for the web. You plan together, you can take over the browser at any time, and the agent asks before risky actions.
+
+[Shao et al. (2026)](https://arxiv.org/abs/2412.15701) tested whether cooperation pays. They compared agents that work alone with agents that work with a person. Real users preferred the results of the best cooperating agents in 86% of the cases for travel planning, 74% for tables and 66% for related work. The cooperation still often went wrong. In 65% of the real sessions there were problems with communication, and in 40% the agent lost track of the situation.
+
+<Callout type="example">
+
+Where should a research agent stop?
+
+| Step | Stop? | Why |
+| --- | --- | --- |
+| Make a plan | Yes | Cheap to change now, expensive later |
+| Search 40 papers | No | Easy to undo, and boring to watch |
+| Drop 30 of them | Show it | The person may know a paper that must stay |
+| Write the summary | No | It can be written again |
+| Send it to a colleague | Yes | It cannot be undone |
+
+Stop at choices that depend on the person, and at steps that cannot be undone.
+
+</Callout>
+
+<Callout type="warn">
+
+**Asking for approval at every step.** After the tenth question people click yes without reading. Then you have the cost of asking and none of the safety. Fewer and better questions protect more.
+
+</Callout>
+
+<Callout type="research">
+
+Many studies of agents report only whether the task was completed. Also report how much attention the user spent, how many wrong steps they caught, and when. The course on [multi-agent systems](/courses/multi-agent-systems/) explains how agents work on the inside.
+
+</Callout>
+
+<Callout type="plain">
+
+Decide what the person does before you decide what the agent does. Plan together, let the agent do the steps that can be undone, and stop at choices and at steps that cannot.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Your agent is very capable. Must it run at L5?
+
+<Answer>
+No. Capability and autonomy are separate. If a mistake is expensive or the choice is personal, a lower level is better.
+</Answer>
+</Question>
+
+<Question>
+Why is the plan a good place for people to step in?
+
+<Answer>
+It is short and easy to change. A wrong idea found in the plan costs seconds, and the same idea found in the result costs all the work.
+</Answer>
+</Question>
+
+<Question>
+An agent wants to delete old files. What should it do?
+
+<Answer>
+Show which files, and wait for a yes, or move them to a place from which they can be restored. The step should not be both silent and final.
+</Answer>
+</Question>

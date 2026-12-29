@@ -1,0 +1,122 @@
+import { LevelsViz } from '../../viz/operations/LevelsViz'
+import { PlugViz } from '../../viz/operations/PlugViz'
+
+export const meta = {
+  title: 'Testing before opening',
+  summary: 'Before the first server arrives, a data center is heated by machines that do nothing else. Then somebody cuts the power on purpose.',
+  goals: [
+    'Name the five test levels and say what each one can find',
+    'Explain what a load bank is and why an empty hall needs one',
+    'Describe what must happen in the first minutes after the grid fails',
+    'Explain why a part can pass its own test and still fail in the building',
+  ],
+  terms: [
+    ['Commissioning', 'Proving step by step that a new building does what its design promises.', 'Running every pump, then the whole hall, before opening'],
+    ['Load bank', 'A machine full of heaters that uses power and makes heat, so you can test without computers.', 'A 100 kW load bank uses as much as 50 kettles'],
+    ['Integrated systems test', 'A test in which power, cooling and controls all run together while faults are made on purpose.', 'Cutting the grid at full load'],
+    ['Transfer switch', 'The switch that moves the building from the grid to the generators.', 'It must move within seconds'],
+  ],
+}
+
+A new data center is finished. The floor shines, the generators are full of fuel, and there is not one computer inside. An engineer walks to the main switch and turns off the grid. If the lights stay on, the building may open.
+
+## The idea in plain words
+
+Think of a new ship. Nobody loads it with passengers and then finds out if the lifeboats work. The crew first tests the engine, then the pumps, then the whole ship at sea.
+
+A data center gets the same treatment. The work is called **commissioning**. It moves from small to large, in five levels. Each level finds faults that the one before could not see.
+
+<LevelsViz />
+
+The order saves money. A loose bolt found in the factory takes minutes to fix. The same bolt found after opening can stop thousands of servers. Companies number the levels a little differently. This lesson follows [a 2020 guide by Aggreko](https://bynder.aggreko.com/m/34acbfd3f0f96433/original/AGK5006-1_loadbank-and-commissioning-for-data-centres_whitepaper_global_Apr2020-pdf.pdf), a company that rents out test equipment.
+
+## A hall full of heaters
+
+There is a problem with testing an empty hall. No computers means no power use and no heat. The cooling has nothing to do, so you learn nothing about it.
+
+The answer is a **load bank**. It is a box of heaters on wheels, like a giant toaster with a fan. It uses power and gives off heat, just as servers do. Crews roll in enough of them to match the full hall.
+
+A hall of 2 MW then uses as much power as 1,000 kettles that never stop boiling. It runs like that for hours. Engineers walk around with heat cameras and look for joints that get too warm.
+
+## Pulling the plug
+
+The last level is the **integrated systems test**. Everything runs at once, at full load. Then the team breaks things on purpose. They cut the grid, stop a pump, or switch off a generator.
+
+When the grid goes, three things must happen in order. The [batteries](#/learn/power/ups-and-batteries) take over at once. The [generators](#/learn/power/generators) start and get up to speed. Then the **transfer switch** moves the building over to them. The cooling must come back too, because the heaters never stopped.
+
+Try it. Pull the plug by moving the first slider, and then hide a fault in the building.
+
+<PlugViz />
+
+<Callout type="try">
+
+1. Leave the fault on "nothing" and move the time to 60 seconds. The batteries carried the first 10 seconds. Now the generators do, and the room is back at 24 °C.
+2. Choose "1 generator" as the fault. Nothing changes, because the other two can carry 2 MW. This is what a spare is for.
+3. Choose "2 generators" and move to 120 seconds. The batteries are empty and the hall is dark. Now lower the heaters to 1,000 kW. The hall survives, so a test at half load would have missed this fault.
+4. Set the heaters back to 2,000 kW and choose "pump wiring". At 120 seconds the lights are still on. At 240 seconds the room reaches 40 °C. Only a long test with real heat finds this one.
+
+</Callout>
+
+<Callout type="example">
+
+The hall in the figure has batteries for 2 minutes at 2 MW. That is 2,000 kW for 120 seconds, or about 67 kWh. An electric car holds about as much.
+
+The generators need 10 seconds. So the batteries give up 10 of their 120 seconds, or 8%. The other 92% is there for the day a generator needs a second try.
+
+These numbers are invented, but the sum works for any hall.
+
+</Callout>
+
+<Callout type="warn">
+
+**Thinking that good parts make a good building.** Each generator can pass its own test, and each pump can pass its own test. The pump can still be wired to a supply that the generators do not feed. Only a test of the whole building shows that.
+
+</Callout>
+
+<Callout type="field">
+
+On July 24, 2007, the power failed at the 365 Main data center in San Francisco. [Four of its ten generators did not start properly](https://www.datacenterknowledge.com/colocation/365-main-ids-faulty-generator-parts). All ten had passed weekly start tests and monthly tests at full load.
+
+The tests had been too clean. The real grid did not simply go dark. It sent four to six power surges in a short period. The company traced the fault to [the electronic controllers of the engines](https://datacenterknowledge.com/colocation/365-main-offers-apology-final-report). No test had copied that pattern.
+
+</Callout>
+
+<Callout type="plain">
+
+Commissioning tests a data center in five levels, from one machine to the whole building. Load banks stand in for the computers. The final test cuts the grid at full load, because some faults only show up when everything runs together.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why do crews bring heaters into a brand-new data hall?
+
+<Answer>
+An empty hall uses almost no power and makes almost no heat. Load banks do both, so the power and the cooling can be tested before the computers arrive.
+</Answer>
+</Question>
+
+<Question>
+A generator passed its test in the factory. Name one thing that can still go wrong in the building.
+
+<Answer>
+It can be damaged on the road, connected wrongly, or fail to work with the transfer switch. The later levels exist to find these faults.
+</Answer>
+</Question>
+
+<Question>
+A team runs the final test at half load to save fuel. What might they miss?
+
+<Answer>
+They might miss a shortage. With two of three generators broken, the last one can carry half the load but not all of it. They would also see less heat than on a real day.
+</Answer>
+</Question>
+
+<Question>
+The lights stayed on after the grid was cut, but the test still failed. How is that possible?
+
+<Answer>
+The cooling may not have come back. The power is fine, but the room keeps warming up until the servers must stop.
+</Answer>
+</Question>

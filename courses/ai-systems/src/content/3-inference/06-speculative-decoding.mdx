@@ -1,0 +1,134 @@
+import { SpeculativeViz } from '../../viz/inference/SpeculativeViz'
+
+export const meta = {
+  title: 'Speculative decoding',
+  summary: 'A cheap draft guesses several tokens ahead and the big model checks them all in one pass. Because decode is memory-bound, checking five tokens costs about as much as generating one.',
+  goals: [
+    'Explain the draft-then-verify loop and why verification is nearly free at small batch',
+    'Compute expected tokens per step from the acceptance rate and draft length',
+    'Explain why speculative sampling leaves the output distribution unchanged',
+    'Compare draft models, extra heads (Medusa, EAGLE), multi-token prediction and n-gram lookup',
+    'Say when speculation stops paying off',
+  ],
+  notation: [
+    ['k', 'k', 'Number of tokens the draft proposes per step'],
+    ['\\alpha', 'alpha', 'Acceptance rate: probability that a draft token is accepted, assumed equal for every position'],
+    ['c', 'c', 'Cost of one draft forward pass relative to one target forward pass'],
+    ['\\frac{1-\\alpha^{k+1}}{1-\\alpha}', 'expected tokens per step', 'Accepted drafts plus the one token the target always adds'],
+    ['p(x),\\ q(x)', 'p of x, q of x', 'Target and draft probabilities of token x'],
+    ['\\min\\!\\left(1, \\tfrac{p(x)}{q(x)}\\right)', 'min of one and p over q', 'Probability of accepting a drafted token x'],
+  ],
+}
+
+At batch 1, a decode step of a large model reads every weight to produce a single token, and leaves the tensor cores almost idle ([prefill and decode](#/learn/inference/prefill-and-decode)). Processing five positions instead of one would read the same weights and take about the same time. The catch is that we do not know the next five tokens yet. **Speculative decoding** ([Leviathan et al., 2022](https://arxiv.org/abs/2211.17192)) guesses them cheaply, then lets the big model check the guesses in parallel.
+
+## Draft, then verify
+
+Each step:
+
+1. **Draft.** A small, fast model (or a cheap prediction head) proposes $k$ tokens one after another: $x_1, \dots, x_k$.
+2. **Verify.** The large **target** model runs one forward pass over all $k$ drafted positions at once, like a tiny prefill. This gives its own distribution at every position.
+3. **Accept.** Walk through the drafts in order. Keep each one the target agrees with. At the first disagreement, discard that draft and everything after it, and take the target's own token instead.
+4. If all $k$ drafts are accepted, the target's last distribution gives one **bonus** token for free.
+
+Every step therefore produces at least 1 token, exactly what normal decoding would, and up to $k + 1$.
+
+## How many tokens per step?
+
+If each draft token is accepted with probability $\alpha$, independently, the step yields $1 + \alpha + \alpha^2 + \dots + \alpha^k$ tokens on average:
+
+<Breakdown
+  tex="\mathbb{E}[\text{tokens per step}] = \frac{1-\alpha^{k+1}}{1-\alpha}"
+  parts={[
+    ['\\alpha^{i}', 'probability that the first i drafts all survive, so token i is kept'],
+    ['k + 1', 'the most a step can produce: k drafts plus the bonus token'],
+    ['1-\\alpha', 'smaller when drafts are good, so more tokens per step'],
+  ]}
+/>
+
+The step costs one target pass plus $k$ draft passes, $1 + kc$ in units of a target step. The speedup is
+
+$$
+\text{speedup} = \frac{1-\alpha^{k+1}}{(1-\alpha)(1+kc)}
+$$
+
+**Worked example.** $\alpha = 0.8$, $k = 4$, and a draft that costs $c = 0.05$ of the target:
+
+- Expected tokens: $(1 - 0.8^5)/0.2 = (1 - 0.328)/0.2 = 3.36$.
+- Step cost: $1 + 4 \times 0.05 = 1.2$.
+- Speedup: $3.36 / 1.2 = 2.8\times$.
+
+## Why the output does not change
+
+With greedy decoding, accepting a draft only when it equals the target's argmax obviously gives the same text. With sampling, **speculative sampling** ([Chen et al., 2023](https://arxiv.org/abs/2302.01318)) accepts a drafted token $x$ with probability $\min(1, p(x)/q(x))$, where $p$ is the target's probability and $q$ the draft's. On rejection it samples a replacement from the leftover distribution $\max(0, p - q)$, renormalized. One can show the accepted token is distributed exactly as $p$. The draft affects speed only, never quality.
+
+## See it
+
+<SpeculativeViz />
+
+<Callout type="try">
+1. At $\alpha = 0.8$, $k = 4$, $c = 0.05$, the speedup is 2.8×. The curve keeps rising to about 3.1× near $k = 8$, then falls as draft cost outgrows the extra accepted tokens.
+2. Lower $\alpha$ to 0.6. The best $k$ drops to about 4 and the speedup to about 1.9×. Poor drafts make long speculation pointless.
+3. Set $\alpha$ back to 0.8 and raise $c$ to 0.3, a draft model that is too big. The speedup barely clears 1.5× anywhere.
+4. Press resample a few times and compare the simulated tokens per step with the expected value.
+</Callout>
+
+## Where drafts come from
+
+| method | draft | notes |
+| --- | --- | --- |
+| draft model | a small model from the same family | simplest; needs the same tokenizer; costs memory |
+| n-gram / [prompt lookup](https://github.com/apoorvumang/prompt-lookup-decoding) | copies continuations from the prompt | free; great for code edits and summaries that quote the input |
+| [Medusa](https://arxiv.org/abs/2401.10774) | extra heads on the target predict tokens $t+2, t+3, \dots$ | no second model; verifies a tree of candidates |
+| [EAGLE](https://arxiv.org/abs/2401.15077) | a light head that drafts from the target's hidden features | high acceptance; widely supported in serving engines |
+| [multi-token prediction](https://arxiv.org/abs/2404.19737) | the model is trained with extra next-next-token heads | built in at training time, as in [DeepSeek-V3](https://arxiv.org/abs/2412.19437) |
+
+## When it stops paying off
+
+Speculation spends spare compute to save memory reads. At large batch sizes decode is already close to the [ridge point](#/learn/gpus/roofline), so verifying $k$ extra positions per sequence costs real FLOPs, and rejected drafts are pure waste. Speedups are largest at low batch and low latency targets, and shrink or vanish for throughput-oriented serving. Acceptance also varies with content: predictable text (code, structured output, quotes from the context) accepts far more than creative writing.
+
+<Callout type="plain">
+A junior writes the next few words, the senior reads them all at once and keeps the ones they would have written. The senior reads as fast as they write, so every correct guess is time saved, and wrong guesses cost almost nothing.
+</Callout>
+
+<Callout type="interview">
+"Walk me through speculative decoding and its limits." Cover: decode is memory-bound so verifying k tokens costs about one step; the expected-tokens formula with a number plugged in; the rejection-sampling rule that keeps the distribution exact; and the limits, namely acceptance rate, draft cost, and loss of benefit at high batch because the spare compute is gone.
+</Callout>
+
+<Callout type="prod">
+Engines such as vLLM, SGLang and TensorRT-LLM support draft models, n-gram lookup and EAGLE-style heads. Teams usually enable it for latency-sensitive, low-concurrency endpoints (coding assistants, agents in a loop) and tune $k$ per workload by measuring acceptance rate.
+</Callout>
+
+## Check yourself
+
+<Question>
+With $\alpha = 0.9$ and $k = 5$, how many tokens does a step produce on average, and what is the speedup if drafts are free?
+
+<Answer>
+$(1 - 0.9^6)/0.1 = (1 - 0.531)/0.1 \approx 4.69$ tokens. With $c = 0$ the speedup equals that: about 4.7×.
+</Answer>
+</Question>
+
+<Question>
+A draft model costs $c = 0.1$ and has $\alpha = 0.7$. Is $k = 3$ or $k = 6$ better?
+
+<Answer>
+$k = 3$: $(1 - 0.7^4)/0.3 = 2.53$ tokens over cost 1.3, so 1.95×. $k = 6$: $(1 - 0.7^7)/0.3 = 3.06$ tokens over cost 1.6, so 1.91×. $k = 3$ is slightly better: the extra drafts are mostly rejected.
+</Answer>
+</Question>
+
+<Question>
+Why does speculative decoding produce at least one token per step even when every draft is rejected?
+
+<Answer>
+The verify pass computes the target distribution at the first drafted position. On rejection, the target samples its own token there from the residual distribution. So the step is never worse than a normal decode step in tokens, only in the small draft overhead $kc$.
+</Answer>
+</Question>
+
+<Question>
+A service runs at batch 256 and is compute-bound during decode. Would you expect speculative decoding to help?
+
+<Answer>
+Little or not at all. The trick relies on idle compute: verifying $k$ positions costs about the same as one only when the step is memory-bound. At batch 256 the extra positions multiply FLOPs, and rejected drafts waste them. Increasing throughput there calls for quantization or more hardware instead.
+</Answer>
+</Question>

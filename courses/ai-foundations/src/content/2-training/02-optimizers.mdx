@@ -1,0 +1,119 @@
+import { OptimizerViz } from '../../viz/OptimizerViz'
+
+export const meta = {
+  title: 'Better optimizers',
+  summary: 'Plain gradient descent is slow in narrow valleys. Momentum remembers the direction, and Adam gives every weight its own step size.',
+  goals: [
+    'Explain why one learning rate for all weights is a problem',
+    'Describe what momentum remembers and why that helps',
+    'Compute the size of the first Adam step by hand',
+    'Say why the learning rate goes up first and down later',
+  ],
+  notation: [
+    ['g', 'g', 'The gradient at the current step'],
+    ['m', 'm', 'A running average of the gradients: the direction so far'],
+    ['v', 'v', 'A running average of the squared gradients: how big they usually are'],
+    ['\\beta_1,\\ \\beta_2', 'beta one, beta two', 'How much of the old average to keep, usually 0.9 and 0.999'],
+    ['\\eta', 'eta', 'The learning rate'],
+    ['\\epsilon', 'epsilon', 'A tiny number that prevents dividing by zero'],
+  ],
+}
+
+[Gradient descent](#/learn/training/gradient-descent) has a weakness. In a long narrow valley it is steep across and nearly flat along. A step that is safe across the valley is far too small along it. This lesson shows the two ideas that fix the problem. Together they give **Adam** ([Kingma and Ba, 2014](https://arxiv.org/abs/1412.6980)), the optimizer behind many modern models.
+
+## The idea in plain words
+
+Picture a ball in a valley.
+
+**Idea 1. Give it weight.** A heavy ball does not stop and turn at every bump. It builds up speed in the direction it keeps being pushed. Pushes to the left and right cancel out. This is **momentum** ([Polyak, 1964](https://doi.org/10.1016/0041-5553%2864%2990137-5)).
+
+**Idea 2. Give every direction its own step size.** Where the slope is always steep, take careful steps. Where it is always gentle, take bigger ones. This is the **adaptive** part of Adam.
+
+## See it
+
+<OptimizerViz />
+
+<Callout type="try">
+1. Look at the orange path. Plain descent jumps to the valley floor fast, then crawls along it.
+2. Slide the steps from 0 to 80. At 40 steps, the loss of momentum is about 9 times lower than that of plain descent, and the loss of Adam about 20 times.
+3. Watch momentum in the first 20 steps. It overshoots and swings around, like a ball that rolls past the lowest point.
+</Callout>
+
+## Momentum
+
+Instead of the current gradient, follow a running average of all recent ones.
+
+<Breakdown
+  tex="m \leftarrow \beta_1 m + (1 - \beta_1)\, g"
+  parts={[
+    ['g', 'the gradient right now'],
+    ['m', 'the running average of past gradients'],
+    ['\\beta_1', 'how much of the past to keep: 0.9 means 90% old and 10% new'],
+  ]}
+/>
+
+If the gradient flips between $+4$ and $-4$, the average stays near 0 and the zig-zag dies out. If the gradient is always $+0.2$, the average becomes $0.2$ and progress continues.
+
+## Adam
+
+Adam keeps the running average $m$ and adds a second one, $v$, for the **squared** gradient. Its square root tells how large the gradients of this weight usually are.
+
+<Breakdown
+  tex="\theta \leftarrow \theta - \eta\,\frac{\hat{m}}{\sqrt{\hat{v}} + \epsilon}"
+  parts={[
+    ['\\hat{m}', 'the average gradient, corrected because the average starts at 0'],
+    ['\\sqrt{\\hat{v}}', 'the usual size of the gradient, corrected in the same way'],
+    ['\\frac{\\hat{m}}{\\sqrt{\\hat{v}}}', 'a direction with a size of roughly 1 or less'],
+    ['\\eta', 'the learning rate, which now nearly equals the size of the step'],
+  ]}
+/>
+
+<Callout type="example">
+Two weights have gradients $g = 100$ and $g = 0.01$ at the first step. The learning rate is $0.001$.
+
+1. **Plain descent** moves them by $0.1$ and $0.00001$. One step is ten thousand times larger than the other.
+2. **Adam** divides each gradient by its own usual size. At the first step that gives $100/100 = 1$ and $0.01/0.01 = 1$. Both weights move by $0.001$.
+</Callout>
+
+Many large models use **AdamW** ([Loshchilov and Hutter, 2017](https://arxiv.org/abs/1711.05101)). It is Adam plus [weight decay](#/learn/training/overfitting), a small pull of every weight toward zero. The pull is applied to the weights directly and does not pass through the averages $m$ and $v$.
+
+## Changing the learning rate over time
+
+The learning rate does not stay fixed during training. The usual plan has two phases.
+
+1. **Warmup.** Start near zero and go up. At the start the running averages are based on very few gradients, so big steps are risky ([Liu et al., 2019](https://arxiv.org/abs/1908.03265)).
+2. **Decay.** Go slowly down for the rest of the run, often along a cosine curve ([Loshchilov and Hutter, 2016](https://arxiv.org/abs/1608.03983)). Near the end you want small, precise steps.
+
+<Callout type="plain">
+Momentum smooths the direction. Adam also scales the step for each weight. Warmup and decay change the pace over the whole run.
+</Callout>
+
+<Callout type="warn">
+Adam does not remove the need to choose a learning rate. If training explodes, the learning rate is still the first thing to check.
+</Callout>
+
+## Check yourself
+
+<Question>
+The gradient of a weight alternates between $+2$ and $-2$. What does momentum do to its updates?
+
+<Answer>
+It makes them small. The running average of $+2$ and $-2$ stays close to 0, so the weight stops jumping back and forth.
+</Answer>
+</Question>
+
+<Question>
+At the first step, how far does Adam move a weight with gradient $-50$ when the learning rate is $0.01$?
+
+<Answer>
+By $+0.01$. Dividing the gradient by its own size leaves $-1$, and the step goes against the gradient. The value 50 does not matter.
+</Answer>
+</Question>
+
+<Question>
+A model has a word that appears only once in a million sentences. Why does Adam help its weights?
+
+<Answer>
+Those weights get few and small gradients. Adam divides by their usual size, so they still take useful steps when the word does appear.
+</Answer>
+</Question>

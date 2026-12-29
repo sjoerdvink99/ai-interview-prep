@@ -1,0 +1,118 @@
+import { LearnersViz } from '../../viz/learning/LearnersViz'
+
+export const meta = {
+  title: 'A moving target',
+  summary: 'An agent learns what works. When all agents learn at the same time, what works keeps changing.',
+  goals: [
+    'Explain why learning is harder when others learn too',
+    'Describe how two learners can settle on a poor plan',
+    'Say how the cost of a mistake changes what a pair learns',
+    'Name three ways to make learning together more stable',
+  ],
+  notation: [
+    ['Q(a)', 'Q of a', 'What an agent believes that action a is worth'],
+    ['Q(a) \\leftarrow Q(a) + 0.1\\,(r - Q(a))', 'Q of a moves a tenth of the way to r', 'The update after a reward r'],
+  ],
+  terms: [
+    ['Reward', 'A number that tells an agent how well it did.', '10 points'],
+    ['Multi-agent reinforcement learning', 'Several agents that learn from rewards in the same world.', 'A team of game players'],
+    ['Exploring', 'Trying something at random to see what happens.', 'A new restaurant'],
+    ['Moving target', 'The best action changes because the others change. Also called non-stationarity.', 'Learning tennis against someone who also improves'],
+  ],
+}
+
+You practice tennis against a wall. The wall always plays the same, so every week you get better. Now you play against a friend who also practices. The shot that won last week no longer works.
+
+## The idea in plain words
+
+An agent can learn by trying. It does something, gets a **reward**, and remembers what paid off. This is reinforcement learning. The course Foundations of AI [explains it from the start](/courses/ai-foundations/#/learn/language-models/reinforcement-learning).
+
+For one agent the world stays the same. With several learning agents, the others are part of the world, and they change. What agent 1 learned on Monday was about the agent 2 of Monday. This is the **moving target** problem ([Hernandez-Leal et al., 2017](https://arxiv.org/abs/1707.09183)).
+
+## Two learners and one plan
+
+Two agents choose at the same time, again and again. [Claus and Boutilier (1998)](https://cdn.aaai.org/AAAI/1998/AAAI98-106.pdf) studied learners in small games like this one.
+
+- **The joint plan** pays 10 points if both choose it. If only one does, that one has a cost.
+- **The safe choice** always pays 6 points.
+
+The joint plan is better. But you only find that out if the other one is there too.
+
+Each agent keeps a belief about what each choice is worth. After every round it moves that belief a tenth of the way toward the reward it got. Mostly it takes the choice that looks best. Sometimes it tries one at random, which is called **exploring**.
+
+<LearnersViz />
+
+<Callout type="try">
+
+1. With a cost of 0, 15 of the 40 runs end on the joint plan. The agents and the rules are the same in all runs. Only luck differs.
+2. Click a green and a gray square. In the green run, the belief in the joint plan stays high. In the gray run it drops, and the agent gives up.
+3. Raise the cost to 5. Now 1 of the 40 runs ends well.
+4. Set the random tries to 0.30 with a cost of 0. No run ends well, because the partner is too often somewhere else.
+
+</Callout>
+
+<Callout type="example">
+
+Agent 1 believes that the joint plan is worth 8. It tries the plan, but agent 2 was exploring. Missing each other costs 5, so the reward is −5.
+
+The new belief is $8 + 0.1 \cdot (-5 - 8) = 6.7$. One more miss gives $6.7 + 0.1 \cdot (-5 - 6.7) = 5.53$. That is below the 6 of the safe choice, so agent 1 stops trying.
+
+The plan was good. Two unlucky rounds made it look bad.
+
+</Callout>
+
+## Why more practice does not help
+
+Once both agents play safe, they stay there. If one agent tries the joint plan, it is alone and pays the cost. You have seen this before. Both safe is a [Nash equilibrium](#/learn/games/nash-equilibrium), so nobody gains by moving alone.
+
+More rounds only make both agents surer of the wrong thing.
+
+## What helps
+
+- **Train with a shared view.** During training, let agents see what the others do. The lesson on [team rewards](#/learn/learning/team-rewards) covers this.
+- **Take turns.** Let one agent learn while the others stand still. The target then stops moving for a while.
+- **Let them talk.** If agents can say what they will do, they no longer have to guess.
+
+<Callout type="research">
+
+A good next step is the open book [Multi-Agent Reinforcement Learning](https://www.marl-book.com) by Albrecht, Christianos and Schäfer (2024). It treats the moving target and the choice between several stable outcomes as two of the main problems of the field.
+
+</Callout>
+
+<Callout type="warn">
+
+**Judging a method by one run.** In the figure, the same settings end well in some runs and badly in others. If you show only one run, you show luck. Report how many runs succeed.
+
+</Callout>
+
+<Callout type="plain">
+
+When agents learn at the same time, each of them is part of the world of the others. The best action keeps moving. A pair can get stuck on a safe but poor plan, and more practice does not get them out.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can an agent forget a good action when its partner explores?
+
+<Answer>
+The good action pays only if the partner joins in. When the partner tries something random, the reward is low, and the agent lowers its belief in the action.
+</Answer>
+</Question>
+
+<Question>
+You raise the points for the joint plan from 10 to 50. Do you expect more runs to end well?
+
+<Answer>
+Yes. One success now moves the belief up much more, so it takes more misses before the agent gives up.
+</Answer>
+</Question>
+
+<Question>
+Your assistants based on a language model do not learn during use. Do they have a moving target problem?
+
+<Answer>
+Less, because they stay the same. The problem returns when you change several prompts or models at once. Then you no longer know which change made the difference, so change one at a time.
+</Answer>
+</Question>

@@ -1,0 +1,154 @@
+import { OwnershipViz } from '../../viz/basics/OwnershipViz'
+import { SizeViz } from '../../viz/basics/SizeViz'
+
+export const meta = {
+  title: 'Kinds of data centers',
+  summary: 'Some companies own the building, some rent space, and some rent the computers too. Two questions tell the kinds apart. Who owns the building, and who owns the computers?',
+  goals: [
+    'Tell enterprise, colocation, cloud, edge and AI sites apart',
+    'Say who owns the building and who owns the computers in each case',
+    'Give a rough size in megawatts for a small, a normal and a very large site',
+    'Explain when renting is cheaper than owning, and when it is not',
+  ],
+  terms: [
+    ['Enterprise data center', 'A company runs it for its own computers.', 'The computer rooms of a bank'],
+    ['Colocation', 'A landlord owns the building. Customers bring their own computers.', 'A web shop that rents ten racks'],
+    ['Cloud', 'A provider owns the building and the computers. Customers rent computers by the hour.', 'Amazon Web Services'],
+    ['Hyperscale', 'Data centers built by the largest internet companies, at a very large scale.', 'The sites of Google and Microsoft'],
+    ['Edge site', 'A very small data center close to its users.', 'A cabinet beside a phone antenna'],
+    ['AI site', 'A data center filled mainly with chips for AI.', 'A site that trains a chatbot'],
+    ['Megawatt (MW)', 'A million watts. The usual measure for the size of a data center.', 'About 500 kettles of 2,000 watts'],
+  ],
+}
+
+A bank keeps its computers in its own building. A web shop puts its computers in a building that belongs to someone else. A student with a new app owns no computer at all and still serves a thousand users. All three use a data center. What is different?
+
+## The idea in plain words
+
+Think about where people live. Some own a house. They choose the wallpaper and they also fix the roof. Some rent an apartment. The building belongs to a landlord, but the furniture is theirs. Some stay in a hotel. Nothing in the room is theirs, and they can leave tomorrow.
+
+Data centers work the same way. Ask two questions and you know the kind. Who owns the building? Who owns the computers?
+
+<OwnershipViz />
+
+<Callout type="try">
+
+1. Start with your own building. All racks are violet, because everything inside is for you.
+2. Switch to colocation. The dashed line is your cage in someone else's building. The computers in it are yours.
+3. Switch to cloud. You now use one small part of one rack, and even that belongs to the provider.
+
+</Callout>
+
+## Own, rent or book a room
+
+**Enterprise** data centers are the own house. "Enterprise" is a word for a large company. The company runs the site for its own computers. It has full control and does all the work.
+
+**Colocation** is the apartment. The word means "placed together", because many customers share one building. The landlord provides power, cooling, a network connection and guards. Each customer brings servers and often locks them in a cage.
+
+The **cloud** is the hotel. The provider owns the building and the computers. You rent a computer by the hour, and you can stop at any moment. The largest providers build at a scale that has its own name, **hyperscale**. In 2024 Amazon, Microsoft and Google together owned [more than half of all hyperscale sites](https://eta-publications.lbl.gov/sites/default/files/2024-12/lbnl-2024-united-states-data-center-energy-usage-report_1.pdf).
+
+The lines are not strict. A cloud company also rents space from landlords, and many companies use all three.
+
+## Two kinds with a special job
+
+An **edge** site is very small and stands close to its users. It can be one cabinet beside a phone antenna or a closet in a shop. It exists to give fast answers or to keep working when the long connection fails.
+
+An **AI site** is filled mainly with chips for AI. It can be owned in any of the ways above. What makes it special is how much power it packs into each rack. You will see in [the tour](#/learn/datacenters/from-chip-to-campus) that one such rack can use as much as 60 kettles.
+
+| kind | building belongs to | computers belong to | like |
+| --- | --- | --- | --- |
+| enterprise | the company | the company | your own house |
+| colocation | a landlord | the customers | a rented apartment |
+| cloud | the provider, mostly | the provider | a hotel |
+| edge | varies | varies | a kiosk on the corner |
+| AI site | varies | the AI company or a cloud provider | a factory |
+
+## How big are they?
+
+People measure a data center by the power it can use, not by its floor. The unit is the **megawatt** (MW), a million watts. One megawatt runs 500 kettles at the same time. The next lesson explains watts step by step.
+
+The International Energy Agency says that [a conventional data center](https://iea.blob.core.windows.net/assets/de9dea13-b07d-42c5-a398-d1b3ae17d866/EnergyandAI.pdf) is around 10 to 25 MW. A hyperscale site for AI can be 100 MW or more. The largest one under construction when the report came out in April 2025 was around 2,000 MW.
+
+<SizeViz />
+
+<Callout type="try">
+
+1. Pick the conventional site of 20 MW. It already uses as much as about 16,700 US homes.
+2. Pick the large AI site. It is five conventional sites in one.
+3. Pick the largest. Compare its square with the first one. It uses 2,000 times as much as a server room of 1 MW.
+
+</Callout>
+
+## Rent or own?
+
+Renting by the hour looks cheap, because you pay nothing on the first day. Owning costs a lot at the start and less every month after that. So the answer depends on how long you need the computers.
+
+<Callout type="example">
+
+A team needs 20 servers. All prices here are invented. A cloud server costs \$3 an hour. Buying one costs \$30,000, and a place in a colocation building costs \$500 a month for each server.
+
+**For three weeks**, which is 504 hours:
+
+- Cloud costs 20 × 504 × \$3 ≈ **\$30,000**.
+- Buying costs 20 × \$30,000 = **\$600,000** before the first day.
+
+**For three years**, which is 26,280 hours:
+
+- Cloud costs 20 × 26,280 × \$3 ≈ **\$1.6 million**.
+- Owning costs \$600,000 plus 20 × 36 × \$500, together **\$960,000**.
+
+A hotel is great for three weeks. For three years, most people want a home.
+
+</Callout>
+
+<Callout type="warn">
+
+**Mixing up cloud and colocation.** In both cases you use someone else's building. In colocation the servers are yours, so a broken disk is your problem. In the cloud the servers belong to the provider, so a broken disk is their problem.
+
+</Callout>
+
+<Callout type="field">
+
+Dropbox stores files for hundreds of millions of people. It first kept most of them in the cloud of Amazon. In 2015 and 2016 it moved most of them to its own servers in colocation buildings. Its [filing for the stock market](https://www.sec.gov/Archives/edgar/data/0001467623/000119312518055809/d451946ds1.htm) shows the result for 2016. It paid \$92.5 million less to its outside provider. It paid \$53.0 million more for its own equipment, space and support. That saved \$39.5 million in one year. At that size and with steady use, owning won.
+
+</Callout>
+
+<Callout type="plain">
+
+Ask who owns the building and who owns the computers. Enterprise is your own house, colocation is an apartment and the cloud is a hotel. Size is measured in megawatts, from less than one for a server room to 2,000 for the largest AI site.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A hospital puts its own servers in a building that it rents space in. Which kind is this?
+
+<Answer>
+Colocation. The hospital owns the computers and a landlord owns the building.
+</Answer>
+</Question>
+
+<Question>
+A new company does not know if its app will have a hundred users or a million. Why does it often start in the cloud?
+
+<Answer>
+It can rent a few computers now and add more tomorrow. If the app fails, it stops paying. If it had bought servers, the money would be gone.
+</Answer>
+</Question>
+
+<Question>
+Use the invented prices of the example. After how many months is owning cheaper than the cloud? Count 730 hours in a month.
+
+<Answer>
+The cloud costs 730 × \$3 = \$2,190 a month for one server. Owning costs \$30,000 once and \$500 a month. The difference is \$1,690 a month, and \$30,000 / \$1,690 ≈ 18 months.
+</Answer>
+</Question>
+
+<Question>
+How many conventional sites of 20 MW use as much power as one site of 2,000 MW?
+
+<Answer>
+A hundred, because 2,000 / 20 = 100.
+</Answer>
+</Question>

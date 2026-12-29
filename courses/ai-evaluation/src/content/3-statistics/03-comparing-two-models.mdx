@@ -1,0 +1,153 @@
+import { PairedViz } from '../../viz/statistics/PairedViz'
+
+export const meta = {
+  title: 'Comparing two models',
+  summary: 'Compare two models question by question. You remove the luck they share and see smaller differences.',
+  goals: [
+    'Explain why comparing two totals wastes information',
+    'Compute the error of a paired difference by hand',
+    'Decide from an interval if a difference is more than luck',
+    'Avoid reading "not significant" as "equal"',
+  ],
+  terms: [
+    [
+      'Paired comparison',
+      'Give both models the same questions and look at the difference on each one.',
+      'B right and A wrong counts as +1',
+    ],
+    ['Correlation', 'How strongly two sets of results move together, from −1 to 1.', 'Both models fail on the same hard questions'],
+    [
+      'Statistically significant',
+      'Larger than luck would normally produce. The interval of the difference does not contain zero.',
+      '+4 points with an interval from 1 to 7',
+    ],
+  ],
+}
+
+Model A scores 80%. Model B scores 84%. Both answered the same 500 questions.
+
+Each score has a margin of more than 3 points, and the two intervals overlap. Does that mean you cannot tell them apart?
+
+## The idea in plain words
+
+You want to know which of two runners is faster. You could time one on Monday and the other on Tuesday. If Tuesday is windy, you cannot tell if the wind or the runner made the difference.
+
+It is better to let them run side by side. The wind now hits both of them, so it cannot explain the gap.
+
+Questions are like the wind. Some are hard for every model. When both models answer the same questions, look at the difference on **each question**. The shared difficulty drops out. This is called a **paired comparison**.
+
+## See it
+
+Models A and B answer the same questions. The two lines show two ways to compute the interval for the difference.
+
+<PairedViz />
+
+<Callout type="try">
+
+1. Start with a gap of 4 points on 500 questions. From the totals, the interval runs from −0.8 to 8.8 and contains zero. Question by question it runs from 1.0 to 7.0. The data is the same, and only the second way sees the difference.
+2. Look at the counts. Only A was right on 20 questions, and only B was right on 40. The other 440 questions say nothing about which model is better. The classic test by [McNemar (1947)](https://doi.org/10.1007/BF02295996) uses only these two counts.
+3. Set the similarity of their mistakes to 0. Now both lines have the same width.
+4. Stay at 0 and add questions until the lines turn green. You need 800. At a similarity of 0.6, 300 are enough.
+
+</Callout>
+
+## The formula
+
+Give each question a difference. It is +1 if only B is right, −1 if only A is right, and 0 if they agree. Then compute the standard error of those differences, just like in [error bars](#/learn/statistics/error-bars).
+
+<Breakdown
+  tex="\text{SE}_{\text{paired}} = \sqrt{\frac{1}{n}\cdot\frac{1}{n-1}\sum_{i=1}^{n}(d_i - \bar{d})^2}"
+  parts={[
+    ['d_i', 'the score of B minus the score of A on question i'],
+    ['\\bar{d}', 'the average difference, which is the gap between the two scores'],
+    ['(d_i - \\bar{d})^2', 'how far this question is from the average gap, squared'],
+    ['n', 'the number of questions both models answered'],
+  ]}
+/>
+
+<Callout type="example">
+
+These are the starting numbers of the figure. Of 500 questions, 40 went to B only and 20 to A only.
+
+1. The gap is $(40 - 20)/500 = 0.04$, or 4 points.
+2. The differences are not zero on 60 of 500 questions, which is 0.12. For +1 and −1 the square is always 1, so the average square is 0.12.
+3. Subtract the squared gap to get the variance. That is $0.12 - 0.0016 = 0.1184$.
+4. Divide by 500 and take the square root to get 0.0154.
+5. Multiply by 1.96 to get 3.0 points.
+
+The interval runs from **1.0 to 7.0 points**. Zero is not in it, so luck alone is a poor explanation. Step 3 divides by $n$ instead of $n-1$, which makes no visible difference with 500 questions.
+
+</Callout>
+
+## Why pairing works
+
+The same error can be written in another way, and this version shows where the gain comes from.
+
+<Breakdown
+  tex="\text{SE}_{\text{paired}} = \sqrt{\text{SE}_A^2 + \text{SE}_B^2 - 2\,r\,\text{SE}_A\,\text{SE}_B}"
+  parts={[
+    ['\\text{SE}_A,\\ \\text{SE}_B', 'the standard errors of the two separate scores'],
+    ['r', 'the correlation between the results of A and B on the same questions'],
+    ['-2\\,r\\,\\text{SE}_A\\,\\text{SE}_B', 'the luck both models share, which you get to subtract'],
+  ]}
+/>
+
+In the example, $\text{SE}_A = 0.0179$, $\text{SE}_B = 0.0164$ and $r = 0.6$. The squares add up to 0.000589. The shared part is $2 \times 0.6 \times 0.0179 \times 0.0164 = 0.000352$. What is left is 0.000237, and its square root is again 0.0154.
+
+If $r$ is 0, you subtract nothing and pairing does not help. The more alike the models are, the more you gain.
+
+## Reading the result
+
+| Interval of the difference | What you can say                                                     |
+| -------------------------- | -------------------------------------------------------------------- |
+| 1.0 to 7.0                 | B is better on this kind of question. The gap may be small or large. |
+| −0.8 to 8.8                | We cannot tell. B may be much better or slightly worse.              |
+| −0.3 to 0.4                | If there is a gap, it is tiny.                                       |
+
+[Miller](https://arxiv.org/abs/2411.00640) gives an example with two fictional models. One leads by 2.5 points on [MATH](https://arxiv.org/abs/2103.03874) with an interval from 1.2 to 3.8. It trails by 3.1 points on [HumanEval](https://arxiv.org/abs/2107.03374) with an interval from −7.2 to 1.0. The larger gap is the one you cannot trust, because it was measured with a much larger error.
+
+<Callout type="warn">
+
+**Reading "not significant" as "equally good".** An interval from −0.8 to 8.8 includes zero, and it also includes 8. The test was too small to answer the question. Say "we could not tell" and show the interval.
+
+</Callout>
+
+<Callout type="research">
+
+Save the result of every single question, not only the total. Without it nobody can compute a paired error, including you next year. In your paper, report the difference, its interval and the correlation between the models. If your questions come in [groups](#/learn/statistics/grouped-questions), compute the clustered error on the differences.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Two models have overlapping error bars. Can one still be clearly better?
+
+<Answer>
+Yes. The separate error bars include luck that both models share. A paired comparison removes it, so the interval of the difference can exclude zero while the separate bars overlap.
+</Answer>
+</Question>
+
+<Question>
+On 1,000 questions, only A is right on 50 and only B is right on 50. What is the gap, and does it help that you have 1,000 questions?
+
+<Answer>
+The gap is 0. The variance is 0.10, so the standard error is the square root of 0.10 divided by 1,000, which is 0.01. The interval runs from −2 to 2 points. The questions do help, because you now know that any real gap is small.
+</Answer>
+</Question>
+
+<Question>
+When does pairing give no benefit?
+
+<Answer>
+When the results of the two models are unrelated, so the correlation is 0. There is no shared luck to remove.
+</Answer>
+</Question>
+
+<Question>
+You compare two prompts for the same model. Would you use the same questions for both, or new questions for the second prompt?
+
+<Answer>
+The same questions. The same model tends to fail on the same questions, so the correlation is high and pairing removes much of the luck.
+</Answer>
+</Question>

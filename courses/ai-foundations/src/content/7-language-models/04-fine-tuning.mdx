@@ -1,0 +1,116 @@
+import { LoraViz } from '../../viz/LoraViz'
+import { StagesViz } from '../../viz/StagesViz'
+
+export const meta = {
+  title: 'Fine-tuning',
+  summary: 'A base model continues text. More training on good examples and on human preferences turns it into an assistant.',
+  goals: [
+    'Explain why a base model does not answer questions reliably',
+    'Describe the two stages that follow pretraining',
+    'Explain how LoRA adapts a model by training a small fraction of the weights',
+    'Choose between a better prompt and fine-tuning',
+  ],
+  notation: [
+    ['W', 'W', 'The original weights of a layer, which stay frozen'],
+    ['B,\\ A', 'B and A', 'Two thin matrices that are trained'],
+    ['r', 'r, the rank', 'How thin they are: B has r columns and A has r rows'],
+  ],
+}
+
+[Pretraining](#/learn/language-models/pretraining) gives you a model that knows a lot and helps with nothing. Ask it a question, and it may answer with three more questions. **Fine-tuning** continues the training with a much smaller set of carefully chosen data, and changes how the model behaves.
+
+## The idea in plain words
+
+A new doctor leaves university with a head full of knowledge. In the hospital they learn how to **use** it. They learn how to talk to patients, what to ask first, and when to call a colleague. That takes far less time than the study itself, and it changes everything about how they work.
+
+## See it
+
+<StagesViz />
+
+<Callout type="try">
+Go through the three stages. The knowledge about butter was there from the beginning. What changes is what the model does with your question.
+</Callout>
+
+## Stage 1. Learn from examples
+
+People write questions together with good answers. The model is trained on them with the same loss as before, guess the next token. This is called **supervised fine-tuning**, or instruction tuning ([Wei et al., 2021](https://arxiv.org/abs/2109.01652)). Thousands of good examples can be enough ([Zhou et al., 2023](https://arxiv.org/abs/2305.11206)), compared with trillions of tokens in pretraining.
+
+## Stage 2. Learn from preferences
+
+Writing a perfect answer is hard. Saying which of two answers is better is much easier. So the model writes two answers, and a person, or another model, marks the better one. Training then makes the preferred kind of answer more likely.
+
+There are two common ways to do this.
+
+- **RLHF** ([Christiano et al., 2017](https://arxiv.org/abs/1706.03741); [Ouyang et al., 2022](https://arxiv.org/abs/2203.02155)) first trains a second model to predict which answer people prefer. Its score serves as a reward for [reinforcement learning](#/learn/language-models/reinforcement-learning).
+- **DPO** ([Rafailov et al., 2023](https://arxiv.org/abs/2305.18290)) skips the second model. It raises the probability of the better answer and lowers that of the worse one directly.
+
+AI Safety & Regulation covers this stage in depth, including [how it can go wrong](/courses/ai-safety/#/learn/alignment/training-for-alignment).
+
+## Fine-tuning on a small budget
+
+Suppose you want to adapt a model to your own company's style. Changing all weights of a large model takes many expensive chips. **LoRA** ([Hu et al., 2021](https://arxiv.org/abs/2106.09685)) is a clever shortcut. Freeze all original weights. Next to each large matrix, add a small correction that is the product of two thin matrices, and train only those.
+
+<Breakdown
+  tex="W_{\text{new}} = W + BA"
+  parts={[
+    ['W', 'the original matrix, frozen'],
+    ['A', 'a flat matrix with r rows'],
+    ['B', 'a tall matrix with r columns'],
+    ['BA', 'their product, which has the same shape as W'],
+  ]}
+/>
+
+<LoraViz />
+
+<Callout type="example">
+A layer has a matrix of $4096 \times 4096$, which is about 16.8 million weights. With rank $r = 8$, the two thin matrices have $4096 \cdot 8 + 8 \cdot 4096 = 65{,}536$ weights. That is 0.39% of the original.
+</Callout>
+
+Why is so little enough? The model already knows almost everything it needs. Adapting it is a small change of direction.
+
+<Callout type="real">
+A LoRA file is small, often a few hundred megabytes at most. One copy of the large model can serve many customers, each with their own small file on top.
+</Callout>
+
+## Prompt or fine-tune?
+
+| Situation | Try first |
+| --- | --- |
+| The model does not know what you want | a better prompt with examples |
+| It needs facts that change, such as prices | put the facts in the prompt, for example with [retrieval](/courses/multi-agent-systems/#/learn/agents/retrieval) |
+| It must always follow one style or format, at high volume | fine-tuning |
+| A small, cheap model must do one narrow task well | fine-tuning |
+
+<Callout type="warn">
+Fine-tuning is a good way to teach behavior and a poor way to teach facts ([Gekhman et al., 2024](https://arxiv.org/abs/2405.05904)). Training can also damage skills the model had before ([Luo et al., 2023](https://arxiv.org/abs/2308.08747)). Test the old skills too.
+</Callout>
+
+<Callout type="plain">
+Pretraining gives knowledge. Examples teach the format of an answer. Preferences teach what a good answer is. LoRA does this cheaply, by training a thin layer on top of frozen weights.
+</Callout>
+
+## Check yourself
+
+<Question>
+You ask a base model "What is the capital of Peru?" and it replies "What is the capital of Chile?". Why?
+
+<Answer>
+It continues the text. The question looks like part of a quiz, and in a quiz the next line is often another question.
+</Answer>
+</Question>
+
+<Question>
+A matrix is $1000 \times 1000$ and LoRA uses rank 4. How many weights are trained?
+
+<Answer>
+$1000 \cdot 4 + 4 \cdot 1000 = 8{,}000$ instead of a million.
+</Answer>
+</Question>
+
+<Question>
+People prefer long answers, even when a short one is just as good. What will the model learn?
+
+<Answer>
+To write longer answers ([Singhal et al., 2023](https://arxiv.org/abs/2310.03716)). The model learns what people mark as better, including their bad habits.
+</Answer>
+</Question>

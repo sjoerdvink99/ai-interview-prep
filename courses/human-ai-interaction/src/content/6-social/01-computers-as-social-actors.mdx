@@ -1,0 +1,117 @@
+import { ElizaViz } from '../../viz/social/ElizaViz'
+
+export const meta = {
+  title: 'Why we treat computers like people',
+  summary: 'People are polite to computers and see a mind in a chatbot, even when they know better. It takes very little to cause this.',
+  goals: [
+    'Describe what ELIZA did and what it lacked',
+    'Explain the idea that computers are social actors',
+    'Name three things that make people see a mind in a machine',
+    'Judge when a human style helps and when it misleads',
+  ],
+  terms: [
+    ['Anthropomorphism', 'Seeing human traits in something that is not human.', '"My car does not want to start today"'],
+    ['Social actor', 'Someone to whom we apply social rules.', 'You thank them'],
+    ['Role play', 'Acting as a character without being it.', 'An actor plays a king'],
+  ],
+  papers: ['weizenbaum-1966', 'nass-1994', 'nass-moon-2000', 'epley-2007', 'devrio-2025', 'shanahan-2023'],
+}
+
+You say thank you to a cash machine. You apologize to a chair that you bump into. You know that nobody is there. You do it anyway, and so does everyone else.
+
+## The idea in plain words
+
+Our brain grew up in a world where only people talked. If something answers us in words, the brain switches to its habits for people. It does this fast and without asking what we believe.
+
+In 1966 [Joseph Weizenbaum](https://doi.org/10.1145/365153.365168) built a program called **ELIZA** that could play a therapist. It looked for a word in your sentence, turned the sentence around, and gave it back as a question. That was all. In later writing, Weizenbaum described with alarm how quickly people began to share personal things with it.
+
+## See it
+
+<ElizaViz />
+
+<Callout type="try">
+
+1. Read the first exchange. It sounds as if someone listened.
+2. Type a sentence with "my sister" or "I am". Then type something that fits no rule, such as "Nice weather".
+3. Turn on **Show how it works**. You can now see the rule. Try to read the next answer as if someone listened. It is harder.
+
+</Callout>
+
+A modern language model is far more capable than six rules. The lesson is about us. If so little is enough to make us feel heard, the feeling is no proof that someone is there.
+
+## Computers are social actors
+
+[Nass, Steuer and Tauber (1994)](https://doi.org/10.1145/191666.191703) took experiments from social psychology and replaced one of the two people with a computer. The results stayed the same. In one study people worked with a computer and then had to rate it. If the *same* computer asked for the rating, they were kinder than when another one asked. They were polite to a machine. When asked, they denied it.
+
+[Nass and Moon (2000)](https://doi.org/10.1111/0022-4537.00153) explain this as habit. People do not believe that the computer has feelings. A few signs, such as words, a voice or a role, are enough to start a social script. We follow the script without thinking.
+
+## When do we see a mind?
+
+[Epley, Waytz and Cacioppo (2007)](https://doi.org/10.1037/0033-295X.114.4.864) predict when people do this more. There are three reasons.
+
+- **We know people best.** When we do not understand something, we use what we know.
+- **We want to understand and predict.** "It is angry" is a quick explanation for a machine that behaves strangely.
+- **We want company.** People who miss contact see more of a person in things.
+
+The third reason matters for the lesson on [companions](#/learn/social/companions).
+
+## Words that suggest a person
+
+[DeVrio et al. (2025)](https://arxiv.org/abs/2502.09870) made a list of phrases that make a system sound human. Some are obvious, such as a claim to have feelings. Others are easy to miss, like a simple "I think".
+
+[Shanahan, McDonell and Reynolds (2023)](https://arxiv.org/abs/2305.16367) offer a careful way to speak about this. They describe a chatbot as **role play**. It produces what a certain character would say. So you can say "it plays a helpful assistant that says it is sorry", and you do not have to claim that something is sorry.
+
+<Callout type="example">
+
+A bank bot has lost your payment.
+
+- "I'm so sorry, I know how stressful this must be for you." It claims a feeling, and nothing is solved.
+- "Your payment of 40 euros did not arrive. I have asked the team to look into it. You will hear by Tuesday." It is polite, clear, and does not claim a feeling.
+
+Friendly and human are not the same thing.
+
+</Callout>
+
+<Callout type="warn">
+
+**Adding a human style to raise trust.** A name, a face and small talk work, and that is the problem. They raise trust and tell nothing about ability. This is the unwarranted trust from the lesson on [calibrated trust](#/learn/trust/calibrated-trust).
+
+</Callout>
+
+<Callout type="research">
+
+The method of Nass is still useful. Take a finding about how people treat people, replace one of them with a machine, and see if it holds. If you ask people directly whether they treat a chatbot like a person, they will say no. So measure what they do.
+
+</Callout>
+
+<Callout type="plain">
+
+We treat things that talk like people, by habit and not by belief. It takes very little to cause this. Designers should use it with care and not claim feelings that are not there.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+People rated a computer more kindly when it asked for the rating itself. What does this show?
+
+<Answer>
+They applied a social rule, politeness, to a machine, although they would say that a computer has no feelings.
+</Answer>
+</Question>
+
+<Question>
+Why does "it took on the role of a worried friend" describe a chatbot better than "it was worried"?
+
+<Answer>
+It says what the system produced and does not claim that it feels something.
+</Answer>
+</Question>
+
+<Question>
+Which people see more of a person in things, according to Epley and colleagues?
+
+<Answer>
+Among others, people who miss social contact. They have a stronger wish for company.
+</Answer>
+</Question>

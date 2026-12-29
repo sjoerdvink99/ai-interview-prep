@@ -1,0 +1,115 @@
+import { TiledMatmulViz } from '../../viz/kernels/TiledMatmulViz'
+
+export const meta = {
+  title: 'Tiled matrix multiplication',
+  summary: 'The same multiply-adds, reordered so each number is fetched once and used many times. Tiling is how a matmul climbs the roofline.',
+  goals: [
+    'Count the memory traffic of a naive matmul and show that it is hopelessly memory-bound',
+    'Explain how tiling with shared memory divides that traffic by the tile size',
+    'Compute the arithmetic intensity of a T×T tile and of a rectangular block tile',
+    'Describe the tiling hierarchy from HBM down to tensor cores',
+  ],
+  notation: [
+    ['C = AB', 'C equals A B', 'Matrix product; here all three matrices are N × N'],
+    ['N', 'N', 'Matrix size'],
+    ['T', 'T', 'Tile size: each block computes a T × T tile of C'],
+    ['2N^3', 'two N cubed', 'FLOPs of an N × N matmul, and also the element loads of the naive kernel'],
+    ['2N^3 / T', 'two N cubed over T', 'Element loads from global memory with T × T tiling'],
+    ['\\frac{T_m T_n}{T_m + T_n}', 'T m T n over T m plus T n', 'Intensity in FLOP/byte of a T_m × T_n block tile in BF16'],
+  ],
+}
+
+Matrix multiplication is where nearly all the FLOPs of a transformer live. A good matmul kernel reaches 80 to 90% of an H100's tensor-core peak. A naive one reaches well under 1%. The difference is not the arithmetic, which is identical, but the order in which data is loaded. This lesson is about that order.
+
+## The naive kernel
+
+Give each thread one output element: thread $(i, j)$ computes $C_{ij} = \sum_k A_{ik} B_{kj}$ by reading row $i$ of $A$ and column $j$ of $B$ from global memory.
+
+For $N \times N$ matrices that is $N^2$ threads, each loading $2N$ numbers: $2N^3$ loads in total. It also does $2N^3$ FLOPs (one multiply and one add per term). One FLOP per element loaded, which in BF16 is $I = 0.5$ FLOP/byte. On the [roofline](#/learn/gpus/roofline) that is deep in memory-bound territory, about 600 times below an H100's ridge point.
+
+The waste is obvious once you see it: row $i$ of $A$ is loaded $N$ separate times, once by every thread in row $i$ of $C$.
+
+## Tiling
+
+The remedy is older than GPUs. [Lam et al. (1991)](https://doi.org/10.1145/106972.106981) analyzed it for CPU caches, and [Hong and Kung (1981)](https://doi.org/10.1145/800076.802486) proved how little traffic any matmul can get away with for a given fast memory.
+
+Instead, let one **block** of threads compute a whole $T \times T$ tile of $C$. It walks along the $K$ dimension in steps:
+
+1. Load a $T \times T$ tile of $A$ and a $T \times T$ tile of $B$ from global memory into shared memory, with [coalesced reads](#/learn/kernels/cuda-programming-model).
+2. Synchronize. Every thread now multiplies and accumulates using only shared memory.
+3. Move to the next pair of tiles and repeat, $N/T$ times.
+
+Each element brought on chip is now used $T$ times. Total loads drop from $2N^3$ to $2N^3/T$, and the intensity rises to
+
+$$
+I = \frac{\overbrace{2T^3}^{\text{FLOPs per step}}}{\underbrace{2T^2}_{\text{elements loaded}} \times \underbrace{2}_{\text{bytes each}}} = \frac{T}{2} \ \text{FLOP/byte in BF16}.
+$$
+
+<TiledMatmulViz />
+
+<Callout type="try">
+1. With $T = 1$ there is no reuse: a 12×12 product needs 3456 loads.
+2. Raise $T$ to 4. The C tile grows, the strips of A and B are walked in 3 steps, and loads drop by 4×.
+3. Drag the step slider. Only the orange tiles live in shared memory at that moment; everything else waits in HBM.
+4. At $T = 12$ one block loads each matrix exactly once. Real matrices are far too big for that, which is why tile size is limited by shared memory.
+</Callout>
+
+## The numbers for a real matmul
+
+Take $N = 4096$ in BF16. The FLOPs are $2 \times 4096^3 \approx 1.37 \times 10^{11}$, which takes about 139 µs at 989 TFLOP/s. The memory traffic depends entirely on tiling:
+
+| tiling | traffic from HBM | time at 3.35 TB/s |
+| --- | --- | --- |
+| none (naive) | 275 GB | 82 ms |
+| 32 × 32 tiles | 8.6 GB | 2.6 ms |
+| 128 × 128 tiles | 2.1 GB | 0.64 ms |
+| each matrix read once | 0.10 GB | 0.03 ms |
+
+So tiling in shared memory alone does not reach the compute roof: even $128 \times 128$ tiles give $I = 64$. Two more ideas close the gap.
+
+**Rectangular tiles.** A block tile of $T_m \times T_n$ has intensity $T_m T_n / (T_m + T_n)$ in BF16. A $128 \times 256$ tile gives about 85. The limit is shared memory: one step with $T_k = 64$ needs $(128 + 256) \times 64 \times 2 = 48$ KB, doubled to overlap the next load with the current math, out of about 228 KB per SM.
+
+**A hierarchy of tiles.** The same trick is applied at every level, as in fast CPU libraries ([Goto and van de Geijn, 2008](https://doi.org/10.1145/1356052.1356053)):
+
+- **HBM → L2.** Blocks that work on neighboring tiles of $C$ read the same strips of $A$ and $B$. Scheduling them close together in time lets the 50 MB L2 cache serve repeats, so actual HBM traffic gets close to the read-once minimum.
+- **L2 → shared memory.** The block tile, as above.
+- **Shared memory → registers.** Each warp takes a sub-tile and keeps its partial sums in registers.
+- **Registers → tensor cores.** A tensor-core instruction multiplies small fixed-size tiles (for example $16 \times 8 \times 16$) in one step.
+
+<Callout type="plain">
+Never fetch the same number twice from slow memory if you can keep it close. A tile of size T makes every fetched number do T units of work.
+</Callout>
+
+<Callout type="interview">
+"Why is matmul compute-bound but a naive matmul is not?" Matmul has $O(N^3)$ work on $O(N^2)$ data, so the reuse is available, but only an algorithm that keeps data on chip captures it. Be ready to derive $I = T/2$ and to say what limits $T$: shared memory and registers per SM, and enough blocks to keep all SMs busy.
+</Callout>
+
+<Callout type="prod">
+You rarely write this yourself. cuBLAS, [CUTLASS](https://github.com/NVIDIA/cutlass) and [Triton](https://doi.org/10.1145/3315508.3329973) autotune tile shapes per matrix size and GPU. The place it still bites is odd shapes: a dimension that is not a multiple of the tile size (say, a vocabulary of 50257) wastes part of the last tile, which is why models pad vocabularies and hidden sizes to multiples of 64 or 128.
+</Callout>
+
+## Check yourself
+
+<Question>
+A naive kernel multiplies two $2048 \times 2048$ BF16 matrices. How many bytes does it load, and how many with $64 \times 64$ tiles?
+
+<Answer>
+Naive: $2N^3 = 2 \times 2048^3 \approx 1.72 \times 10^{10}$ elements, times 2 bytes $\approx 34$ GB. With $T = 64$: divide by 64 to get about 0.54 GB.
+</Answer>
+</Question>
+
+<Question>
+What is the BF16 intensity of a $64 \times 256$ block tile? Is it better than a $128 \times 128$ tile?
+
+<Answer>
+$64 \times 256 / (64 + 256) = 16384 / 320 = 51.2$ FLOP/byte. A square $128 \times 128$ tile has the same area but intensity $128 \times 128 / 256 = 64$. For a fixed area, square tiles give the most reuse.
+</Answer>
+</Question>
+
+<Question>
+Why can't you just make $T = N$ and load each matrix once?
+
+<Answer>
+The tiles must fit in shared memory and registers of one SM: a few hundred KB. A $4096 \times 4096$ BF16 matrix is 34 MB. And with only one block, 131 of the 132 SMs would sit idle. Tile size is a trade-off between reuse and having enough blocks to fill the GPU.
+</Answer>
+</Question>

@@ -1,0 +1,143 @@
+import { RooflineViz } from '../../viz/gpus/RooflineViz'
+
+export const meta = {
+  title: 'The roofline model',
+  summary: 'One picture that tells you whether a kernel is waiting on memory or on math, and how much faster it could possibly get.',
+  goals: [
+    'Compute the arithmetic intensity of a matrix multiply and an elementwise operation by hand',
+    'Find the ridge point of a GPU from its peak FLOP/s and memory bandwidth',
+    'Say whether a workload is memory-bound or compute-bound, and what would speed it up',
+    'Explain why decoding one sequence at a time wastes most of an H100',
+  ],
+  notation: [
+    ['\\pi', 'pi', 'Peak compute throughput of the chip, in FLOP/s'],
+    ['\\beta', 'beta', 'Peak memory bandwidth between HBM and the chip, in bytes/s'],
+    ['I', 'I, arithmetic intensity', 'FLOPs performed per byte moved to or from memory'],
+    ['I^{*} = \\pi/\\beta', 'I star', 'The ridge point: the intensity at which memory and compute take equally long'],
+    ['P = \\min(\\pi, \\beta I)', 'P equals min of pi and beta I', 'The roofline: the best throughput a kernel with intensity I can reach'],
+    ['b', 'b', 'Batch size: the number of tokens multiplied by the same weight matrix at once'],
+  ],
+}
+
+A GPU does two things for every kernel: it moves bytes between memory and the chip, and it does arithmetic on them. Both take time. Whichever takes longer decides how fast the kernel runs. The **roofline model** ([Williams et al., 2009](https://doi.org/10.1145/1498765.1498785)) turns that observation into a single chart, and it is the most useful mental model in ML performance work.
+
+## Two speeds
+
+An H100 has two [headline numbers](https://www.nvidia.com/en-us/data-center/h100/):
+
+- **Compute**: $\pi \approx 989$ TFLOP/s of dense BF16 matrix math on its tensor cores.
+- **Memory bandwidth**: $\beta \approx 3.35$ TB/s between its HBM and the chip.
+
+For a kernel that does $F$ FLOPs and moves $B$ bytes, the time is at least
+
+$$
+t \ge \max\left(\frac{F}{\pi},\ \frac{B}{\beta}\right)
+$$
+
+because the two can overlap, but neither can be skipped.
+
+## Arithmetic intensity
+
+Divide the two: the **arithmetic intensity** $I = F / B$ is how many FLOPs a kernel does for every byte it moves. It is a property of the algorithm, not of the chip. The throughput you can reach is then
+
+<Breakdown
+  tex="P = \min\left(\pi,\ \beta \cdot I\right)"
+  parts={[
+    ['P', 'attainable throughput, FLOP/s'],
+    ['\\pi', 'the flat roof: the chip cannot compute faster than its peak'],
+    ['\\beta \\cdot I', 'the slanted roof: bytes per second times FLOPs per byte'],
+    ['\\min', 'whichever roof is lower wins'],
+  ]}
+/>
+
+The two roofs meet at the **ridge point** $I^{*} = \pi/\beta$. For an H100 in BF16 that is $989 \times 10^{12} / 3.35 \times 10^{12} \approx 295$ FLOPs per byte. A kernel needs to do almost 300 FLOPs for every byte it touches before the tensor cores become the bottleneck.
+
+## Two worked examples
+
+**An elementwise ReLU** on a BF16 tensor reads 2 bytes, does about 1 operation, and writes 2 bytes. That is $I = 1/4$. Its ceiling is $3.35 \times 0.25 \approx 0.84$ TFLOP/s, under 0.1% of peak. Elementwise operations are always memory-bound, which is why [kernel fusion](#/learn/kernels/kernel-fusion) matters.
+
+**A linear layer** multiplies $b$ token vectors (an $b \times d$ matrix) by a $d \times d$ weight matrix in BF16:
+
+- FLOPs: each of the $b \cdot d$ outputs is a dot product of length $d$, so $F = 2bd^2$.
+- Bytes: read the weights ($2d^2$), read the input ($2bd$), write the output ($2bd$), so $B = 2(d^2 + 2bd)$.
+
+When $b \ll d$ the weights dominate and $I \approx b$. With $d = 8192$:
+
+| batch $b$ | $I$ (FLOP/byte) | ceiling on H100 | bound by |
+| --- | --- | --- | --- |
+| 1 | 1.0 | 3.3 TFLOP/s | memory |
+| 64 | 63 | 211 TFLOP/s | memory |
+| 512 | 455 | 989 TFLOP/s | compute |
+
+A single token per step uses about 0.3% of the chip. You need a few hundred tokens sharing the same weights before the H100 is busy.
+
+## See it
+
+<RooflineViz />
+
+<Callout type="try">
+1. Start at batch 1 on the H100. The dot sits far down the slope: the chip spends almost all its time waiting for weights to arrive.
+2. Raise the batch size until the readout flips to compute. That happens between 256 and 512, around the ridge point.
+3. Switch to FP8. The flat roof doubles, so the ridge point moves right to about 590. The layer's intensity also doubles, because each weight is now one byte, so the batch at which it turns compute-bound barely moves.
+4. Go back to BF16 and switch from A100 to H100. Compute grew faster than bandwidth, so the ridge point moves right, from 156 to 295. The H200 has the same compute with more bandwidth, so it moves back to 206. On the B200 it is 281.
+</Callout>
+
+## What this tells you about LLMs
+
+Generating text one token at a time is the batch-1 case: every step reads every weight once to produce one token per sequence. That is why decoding is **memory-bound**, and why the main levers for faster decoding are all about bytes:
+
+- **More tokens per byte of weights**: batch many users together ([batching](#/learn/inference/batching)) or check several draft tokens per step ([speculative decoding](#/learn/inference/speculative-decoding)).
+- **Fewer bytes per weight**: [quantization](#/learn/compression/llm-quantization) from 16 to 8 or 4 bits.
+- **Fewer bytes of KV cache**: [grouped-query attention](#/learn/compression/attention-variants) and [paged attention](#/learn/inference/paged-attention).
+
+Processing a long prompt (prefill) is the opposite: thousands of tokens share each weight, so it is compute-bound. [Pope et al. (2022)](https://arxiv.org/abs/2211.05102) analyze both phases for large models. The [next module](#/learn/inference/prefill-and-decode) builds on exactly this split.
+
+<Callout type="plain">
+Every kernel waits on either memory or math. Intensity, FLOPs per byte, tells you which. Below about 300 on an H100 you are waiting on memory, and buying more FLOPs will not help.
+</Callout>
+
+<Callout type="interview">
+"Is LLM inference compute-bound or memory-bound?" A strong answer splits it: prefill is compute-bound, decode is memory-bound at small batch and becomes compute-bound only around the ridge point (a few hundred concurrent tokens on an H100). Then name the levers above and say which part of the roofline each one moves.
+</Callout>
+
+<Callout type="prod">
+Profilers such as Nsight Compute can draw this chart for each kernel they measure. Real kernels sit below both roofs. On an H100, tuned matrix multiplies reach 80 to 90% of peak FLOP/s and streaming reads about 91 to 94% of peak bandwidth. Most kernels get less, so use the roofline as an upper bound, not a prediction.
+</Callout>
+
+<Callout type="warn">
+Use dense numbers. Spec sheets often quote FLOP/s "with sparsity", which is twice the dense figure and only applies to 2:4 structured-sparse weights.
+</Callout>
+
+## Check yourself
+
+<Question>
+An A100 has $\pi = 312$ TFLOP/s (BF16) and $\beta = 2.0$ TB/s. What is its ridge point, and is a kernel with $I = 100$ memory- or compute-bound on it?
+
+<Answer>
+$I^{*} = 312 / 2.0 = 156$ FLOP/byte. Since $100 < 156$ the kernel is memory-bound, with a ceiling of $2.0 \times 100 = 200$ TFLOP/s.
+</Answer>
+</Question>
+
+<Question>
+Decoding a 70B-parameter model in BF16 at batch 1 on one H200 ($\beta = 4.8$ TB/s). Ignoring the KV cache, what is the best possible tokens per second?
+
+<Answer>
+Each token must read all weights: $70 \times 10^9 \times 2 = 140$ GB. At 4.8 TB/s that takes $140/4800 \approx 29$ ms, so at most about 34 tokens/s. (The weights alone fill the 141 GB of memory, so a real deployment needs a second GPU or fewer bits per weight.)
+</Answer>
+</Question>
+
+<Question>
+You quantize the weights of the linear layer from BF16 to 4 bits but keep doing the math in BF16. At batch 1, roughly how much faster can it run?
+
+<Answer>
+About 4×. At batch 1 the time is set by bytes, and weight bytes drop from 2 to 0.5 per parameter. The FLOPs are unchanged, but they were never the bottleneck.
+</Answer>
+</Question>
+
+<Question>
+Switching from BF16 to FP8 doubles the ridge point. Why does the batch size at which the linear layer becomes compute-bound stay about the same?
+
+<Answer>
+The ridge point doubles because peak compute doubles (989 → 1979 TFLOP/s) while bandwidth stays 3.35 TB/s. But the layer now moves half as many bytes for the same FLOPs, so its intensity at any batch size doubles too. Both sides of the comparison scale by 2, and the crossover batch stays near 300.
+</Answer>
+</Question>

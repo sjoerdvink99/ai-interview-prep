@@ -1,0 +1,124 @@
+import { DerivationViz } from '../../viz/DerivationViz'
+
+export const meta = {
+  title: 'Derivations',
+  summary: 'Generate a string by hand: pick a nonterminal, apply a rule, repeat. The sequence of sentential forms is a derivation.',
+  plain: 'A derivation is the step-by-step record of using a grammar: start from the start symbol, swap one placeholder for one of its allowed options, and repeat until only real symbols remain. It is like showing your working in a maths exercise. If such a chain of steps exists, the final string belongs to the language.',
+  terms: [
+    ['derivation', 'A sequence of rewriting steps that leads from the start symbol to a string, applying one rule at a time.'],
+    ['derivation step', 'Replacing one occurrence of a nonterminal by the right side of one of its rules, leaving everything else unchanged.'],
+    ['sentential form', 'Any intermediate string, possibly still containing nonterminals, that can be reached from the start symbol.'],
+    ['derives', 'A string derives another if you can get from the first to the second in zero or more steps.'],
+    ['leftmost derivation', 'A derivation that always rewrites the leftmost remaining nonterminal.'],
+    ['rightmost derivation', 'A derivation that always rewrites the rightmost remaining nonterminal.'],
+  ],
+  goals: [
+    'Perform a derivation by hand and write it with ⇒',
+    'Define a sentential form and the relations ⇒ and ⇒*',
+    'Define L(G) = {w ∈ Σ* | S ⇒* w}',
+    'Explain what a leftmost derivation is and why parsers produce them',
+  ],
+  notation: [
+    ['\\alpha A \\gamma \\Rightarrow \\alpha \\beta \\gamma', 'yields in one step', 'Apply A → β somewhere inside a string'],
+    ['\\Rightarrow^*', 'derives', 'Zero or more steps'],
+    ['\\Rightarrow_{lm}', 'leftmost yields', 'Always rewrite the leftmost nonterminal'],
+    ['\\alpha \\in (V \\cup \\Sigma)^*', 'sentential form', 'Any string derivable from S'],
+    ['L(G) = \\{ w \\in \\Sigma^* \\mid S \\Rightarrow^* w \\}', 'the language of G', 'Terminal strings derivable from S'],
+  ],
+}
+
+Lesson 2.1 said a grammar "generates" strings. A **derivation** is that generation written out: a chain of rewrites from the start symbol to a string made only of terminals.
+
+## One step at a time
+
+Take the grammar `S → a S b | ε`. To produce `aabb`:
+
+1. Start with `S`.
+2. Use `S → a S b`: the `S` becomes `a S b`.
+3. Use it again on the inner `S`: `a S b` becomes `a a S b b`.
+4. Use `S → ε` to make the last `S` disappear: `a a b b`.
+
+No nonterminals are left, so we are done. Each line in between, such as `a S b`, is a **sentential form**: a partly finished sentence that may still contain placeholders.
+
+## Writing a step down
+
+The double arrow $\Rightarrow$ means "becomes, in one step". The general rule says: if a string contains $A$ somewhere, and there is a production $A \to \beta$, you may replace that $A$ by $\beta$ and leave everything around it alone. Here $\alpha$ and $\gamma$ stand for "whatever is to the left" and "whatever is to the right":
+
+$$
+\alpha A \gamma \;\Rightarrow\; \alpha \beta \gamma
+$$
+
+Read aloud: "alpha A gamma yields alpha beta gamma in one step". This is "context-free" again: what $\alpha$ and $\gamma$ are does not matter.
+
+The derivation of `aabb` above becomes one line:
+
+$$
+S \Rightarrow aSb \Rightarrow aaSbb \Rightarrow aabb
+$$
+
+A star on the arrow, $\Rightarrow^*$, means "in zero or more steps". So we may summarize the whole chain as $S \Rightarrow^* aabb$.
+
+## The language, precisely
+
+Now the language of a grammar can be stated exactly. In words: it is every string of terminals that the start symbol can reach.
+
+$$
+L(G) = \{ w \in \Sigma^* \mid S \Rightarrow^* w \}
+$$
+
+Read aloud: "the set of strings $w$ over the terminals such that $S$ derives $w$". Since $S \Rightarrow^* aabb$, we know $aabb \in L(G)$.
+
+## Try it
+
+In the figure, the large line of symbols is the current sentential form, and the line under it is the derivation so far. With leftmost mode on, the figure picks the nonterminal for you; with it off, click the one you want. Then click a rule in the grammar panel to apply it. The tree grows a branch for every rule you use. Aim for the goal string shown in the caption, and use Undo if you take a wrong turn.
+
+<DerivationViz grammar="anbn" target="a a a b b b" />
+
+The next figure uses the expression grammar from lesson 2.4, with three nonterminals: $E$ for sums, $T$ for products and $F$ for single atoms. Derive `a + b * c` once with leftmost mode on. Then turn it off and expand the nonterminals in a different order. Watch the final string and the final tree: both come out the same.
+
+<DerivationViz grammar="arith" target="a + b * c" />
+
+## Leftmost and rightmost derivations
+
+When a sentential form has several nonterminals, you choose which one to expand next. That choice of *order* never changes the result. The choice of *rule* does.
+
+A **leftmost derivation** removes the irrelevant choice by always expanding the leftmost nonterminal. It is written $\Rightarrow_{lm}$. A **rightmost derivation** always expands the rightmost one, written $\Rightarrow_{rm}$.
+
+These two orders matter because parsers, the programs of module 3 that recover a derivation from a string, each follow one of them:
+
+- **Top-down parsers** (called LL, lesson 3.3, from [Lewis and Stearns, 1968](https://doi.org/10.1145/321466.321477)) build a *leftmost* derivation, from $S$ down to the tokens.
+- **Bottom-up parsers** (called LR, lesson 3.5, from [Knuth, 1965](https://doi.org/10.1016/S0019-9958%2865%2990426-2)) build a *rightmost* derivation, but in reverse, from the tokens up to $S$.
+
+<Callout type="idea">
+A derivation is a *proof* that $w \in L(G)$: it shows, rule by rule, how $w$ was produced. The parse tree of lesson 2.3 is the same proof with the unimportant ordering information removed.
+</Callout>
+
+<Callout type="lens">
+Derivations are a natural **explanation format**. If a system tells a user "your query was understood as `show nodes where degree > 5`", the derivation, or its tree, shows *how* each part was read. When an LLM's structured output is wrong, comparing its derivation with the intended one points at the exact rule where the interpretation went a different way.
+</Callout>
+
+## Check yourself
+
+<Question>
+Using `S → a S b | ε`, write a derivation of `ab`.
+
+<Answer>
+$S \Rightarrow aSb \Rightarrow ab$. The first step uses $S \to aSb$, the second $S \to \varepsilon$.
+</Answer>
+</Question>
+
+<Question>
+Give a leftmost derivation of `a + b` in the expression grammar `E → E + T | T`, `T → T * F | F`, `F → ( E ) | a | b | c`.
+
+<Answer>
+$E \Rightarrow E + T \Rightarrow T + T \Rightarrow F + T \Rightarrow a + T \Rightarrow a + F \Rightarrow a + b$. At every step the leftmost nonterminal is the one replaced.
+</Answer>
+</Question>
+
+<Question>
+Is `a S b b` a sentential form of `S → a S b | ε`?
+
+<Answer>
+No. Every sentential form has the shape $a^k S b^k$ or $a^k b^k$: each step adds one a and one b together, so their counts always match.
+</Answer>
+</Question>

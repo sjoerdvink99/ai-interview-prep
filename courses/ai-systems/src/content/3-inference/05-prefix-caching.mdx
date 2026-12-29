@@ -1,0 +1,118 @@
+import { PrefixCacheViz } from '../../viz/inference/PrefixCacheViz'
+
+export const meta = {
+  title: 'Prefix caching',
+  summary: 'Most prompts start with text the server has already seen: a system prompt, tool definitions, the earlier turns of a chat. Keep their KV cache and that prefill is free.',
+  goals: [
+    'Explain why the KV cache of a prefix can be reused by any request that starts with the same tokens',
+    'Compute prefill savings for a shared system prompt and for a multi-turn conversation',
+    'Describe how block hashing and radix trees find cached prefixes, and how eviction works',
+    'Explain why routing decides the hit rate in a multi-replica deployment',
+  ],
+  notation: [
+    ['S', 'S', 'Tokens in the shared prefix, for example the system prompt'],
+    ['m', 'm', 'Tokens added per conversation turn (user message plus model reply)'],
+    ['T', 'T', 'Number of turns'],
+    ['\\sum_{t=1}^{T} (S + tm)', 'sum over turns', 'Prompt tokens processed over a conversation without caching'],
+    ['h', 'h', 'Cache hit rate: share of prompt tokens served from cache'],
+  ],
+}
+
+A token's keys and values depend only on that token and the tokens before it. So if two requests begin with the same 2,000 tokens, those 2,000 tokens have exactly the same [KV cache](#/learn/inference/kv-cache) in both. **Prefix caching** keeps the cache of finished requests around and reuses it whenever a new prompt starts with a known prefix. Prefill then only has to process the new suffix.
+
+## Where prefixes repeat
+
+- **System prompts and tool definitions**: every request to an assistant or agent starts with the same instructions, often thousands of tokens.
+- **Multi-turn chat**: turn 10 resends turns 1 to 9 verbatim.
+- **Agents**: each step of an [agent loop](/courses/multi-agent-systems/#/learn/agents/the-agent-loop) resends the whole trajectory plus one new tool result.
+- **Few-shot prompts, shared documents, parallel sampling** of the same prompt.
+
+## Worked example: a 10-turn chat
+
+System prompt $S = 2000$ tokens, each turn adds $m = 300$ tokens, and the chat runs $T = 10$ turns. At turn $t$ the prompt is $S + tm$ tokens.
+
+Without caching, the server prefills
+
+$$
+\sum_{t=1}^{10} (2000 + 300t) = 20{,}000 + 300 \times 55 = 36{,}500 \text{ tokens}
+$$
+
+With a perfect cache, each turn only prefills its new 300 tokens: $10 \times 300 = 3{,}000$ tokens. The hit rate is $1 - 3000/36500 \approx 92\%$, and prefill compute drops 12×. Because TTFT is mostly prefill, the user sees the first token far sooner on later turns, and the cost grows linearly with conversation length instead of quadratically.
+
+## How the server finds a prefix
+
+Two designs dominate:
+
+- **Block hashing** (vLLM's [automatic prefix caching](https://docs.vllm.ai/en/latest/design/prefix_caching.html)). The cache is already split into [paged blocks](#/learn/inference/paged-attention). Each full block gets a key: a hash of its own tokens together with the hash of the block before it. A new prompt is hashed block by block, and every leading block whose key is in the table is reused.
+- **Radix tree** (SGLang's RadixAttention, [Zheng et al., 2023](https://arxiv.org/abs/2312.07104)). Cached sequences are stored in a tree whose edges are token runs. A new prompt walks down the tree as far as it matches; branches capture conversations that share a beginning and then diverge.
+
+In both, cached blocks that no running request uses are kept until memory is needed, then evicted, typically least-recently-used leaves first. A long system prompt used by every request stays hot; a one-off conversation that went quiet is evicted.
+
+## Routing decides the hit rate
+
+A cache lives on one replica. With several replicas behind a load balancer, turn 7 of a chat only hits the cache if it lands on the replica that served turn 6. A popular system prompt will be cached everywhere, but conversation history will not. [Preble](https://arxiv.org/abs/2407.00023) studies how to schedule requests around this.
+
+## See it
+
+<PrefixCacheViz />
+
+<Callout type="try">
+1. With prefix-aware routing, each bar is almost all orange: only the newest 300 tokens go through prefill. The hit rate is about 92%.
+2. Switch to round-robin across 4 replicas. The system prompt still hits, but only one turn in four lands on the replica that served the previous turn. The others find an older part of the history or none of it, so the hit rate falls to about 76%.
+3. Turn caching off. Blue bars grow every turn: the total cost of a conversation grows quadratically with its length.
+4. Set the system prompt to 0 and the tokens per turn to 2,000. Even with no shared instructions, multi-turn reuse alone saves most of the prefill.
+</Callout>
+
+## Writing cache-friendly prompts
+
+A cache hit needs an *exact* prefix match, token for token. One changed token invalidates everything after it. So:
+
+- Put stable content first (instructions, tool definitions, reference documents) and changing content last.
+- Do not put a timestamp, a request ID or a randomly ordered list at the top of the prompt.
+- Append to the history; do not rewrite earlier turns. If you must compact a long conversation, accept that the next turn is a cache miss.
+
+<Callout type="plain">
+If the model has already read the start of your prompt for someone else, it can keep its notes and skip ahead. That only works if your prompt starts with exactly the same words, and the request reaches the server that kept the notes.
+</Callout>
+
+<Callout type="interview">
+In a serving design question, prefix caching is the first optimization to mention for chat and agent workloads, because those resend long, identical prefixes. Pair it with routing: "we hash the prefix and route to the replica that has it, falling back to the least-loaded one", which shows you know the cache is per replica.
+</Callout>
+
+<Callout type="prod">
+Hosted APIs expose the same mechanism as [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), billing cache reads at a fraction of the normal input price (some automatically, some when you mark a cache breakpoint). For agents that resend a long trajectory every step, this is often the largest single cost lever: see [cost control](/courses/multi-agent-systems/#/learn/production/cost-control).
+</Callout>
+
+## Check yourself
+
+<Question>
+1,000 requests per minute all share a 4,000-token system prompt and add 500 tokens each. What fraction of prefill does caching the system prompt save?
+
+<Answer>
+Each request has 4,500 prompt tokens, of which 4,000 are cached. Prefill drops from 4,500 to 500 tokens per request, a saving of $4000/4500 \approx 89\%$: from 4.5 million to 0.5 million tokens per minute.
+</Answer>
+</Question>
+
+<Question>
+Without caching, how many prompt tokens does a 20-turn chat process if $S = 0$ and $m = 500$? With a perfect cache?
+
+<Answer>
+Without: $500 \times (1 + 2 + \dots + 20) = 500 \times 210 = 105{,}000$. With: $20 \times 500 = 10{,}000$. Over 10× less prefill, and the gap grows with every turn.
+</Answer>
+</Question>
+
+<Question>
+A developer puts "Current time: 14:03:27" on the first line of the system prompt. What happens to the cache?
+
+<Answer>
+The first line changes every second, so the prefix diverges at the very start and nothing after it can match. The hit rate drops to near zero. Move the timestamp to the end of the prompt or round it to the day.
+</Answer>
+</Question>
+
+<Question>
+Why does block hashing include the hash of the previous block, not just the block's own tokens?
+
+<Answer>
+Keys and values depend on every earlier token, not just the tokens in the block. Two blocks with identical text but different histories have different KV contents. Chaining the hash makes a block's key identify the entire prefix up to and including it.
+</Answer>
+</Question>

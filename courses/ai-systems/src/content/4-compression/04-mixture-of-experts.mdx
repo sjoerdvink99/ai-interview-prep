@@ -1,0 +1,109 @@
+import { MoEViz } from '../../viz/compression/MoEViz'
+
+export const meta = {
+  title: 'Mixture of experts',
+  summary: 'Many feed-forward networks, and a router that picks a few for each token. The model stores a lot of parameters but each token only pays for some of them.',
+  goals: [
+    'Explain routing with a top-k gate and compute total versus active parameters',
+    'Explain why load balancing is needed and how capacity factors and balancing losses or biases work',
+    'Explain why MoE saves FLOPs but not memory, and when it saves memory bandwidth',
+    'Describe expert parallelism and the all-to-all communication it needs',
+  ],
+  notation: [
+    ['E', 'E', 'Number of experts in a layer'],
+    ['k', 'k', 'Experts chosen per token (top-k)'],
+    ['g(\\mathbf{x}) = \\mathrm{softmax}(W_r\\mathbf{x})', 'g of x', 'Router: a score for each expert'],
+    ['\\mathbf{y} = \\sum_{e \\in \\text{top-}k} g_e(\\mathbf{x})\\, \\mathrm{FFN}_e(\\mathbf{x})', 'y equals the gated sum over the top k experts', 'Output of an MoE layer'],
+    ['c', 'c', 'Capacity factor: how much headroom each expert gets over a perfectly even share'],
+    ['N_{\\text{total}},\\ N_{\\text{active}}', 'N total, N active', 'Parameters stored versus parameters used per token'],
+  ],
+}
+
+In a dense transformer every token goes through every weight. A **mixture-of-experts** (MoE) layer ([Shazeer et al., 2017](https://arxiv.org/abs/1701.06538)) replaces the single feed-forward network (FFN) with $E$ smaller or equally sized FFNs, the **experts**, plus a tiny **router**. For each token the router scores all experts, the top $k$ are run, and their outputs are added, weighted by the router scores:
+
+<Breakdown
+  tex="\mathbf{y} = \sum_{e \in \text{top-}k(g(\mathbf{x}))} g_e(\mathbf{x})\, \mathrm{FFN}_e(\mathbf{x})"
+  parts={[
+    ['g(\\mathbf{x})', 'router scores: a linear layer and a softmax (or sigmoid) over the E experts'],
+    ['\\text{top-}k', 'only the k highest-scoring experts run; the rest are skipped'],
+    ['\\mathrm{FFN}_e', 'expert e: an ordinary feed-forward network'],
+  ]}
+/>
+
+Attention, embeddings and norms are shared by all tokens as usual. Only the FFN is split, which is where most of the parameters live.
+
+## Total versus active parameters
+
+Since each token uses only $k$ experts, there are two sizes:
+
+$$
+N_{\text{total}} = N_{\text{shared}} + E \cdot N_{\text{expert}}, \qquad N_{\text{active}} = N_{\text{shared}} + k \cdot N_{\text{expert}}.
+$$
+
+[**Mixtral 8×7B**](https://arxiv.org/abs/2401.04088) has 8 experts and top-2 routing: 46.7B parameters total, 12.9B active. Solving the two equations gives $N_{\text{expert}} \approx 5.6$B and $N_{\text{shared}} \approx 1.6$B. Each token costs about $2 \times 12.9 = 26$ GFLOPs, like a 13B dense model, while the model has the capacity of something much larger. [**DeepSeek-V3**](https://arxiv.org/abs/2412.19437) pushes this further: 671B total, 37B active, with 256 small routed experts (8 chosen per token) plus one shared expert that every token uses.
+
+The catch is memory. All experts must be loaded, because the next token might need any of them: Mixtral needs 93 GB in BF16, not 26.
+
+## Load balancing
+
+Left alone, a router tends to collapse: a few experts get most tokens, get trained more, become even more attractive. That wastes capacity and, in a parallel system, makes the busiest expert the bottleneck for everyone.
+
+- **Capacity factor** ([Fedus et al., 2021](https://arxiv.org/abs/2101.03961)). Each expert accepts at most $\lceil c \cdot Tk/E \rceil$ tokens from a batch of $T$. Tokens beyond that are dropped (they skip the layer through the residual connection) or rerouted. $c = 1$ allows no imbalance at all; $c = 1.25$ allows 25% slack.
+- **Auxiliary loss.** Add a small loss term that is minimized when tokens are spread evenly.
+- **Bias-based balancing** ([Wang et al., 2024](https://arxiv.org/abs/2408.15664)). DeepSeek-V3 instead adds a per-expert bias to the router scores, used only for *choosing* experts: after each step, it is nudged up for underloaded experts and down for overloaded ones. It replaces most of the auxiliary loss. DeepSeek-V3 keeps only a tiny one, with weight 0.0001, against extreme imbalance within a single sequence.
+
+<MoEViz />
+
+<Callout type="try">
+1. With $k = 2$ and $c = 1.25$, each expert can take 10 tokens. The popular first experts overflow and 16 of 64 assignments are dropped.
+2. Raise $c$ to 2. Fewer drops, but each expert now reserves buffer space for 16 tokens, and most of it sits empty on unpopular experts.
+3. Turn on the balancing bias. The loads even out and nothing is dropped at $c = 1.25$.
+4. Change $k$ and watch the active parameters: each extra expert per token adds 5.6B active parameters and the matching FLOPs.
+</Callout>
+
+## MoE on the roofline
+
+- **Prefill and large-batch decode**: FLOPs per token are set by active parameters, so MoE is about $N_{\text{total}}/N_{\text{active}}$ times cheaper in compute than a dense model of the same total size.
+- **Small-batch decode**: memory-bound, so what matters is bytes read per step. At batch 1 only the active experts are read: 26 GB per token for Mixtral instead of 93. But at batch 64 with top-2 of 8, the chance an expert is untouched is $(6/8)^{64} \approx 10^{-8}$: every expert is read every step. MoE then reads as many bytes as a dense model of its total size, spread over more tokens.
+
+## Expert parallelism
+
+Large MoE models put different experts on different GPUs, as [GShard](https://arxiv.org/abs/2006.16668) did on TPUs: **expert parallelism**. Every MoE layer then needs two **all-to-all** exchanges: *dispatch* sends each token's activation to the GPUs holding its chosen experts, and *combine* sends the results back. All-to-all traffic is heavy and sensitive to imbalance, since the slowest GPU (the one with the most popular experts) sets the pace. This communication is the main systems cost of MoE, covered in [collectives](#/learn/distributed/collectives).
+
+<Callout type="plain">
+An MoE layer has many experts but uses only a few per token. You pay compute for the few and memory for all of them, and you have to keep the router from overloading favorites.
+</Callout>
+
+<Callout type="interview">
+"Why are so many large models MoE, and what does it cost?" Better quality per training FLOP and cheaper inference FLOPs, at the cost of total memory, load balancing, and all-to-all communication. Be ready to compute total and active parameters from a config, and to explain why the decode speedup shrinks as batch size grows.
+</Callout>
+
+<Callout type="prod">
+Large open models are now almost always MoE, typically with many fine-grained experts. In [a gallery of model architectures](https://sebastianraschka.com/llm-architecture-gallery/), all 62 models from 2026 with 100 billion parameters or more are MoE. Some add a shared expert, like DeepSeek-V3, and others leave it out, like Qwen3. Serving them well needs expert parallelism across GPUs, fused MoE kernels that group tokens by expert into one batched matmul, and sometimes replication of hot experts. Inference engines expose these as configuration options alongside tensor and data parallelism.
+</Callout>
+
+## Check yourself
+
+<Question>
+An MoE model has 64 experts of 1.5B parameters each, top-4 routing, and 6B shared parameters. What are the total and active parameter counts?
+
+<Answer>
+Total: $6 + 64 \times 1.5 = 102$B. Active: $6 + 4 \times 1.5 = 12$B. Compute per token is like a 12B dense model; memory is like a 102B one.
+</Answer>
+</Question>
+
+<Question>
+A batch has 4096 tokens, 32 experts and top-2 routing. With capacity factor 1.25, how many tokens can each expert take?
+
+<Answer>
+Even share: $4096 \times 2 / 32 = 256$. Capacity: $1.25 \times 256 = 320$.
+</Answer>
+</Question>
+
+<Question>
+Mixtral at batch 1 on an H100: what is the bandwidth bound on decode speed, compared with a dense 46.7B model?
+
+<Answer>
+Bytes per token are roughly the active weights: $12.9 \times 10^9 \times 2 \approx 26$ GB, so about $26/3350 \approx 7.7$ ms, or about 130 tokens/s. A dense 46.7B model reads 93 GB: about 28 ms, 36 tokens/s. (Mixtral in BF16 does not fit on one 80 GB H100, so these speeds are hypothetical; the ratio is the point.)
+</Answer>
+</Question>

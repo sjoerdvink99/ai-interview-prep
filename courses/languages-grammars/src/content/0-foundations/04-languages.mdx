@@ -1,0 +1,124 @@
+import { LanguageOpsViz } from '../../viz/LanguageOpsViz'
+
+export const meta = {
+  title: 'Languages and their operations',
+  summary: 'A language is any set of strings. Union, concatenation and star build big languages out of small ones.',
+  plain: 'A language is simply a rule for which strings count as valid, like a club’s guest list. Some lists are short, some are infinite, and some are described by a rule such as “every string that starts with a”. You can combine lists: merge two of them, glue a string from one to a string from the other, or repeat strings from one list as often as you like.',
+  goals: [
+    'Define a language as a subset L ⊆ Σ*',
+    'Read set-builder notation such as {aⁿbⁿ | n ≥ 0}',
+    'Compute union, intersection, concatenation, star and complement of small languages',
+    'Explain why L∅ = ∅ while L{ε} = L',
+  ],
+  notation: [
+    ['L \\subseteq \\Sigma^*', 'L is a subset of sigma star', 'A language: any set of strings over Σ'],
+    ['\\{ w \\mid P(w) \\}', 'the set of w such that P of w', 'Set-builder notation'],
+    ['L_1 \\cup L_2', 'L1 union L2', 'Strings in either language'],
+    ['L_1 \\cap L_2', 'L1 intersect L2', 'Strings in both languages'],
+    ['L_1 L_2', 'L1 concatenated with L2', 'All xy with x ∈ L₁ and y ∈ L₂'],
+    ['L^*', 'L star', 'Zero or more concatenated strings from L'],
+    ['\\overline{L}', 'complement of L', 'Σ* minus L'],
+    ['\\emptyset', 'the empty set', 'The language with no strings'],
+  ],
+  terms: [
+    ['Language', 'Any set of strings over a fixed alphabet, finite or infinite.'],
+    ['Membership', 'Whether a given string belongs to a given language.'],
+    ['Concatenation of languages', 'The language of all strings made by taking a string from the first language and appending a string from the second.'],
+    ['Star of a language', 'The language of all strings made by gluing together zero or more strings from the language; it always contains the empty string.'],
+    ['Complement of a language', 'All strings over the alphabet that are not in the language.'],
+    ['Regular operations', 'Union, concatenation and star: the three operations that build the regular languages.'],
+    ['Closed under an operation', 'A collection (of strings, or of languages) is closed under an operation if applying the operation to its members always gives another member.'],
+    ['Recognition problem', 'The task of deciding, for any given string, whether it is in a language.'],
+  ],
+}
+
+## A language is just a set of strings
+
+A **language** over $\Sigma$ is any set of strings over $\Sigma$. In the notation of lesson 0.2, it is any subset $L \subseteq \Sigma^*$: every element of $L$ is some string from $\Sigma^*$. The definition is this broad on purpose. Here are some examples over $\Sigma = \{a, b\}$:
+
+- $L_1 = \{ab, ba\}$ is finite: it has two strings.
+- $L_2 = \{ w \mid w \text{ starts with } a \}$ is infinite.
+- $L_3 = \{ a^n b^n \mid n \ge 0 \} = \{\varepsilon, ab, aabb, aaabbb, \dots\}$, some number of a's followed by the same number of b's. It is the most famous language in the course.
+- $\emptyset$ (no strings at all) and $\Sigma^*$ (every string) are languages too.
+
+$L_2$ and $L_3$ use set-builder notation from lesson 0.2. Read $\{ a^n b^n \mid n \ge 0 \}$ aloud as "the set of strings a-to-the-n b-to-the-n, *such that* n is at least zero". On the left of the bar is the shape of each element, and on the right is the condition. To list the set, plug in $n = 0, 1, 2, \dots$: you get $\varepsilon$, $ab$, $aabb$, and so on.
+
+The rest of this course keeps asking two questions about a language:
+
+1. **Description**: can we describe $L$ with a finite object, such as a machine, a regular expression or a grammar? $L_3$ is infinite, but the one-line formula above describes it completely.
+2. **Recognition**: given a string $w$, can we decide whether $w \in L$, and how efficiently? This is the *recognition* or *membership* problem.
+
+## Building languages from languages
+
+Because languages are sets, the set operations from lesson 0.2 carry over directly:
+
+- **Union** $L_1 \cup L_2$: strings in either language.
+- **Intersection** $L_1 \cap L_2$: strings in both.
+- **Complement** $\overline{L}$: every string over $\Sigma$ that is *not* in $L$. For example, the complement of "starts with $a$" is "is empty or starts with $b$". Note that $\varepsilon$ is in it, since $\varepsilon$ does not start with $a$.
+
+Two more operations are specific to strings. **Concatenation** of languages glues every string of the first to every string of the second. **Star** glues together any number of strings from one language, including zero of them:
+
+$$
+L_1 L_2 = \{ xy \mid x \in L_1,\ y \in L_2 \}
+\qquad
+L^* = \bigcup_{k \ge 0} L^k = \{\varepsilon\} \cup L \cup LL \cup LLL \cup \cdots
+$$
+
+Read the left formula as "all strings $x$ followed by $y$, where $x$ comes from $L_1$ and $y$ comes from $L_2$". Read the right one as "$L$ star is the union of zero copies, one copy, two copies, and so on". Here $L^k$ means $k$ strings from $L$ glued together (they need not be the same string), and $L^0 = \{\varepsilon\}$.
+
+A small worked example: with $L = \{a, bb\}$, the set $LL$ is $\{aa, abb, bba, bbbb\}$. So $L^*$ contains $\varepsilon$, $a$, $bb$, $aa$, $abb$, $bba$, $bbbb$, $aaa$, and so on.
+
+## Try it
+
+The figure shows every string over $\{a, b\}$ up to length 4, one row per length. Pick two languages $L_1$ and $L_2$ from the menus and an operation. Each cell has two dots: blue means the string is in $L_1$, orange means it is in $L_2$. A filled cell means the string is in the result. Star ($*$) and complement ($\neg$) use only $L_1$.
+
+<LanguageOpsViz />
+
+Try these, and predict the answer before you look:
+
+- `{ab, ba}` with `*`: you get every string you can tile from `ab` and `ba` blocks, such as `abba`, `baab` and `abab`, plus $\varepsilon$. Every result has even length.
+- `starts with a` · `even length`: the result is exactly "starts with a". Any such string $w$ splits as $w$ followed by $\varepsilon$, and $\varepsilon$ has even length 0.
+- Any language concatenated with `∅` gives $\emptyset$. To build $xy$ you need some $y \in \emptyset$, and there is none.
+- Any language concatenated with `{ε}` gives the language back, since $x\varepsilon = x$. So $\{\varepsilon\}$ plays the role that 1 plays in multiplication, and $\emptyset$ plays the role of 0.
+
+<Callout type="idea">
+Union, concatenation and star are the **regular operations**. Start from the empty set and single symbols, apply only these three, and you get exactly the *regular languages* of module 1 ([Kleene, 1956](https://doi.org/10.1515/9781400882618-002)). Regular expressions (lesson 1.4) are a notation for this process.
+</Callout>
+
+<Callout type="lens">
+A language is a precise statement of **what counts as a valid message**. If you ask an LLM for "a JSON object with a mark and two fields", you are informally specifying a language. Writing it down as a set lets you ask the usual questions. Is this output a member? How do two specifications combine: union for "either format", concatenation for "header then body", star for "a list of any length"? And can a machine check membership automatically?
+</Callout>
+
+## Check yourself
+
+<Question>
+Is $\varepsilon \in L_3 = \{ a^n b^n \mid n \ge 0 \}$? Is $ba$?
+
+<Answer>
+$\varepsilon \in L_3$: take $n = 0$, so $a^0 b^0 = \varepsilon$. $ba \notin L_3$: every string in $L_3$ has all its a's before all its b's.
+</Answer>
+</Question>
+
+<Question>
+List $L_1 L_2$ for $L_1 = \{a, ab\}$ and $L_2 = \{b, \varepsilon\}$.
+
+<Answer>
+Combine each $x$ with each $y$: $a \cdot b = ab$, $a \cdot \varepsilon = a$, $ab \cdot b = abb$, $ab \cdot \varepsilon = ab$. As a set that is $\{a, ab, abb\}$, with 3 elements, because $ab$ arises twice and a set lists each element once.
+</Answer>
+</Question>
+
+<Question>
+What is $\emptyset^*$?
+
+<Answer>
+$\{\varepsilon\}$. Star always includes zero strings glued together, $L^0 = \{\varepsilon\}$, even when $L$ is empty. Every other part, $\emptyset^1, \emptyset^2, \dots$, is empty.
+</Answer>
+</Question>
+
+<Question>
+A language is *closed under* an operation if applying the operation keeps you inside it. Is $L_3 = \{a^n b^n \mid n \ge 0\}$ closed under concatenation with itself, that is, is $L_3 L_3 \subseteq L_3$?
+
+<Answer>
+No. $ab \in L_3$, but $ab \cdot ab = abab \notin L_3$, because in $L_3$ every $a$ must come before every $b$. One counterexample is enough to show that closure fails.
+</Answer>
+</Question>

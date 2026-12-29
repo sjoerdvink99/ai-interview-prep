@@ -1,0 +1,133 @@
+import { TaylorViz } from '../../viz/TaylorViz'
+
+export const meta = {
+  title: 'Taylor approximation',
+  summary: 'Near any point, a smooth function looks like a straight line, and a little more accurately like a parabola. This explains attribution patching and why small steering is predictable.',
+  goals: [
+    'Write the first- and second-order Taylor approximation of f around x',
+    'Use the linear approximation to estimate a value by hand',
+    'Explain why the linear approximation is good only for small steps',
+    'Read the many-input form with a gradient and a Hessian',
+  ],
+  notation: [
+    ["f(x + \\Delta) \\approx f(x) + f'(x)\\Delta", 'f of x plus delta is approximately f of x plus f prime times delta', 'First-order (linear) Taylor approximation'],
+    ['\\Delta', 'delta', 'The size of the step away from x'],
+    ["f''(x)", 'f double prime of x', 'Second derivative: how fast the slope itself changes (curvature)'],
+    ["\\tfrac{1}{2} f''(x)\\Delta^2", 'one half f double prime delta squared', 'Second-order correction for curvature'],
+    ['\\nabla f(\\mathbf{x})^\\top \\boldsymbol{\\Delta}', 'grad f transpose delta', 'Many-input first-order term: a dot product with the gradient'],
+    ['H', 'the Hessian', 'Matrix of second partial derivatives H_ij = ∂²f / ∂x_i ∂x_j'],
+    ['\\boldsymbol{\\Delta}^\\top H \\boldsymbol{\\Delta}', 'delta transpose H delta', 'One number: the curvature along the step direction'],
+    ['O(\\Delta^3)', 'big O of delta cubed', 'Leftover terms that shrink at least as fast as Δ³'],
+  ],
+}
+
+The [derivative](#/learn/calculus/derivatives) gives the slope of $f$ at a point. Taylor's idea is to **use that slope to predict nearby values**. If you know your height and which way the ground tilts, you can guess the height one small step away.
+
+## The linear approximation
+
+You are at $x$ and know two things: the value $f(x)$ and the slope $f'(x)$. Take a step of size $\Delta$:
+
+<Breakdown
+  tex="f(x + \Delta) \approx f(x) + f'(x)\,\Delta"
+  parts={[
+    ['f(x + \\Delta)', 'the value you want to predict, a step Δ away'],
+    ['f(x)', 'where you start: the known value'],
+    ["f'(x)\\,\\Delta", 'slope times step: how much the value rises along the tangent line'],
+    ['\\approx', 'approximately: good for small Δ, worse for large Δ'],
+  ]}
+/>
+
+This is the tangent line, used as a stand-in for the curve.
+
+**Worked example.** Estimate $\sqrt{4.1}$ without a calculator.
+
+1. Pick a nearby point where everything is easy: $x = 4$, so $f(4) = \sqrt4 = 2$.
+2. The slope of $\sqrt{x}$ is $f'(x) = \frac{1}{2\sqrt{x}}$, so $f'(4) = \frac14$.
+3. The step is $\Delta = 0.1$. Predict: $2 + \frac14 \cdot 0.1 = 2.025$.
+
+The true value is $2.0248\ldots$. Very close, because the step is small.
+
+## Adding curvature
+
+The tangent line assumes the slope stays the same. On a curve it does not. The **second derivative** $f''(x)$ measures how fast the slope changes, and it adds a parabola-shaped correction:
+
+<Breakdown
+  tex="f(x + \Delta) = f(x) + f'(x)\,\Delta + \tfrac{1}{2} f''(x)\,\Delta^2 + O(\Delta^3)"
+  parts={[
+    ["f'(x)\\,\\Delta", 'the straight-line part'],
+    ["\\tfrac12 f''(x)\\,\\Delta^2", 'the bend: positive f″ curves up, negative f″ curves down'],
+    ['O(\\Delta^3)', 'everything left over; it shrinks like Δ³, so halving the step cuts it about 8×'],
+  ]}
+/>
+
+<TaylorViz />
+
+<Callout type="try">
+1. Keep $\sin x$ and slide $\Delta$ from $0$ to $2$. The orange line's error grows quickly; the aqua parabola stays close for longer.
+2. Switch to $e^x$ and push $\Delta$ to $2$. Both approximations fall short, because $e^x$ curves upward ever more steeply.
+3. Pick the cubic and drag the anchor $x$ to $0$. There $f''(0) = 0$, so the parabola and the line are the same.
+</Callout>
+
+<Callout type="plain">
+Zoom in far enough on any smooth curve and it looks like a straight line. The second-order term tells you how far you can zoom back out before that stops being true.
+</Callout>
+
+## Many inputs: gradient and Hessian
+
+For a function of many inputs, the same idea holds with vectors. The slope becomes the [gradient](#/learn/calculus/gradients) $\nabla f$. The curvature becomes the **Hessian** $H$, a matrix holding every second partial derivative.
+
+<Breakdown
+  tex="f(\mathbf{x} + \boldsymbol{\Delta}) \approx f(\mathbf{x}) + \nabla f(\mathbf{x})^\top \boldsymbol{\Delta} + \tfrac{1}{2}\,\boldsymbol{\Delta}^\top H\, \boldsymbol{\Delta}"
+  parts={[
+    ['\\boldsymbol{\\Delta}', 'the step, now a vector: how far you move in every input'],
+    ['\\nabla f(\\mathbf{x})^\\top \\boldsymbol{\\Delta}', 'gradient dot step: the straight-line change (largest when the step points along the gradient)'],
+    ['\\boldsymbol{\\Delta}^\\top H \\boldsymbol{\\Delta}', 'one number: how much f curves along the direction of the step'],
+  ]}
+/>
+
+$\nabla f^\top \boldsymbol{\Delta}$ is a [dot product](#/learn/linear-algebra/dot-product). The curvature term can be positive in some directions and negative in others. At a saddle point it is both, which connects to the [eigenvalues](#/learn/linear-algebra/eigenvectors) of $H$.
+
+<Callout type="warn">
+"Linear for small steps" says nothing about large steps. A first-order estimate can be far off, or even have the wrong sign, once the step is big enough for curvature to dominate.
+</Callout>
+
+<Callout type="steer">
+Two research techniques are first-order Taylor expansions in disguise:
+
+- **Attribution patching** ([Nanda 2023](https://www.neelnanda.io/mechanistic-interpretability/attribution-patching); [Kramár et al. 2024](https://arxiv.org/abs/2403.00745)) estimates the effect of swapping an activation $\mathbf{a}$ for $\mathbf{a}'$ as $\nabla_{\mathbf{a}} m \cdot (\mathbf{a}' - \mathbf{a})$. That needs one backward pass instead of one forward pass per component. See [attribution patching](#/learn/frontier/attribution-patching).
+- **Steering** ([Turner et al. 2023](https://arxiv.org/abs/2308.10248)) with $\mathbf{h} + \alpha\mathbf{v}$ changes an output $m$ by about $\alpha\,\nabla_{\mathbf{h}} m\cdot\mathbf{v}$ when $\alpha$ is small. For large $\alpha$ the curvature terms take over. That is why outputs often respond in proportion at first, then saturate or break as you push harder.
+</Callout>
+
+## Check yourself
+
+<Question>
+Use the linear approximation around $x = 0$ to estimate $e^{0.1}$.
+
+<Answer>
+$f(0) = e^0 = 1$ and $f'(0) = e^0 = 1$. So $e^{0.1} \approx 1 + 1 \cdot 0.1 = 1.1$. The true value is $1.10517\ldots$
+</Answer>
+</Question>
+
+<Question>
+Add the second-order term to the previous estimate. How much closer do you get?
+
+<Answer>
+$f''(0) = e^0 = 1$, so the correction is $\tfrac12 \cdot 1 \cdot 0.1^2 = 0.005$. The estimate becomes $1.105$, off by only about $0.00017$ instead of $0.005$.
+</Answer>
+</Question>
+
+<Question>
+At a minimum of $f$, the gradient is zero. Which term decides how $f$ changes when you take a small step?
+
+<Answer>
+The second-order term $\tfrac12\boldsymbol{\Delta}^\top H\boldsymbol{\Delta}$, because the first-order term is zero. At a minimum it is zero or positive in every direction, so every small step goes uphill or stays level.
+</Answer>
+</Question>
+
+<Question>
+Doubling a steering strength from $\alpha = 0.1$ to $0.2$ roughly doubles the change in an output. Doubling from $\alpha = 8$ to $16$ does not. Why?
+
+<Answer>
+For small $\alpha$ the first-order term $\alpha\,\nabla m\cdot\mathbf{v}$ dominates, and it grows in proportion to $\alpha$. For large $\alpha$ the higher-order terms, which grow like $\alpha^2$ and $\alpha^3$, take over. Saturating activations and normalization layers bend the response.
+</Answer>
+</Question>

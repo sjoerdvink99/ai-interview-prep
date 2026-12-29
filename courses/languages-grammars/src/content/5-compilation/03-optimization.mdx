@@ -1,0 +1,118 @@
+import { OptimizeViz } from '../../viz/OptimizeViz'
+
+export const meta = {
+  title: 'Optimization',
+  summary: 'Rewrite the program into a better one with the same meaning. The semantics from module 4 is what defines “same”.',
+  plain: 'An optimizer rewrites a program into a faster or smaller one that gives exactly the same answers, the way you might simplify 2 × 3 + x to 6 + x before going on with a calculation. Its one unbreakable rule is that the meaning must not change, and the semantics of module 4 is what makes "same meaning" precise. Small rewrites unlock one another, so compilers apply many of them, over and over.',
+  terms: [
+    ['optimization', 'Rewriting a program into one that is better in some way, usually faster or smaller, without changing what it computes.'],
+    ['semantic equivalence', 'Two programs are equivalent when they produce the same result in every situation.'],
+    ['constant folding', 'Computing an operation whose inputs are already known, such as replacing 2 * 3 by 6.'],
+    ['constant propagation', 'Replacing a variable by its value when that value is a known constant.'],
+    ['dead-branch elimination', 'Removing the branch of an if that can never run because the condition is known in advance.'],
+    ['substitution', 'Replacing the uses of a variable inside an expression by some other expression, written e[x := v].'],
+    ['pass', 'One sweep of a compiler over the whole program, applying one kind of rewrite.'],
+    ['side effect', 'Anything a computation does besides producing its value, such as printing, changing a variable, or raising an error.'],
+    ['pure', 'Describes a language or expression with no side effects, so evaluating it only produces a value.'],
+  ],
+  goals: [
+    'Apply constant folding, constant propagation and dead-branch elimination by hand',
+    'State correctness of an optimization as ⟦opt(e)⟧ = ⟦e⟧',
+    'Explain how optimizations enable each other',
+    'Explain why side effects make optimization harder',
+  ],
+  notation: [
+    ['\\text{opt} : \\text{AST} \\to \\text{AST}', 'an optimizer', 'A meaning-preserving rewrite'],
+    ['\\forall \\sigma.\\ \\sigma \\vdash e \\Downarrow v \\iff \\sigma \\vdash \\text{opt}(e) \\Downarrow v', 'semantic equivalence', 'Correctness of the optimizer'],
+    ['e[x := v]', 'e with x replaced by v', 'Substitution'],
+    ['e \\leadsto e\'', 'e rewrites to e prime', 'One optimization step'],
+  ],
+}
+
+An **optimizer** takes a program and returns a better one: faster, smaller, or both. It sits in the middle end of the pipeline (lesson 5.1) and works on the tree, before code is generated.
+
+## The one hard rule
+
+An optimizer may do anything it likes, except change what the program means. With the semantics of lesson 4.3 we can say this precisely: **in every environment, the original program evaluates to some value exactly when the optimized program evaluates to that same value.**
+
+$$
+\forall \sigma.\quad \sigma \vdash e \Downarrow v \iff \sigma \vdash \text{opt}(e) \Downarrow v
+$$
+
+Read $\forall \sigma$ as "for every environment $\sigma$" and $\iff$ as "if and only if": each side implies the other. Using the double brackets of lesson 4.3 for "the meaning of", the same idea is often written in short as $\llbracket \text{opt}(e) \rrbracket = \llbracket e \rrbracket$. (In lesson 5.2 the double brackets meant "the code for". Papers use them for any translation of this kind; the meaning is just a translation into values.)
+
+Everything else, such as being faster or smaller, is a matter of judgement and measurement. Meaning preservation is the only part that is right or wrong. For the CompCert C compiler it has been proved by machine ([Leroy, 2009](https://doi.org/10.1145/1538788.1538814)).
+
+## Three classic rewrites
+
+Each rewrite is a rule that replaces one pattern in the AST with a simpler one. Read $\leadsto$ as "may be rewritten to".
+
+**Constant folding**: if both operands are already known numbers, do the arithmetic now, at compile time, where $n$ is the result. For example, `2 * 3` becomes `6`.
+
+$$
+n_1 \oplus n_2 \;\leadsto\; n \qquad \text{where } n \text{ is the result of } n_1 \oplus n_2
+$$
+
+**Dead-branch elimination**: if the condition of an `if` is already known, the other branch can never run, so drop it. (A similar rule turns $\textsf{if false then } e_2 \textsf{ else } e_3$ into $e_3$.)
+
+$$
+\textsf{if true then } e_2 \textsf{ else } e_3 \;\leadsto\; e_2
+$$
+
+**Constant propagation** ([Kildall, 1973](https://doi.org/10.1145/512927.512945)): if a `let` binds a variable to a known value $v$, replace the uses of the variable by $v$ and drop the `let`.
+
+$$
+\textsf{let}\ x = v\ \textsf{in}\ e \;\leadsto\; e[x := v]
+$$
+
+The notation $e[x := v]$ means **substitution**: "$e$, with every use of $x$ replaced by $v$". Only uses that refer to *this* binder count. If $e$ contains an inner `let x`, the uses inside it refer to the inner binder (lesson 4.2), and substitution leaves them alone. For example, `(x + 1)[x := 6]` is `6 + 1`.
+
+<OptimizeViz />
+
+## Passes feed each other
+
+A **pass** is one sweep over the program applying one kind of rewrite. With all passes on, follow the chain in the figure's program, `let x = 2 * 3 in if x < 10 then x + 1 else x * 100`:
+
+1. Folding turns `2 * 3` into `6`.
+2. Now the `let` binds a known value, so propagation substitutes $x := 6$ everywhere in the body.
+3. That creates `6 < 10`, which folding turns into `true`.
+4. Now the condition is known, so dead-branch elimination keeps only `6 + 1`.
+5. Folding turns `6 + 1` into `7`.
+
+The rewrite log in the figure follows this chain. One detail: the optimizer simplifies both branches of the `if` (folding `6 * 100` to `600` too) before it throws one away. Turn off any one pass and the chain stops early. Real compilers run dozens of passes, many of them repeatedly, because each one exposes opportunities for the others. [Wegman and Zadeck (1991)](https://doi.org/10.1145/103135.103136) combined constant propagation with dead-branch elimination for this reason.
+
+## Why our language makes this easy
+
+Our language is **pure**: evaluating an expression does nothing except produce a value. It has no **side effects**, meaning nothing else the computation does along the way, such as printing, changing a stored variable or raising an error.
+
+That makes rewriting safe. Substituting a value for a variable cannot change anything, and in a well-typed program a computation whose result is never used can always be removed. With side effects, both fail: in `let x = print(1) in 2`, removing the unused `let` would remove the printing, which a user would notice. Optimizers for real languages spend much of their complexity *proving* that a rewrite cannot be observed.
+
+<Callout type="lens">
+"Rewrite this into something simpler that means the same" is what people ask of an AI assistant when it refactors code, cleans up a query or simplifies a spec. The formal view gives a clear standard. A good assistant should state its *equivalence criterion* ("same results on all inputs") and show evidence, such as the value check in the figure or a test, rather than asking to be trusted. It should also say which side effects it assumed away.
+</Callout>
+
+## Check yourself
+
+<Question>
+Optimize `(2 + 3) * x`. Can you go further?
+
+<Answer>
+Folding gives `5 * x`. Nothing more can be done, because the value of `x` is not known: there is no `let` binding it to a constant.
+</Answer>
+</Question>
+
+<Question>
+Optimize `let y = 5 in if y < 3 then y * 100 else y + 1` by hand.
+
+<Answer>
+Propagate: `if 5 < 3 then 5 * 100 else 5 + 1`. Fold the condition: `if false then … else 5 + 1`. Eliminate the dead branch: `5 + 1`. Fold: `6`.
+</Answer>
+</Question>
+
+<Question>
+Is the rewrite `x * 0` ⇝ `0` valid in our language? In C, with floating-point numbers?
+
+<Answer>
+In our language, only for well-typed programs, where `x` is a bound Int. Then `x * 0` always evaluates to 0, and evaluation is pure, so nothing else is lost. On an ill-typed program, such as one where `x` is `true`, the original is stuck while the rewritten one returns 0, so the "if and only if" fails. That is one reason optimizers run after type checking. In C with floating point, no: the [IEEE 754 standard](https://doi.org/10.1109/IEEESTD.2019.8766229) that computers use for decimal numbers includes the special values NaN ("not a number") and infinity, and both `NaN * 0` and `Infinity * 0` are NaN, not 0. The semantics decides what is valid.
+</Answer>
+</Question>

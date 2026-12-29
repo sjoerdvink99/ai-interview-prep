@@ -1,0 +1,143 @@
+import { AdaptiveViz } from '../../viz/models/AdaptiveViz'
+
+export const meta = {
+  title: 'Adaptive testing',
+  summary: 'A question teaches you most when you cannot predict the answer. Ask those questions first and the test becomes much shorter.',
+  goals: [
+    'Explain which question teaches you most about a model',
+    'Compute the information of a question and the error of a test',
+    'Describe the adaptive loop and its stopping rule',
+    'Say when adaptive testing is a bad idea',
+  ],
+  terms: [
+    ['Item information', 'How much one answer narrows down the ability.', '0.25 for a question at exactly the right level'],
+    ['Standard error', 'The typical distance between the estimate and the truth.', '0.3 on the ability scale'],
+    ['Adaptive test', 'A test that picks each question based on the answers so far.', 'A right answer leads to a harder question'],
+    ['Calibration', 'Measuring the difficulty of questions before you use them.', 'Run 1,000 questions on 50 models first'],
+  ],
+}
+
+Suppose you test a professional translator by asking for the French word for "hello". The answer is right. You learned nothing, because you already knew it would be. A large part of many benchmarks is wasted this way.
+
+## The idea in plain words
+
+An eye doctor does not show you every letter on the chart. The doctor starts in the middle. If you can read a line, you get a smaller one. If you cannot, you get a bigger one. Soon every line is right at the edge of what you can see, and that is where the doctor learns most.
+
+An **adaptive test** does the same. It always asks a question near the current estimate of the ability. [Weiss (1982)](https://doi.org/10.1177/014662168200600408) describes how this works for people.
+
+## Information
+
+<Breakdown
+  tex="I(\theta) = P(1 - P) \qquad SE = \frac{1}{\sqrt{\sum_j I_j(\theta)}}"
+  parts={[
+    ['P', 'the chance that the model answers the question right'],
+    ['I', 'the information of the question, which is largest at P = 0.5 and close to zero when the answer is almost certain'],
+    ['\\sum_j', 'information adds up over all questions asked'],
+    ['SE', 'the standard error of the ability, which shrinks as information grows'],
+  ]}
+/>
+
+| Chance of a right answer | Information |
+| ------------------------ | ----------- |
+| 50%                      | 0.25        |
+| 73%                      | 0.20        |
+| 88%                      | 0.10        |
+| 95%                      | 0.05        |
+
+A question at 50% teaches you five times as much as one at 95%.
+
+These numbers are for the Rasch model. In the [2PL model](#/learn/models/two-and-three-parameter-models) you multiply by the discrimination squared. A question with discrimination 2 at the right level gives $4 \times 0.25 = 1$, as much as four Rasch questions.
+
+<Callout type="example">
+
+How many Rasch questions do you need for a standard error of 0.3?
+
+1. The information you need is $1 / 0.3^2 = 11.1$.
+2. If every question is at exactly the right level, each one gives 0.25. You need $11.1 / 0.25 = 44.4$, so 45 questions.
+3. If the model has a 95% chance on every question, each one gives 0.05. You need $11.1 / 0.05 = 222$ questions.
+
+</Callout>
+
+## See it
+
+<AdaptiveViz />
+
+<Callout type="try">
+
+1. Start with ability 0. The adaptive test reaches an error of 0.3 after 44 questions. The random test needs 68.
+2. Set the ability to 2.5. The adaptive test needs 47. The random test does not get there within 100, because most of its questions are too easy.
+3. Switch to **Estimate**. Both lines move toward the dashed line of the true ability and still wobble around it.
+
+</Callout>
+
+The adaptive test in the figure needs 44 questions, slightly fewer than the 45 in the calculation. It starts from a [prior](#/learn/models/fitting-the-models), and that counts as a little information.
+
+## The loop
+
+Before the first question, set the estimate to a guess such as ability 0. Then repeat these steps.
+
+1. Look through the questions you have not used and take the one whose difficulty is closest to the estimate. With a 2PL, sharpness counts too, so take the one with the most information.
+2. Grade the answer. A right answer moves the estimate up and a wrong one moves it down. The standard error shrinks.
+3. Decide whether you are done. In the figure that means an error of 0.3. A limit on the number of questions keeps the cost under control.
+
+Votes between models follow the same logic. If one model wins 95% of the time, another vote on that pair is nearly wasted. Spend it on a pair that is close.
+
+## What it saves in practice
+
+- **tinyBenchmarks** picked 100 questions out of the 14,000 in [MMLU](https://arxiv.org/abs/2009.03300). From those it estimates the full score with an [average error under 2%](https://arxiv.org/abs/2402.14992). The 100 questions are chosen once and not adapted to each model.
+- **Item response scaling laws** predict which of two training recipes ends up better. [Truong and colleagues](https://arxiv.org/abs/2606.07616) first measured the difficulty of all questions on a set of models. After that, each new model answered only 50 adaptively chosen questions per benchmark. The ten benchmarks hold 37,682 questions in total. On most of them the predictions were as accurate as those of older methods, or better.
+
+## When it fails
+
+- **New benchmarks.** You must know the difficulties first. That takes a pilot in which many models answer all the questions.
+- **Several skills.** One ability drives all choices. A model with an unusual profile gets the wrong questions.
+- **Broken questions.** In a long test one wrong answer key hardly matters. In a test of 40 it does.
+- **Random answers.** If a model answers differently each time, the test takes a different path each time. Repeat the whole test to see how much the result moves.
+
+[Read chapter 6 of the textbook](https://aimsbook.org/src/chap6.html)
+
+<Callout type="warn">
+
+**Comparing raw scores from adaptive tests.** Every model gets questions near its own level, so every model scores close to 50%. The percentage means nothing here. Compare the estimated abilities.
+
+</Callout>
+
+<Callout type="research">
+
+**Use it where runs are expensive.** Agent tasks can take hours each, so a well-chosen subset saves real money. Fix the subset or the selection rule before you look at your own model's results, and report the standard error with the ability.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Which question teaches you most about a model, one it solves 95% of the time or one it solves 50% of the time?
+
+<Answer>
+The one it solves half of the time. Its information is 0.25 against 0.05, because the answer is hardest to predict.
+</Answer>
+</Question>
+
+<Question>
+You asked 100 questions that each gave an information of 0.25. What is the standard error?
+
+<Answer>
+The total information is 25. The standard error is 1 divided by the square root of 25, which is 0.2.
+</Answer>
+</Question>
+
+<Question>
+Two models each got 50% right on an adaptive test. Are they equally good?
+
+<Answer>
+You cannot tell from that. An adaptive test pushes every model toward 50%. Look at the estimated abilities instead.
+</Answer>
+</Question>
+
+<Question>
+You just wrote 300 new questions. Why can you not run an adaptive test yet?
+
+<Answer>
+You do not know the difficulties. First let a varied set of models answer all the questions and fit a model to the results.
+</Answer>
+</Question>

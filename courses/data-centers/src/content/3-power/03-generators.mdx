@@ -1,0 +1,143 @@
+import { BackupOptionsViz } from '../../viz/power/BackupOptionsViz'
+import { FuelTankViz } from '../../viz/power/FuelTankViz'
+import { GeneratorStartViz } from '../../viz/power/GeneratorStartViz'
+
+export const meta = {
+  title: 'Generators',
+  summary: 'When the grid stays away, large diesel engines carry the site. They must start within seconds after months of standing still, and that takes fuel, tests and rules.',
+  goals: [
+    'Describe how a diesel generator starts and takes over the load',
+    'Work out how long a tank of fuel lasts',
+    'Explain why generators are tested every month and under load',
+    'Name the limits on their use and the alternatives to diesel',
+  ],
+  terms: [
+    ['Generator', 'An engine that turns a machine that makes electricity.', 'The noisy box behind a food truck'],
+    ['Alternator', 'The part that turns motion into AC. Magnets spin past coils of wire.', 'The same part charges the battery of a car'],
+    ['Load bank', 'A large electric heater used to give a generator real work during a test.', 'A container full of heating wires and fans'],
+    ['Nitrogen oxides (NOx)', 'Gases from hot engines that irritate the lungs and help form smog.', 'Part of the exhaust of diesel trucks'],
+    ['Emergency generator', 'In US rules, an engine that may run without limit only in a real emergency.', 'The backup diesel of a hospital'],
+    ['Renewable diesel', 'Diesel made from plant oil or waste fat.', 'Fuel made from used frying oil'],
+  ],
+}
+
+Behind many data centers stands a row of steel containers. Each one hides an engine as heavy as five elephants. It stands still almost all year. Then, one night, it must go from silence to full power before the battery runs out.
+
+## The idea in plain words
+
+Think of a fire engine. It spends nearly all its life parked in the station. Nobody calls that a waste, because its value lies in leaving within a minute when the bell rings. The crew keeps it warm and fueled, and takes it out for practice.
+
+A **generator** is the same. It is an engine that turns an **alternator**, a machine that makes AC when it spins. Like the fire engine, it is judged by one thing, whether it starts.
+
+## From silence to full power
+
+The order comes from the controls, a few seconds after the grid fails. Click through what happens next.
+
+<GeneratorStartViz />
+
+The speed matters because it sets the rhythm of the AC. A little too slow, and the electricity is out of tune with what the building expects. So the controls wait until speed and voltage are steady. Only then does the switch close.
+
+A large site has many generators. They must also fall into step with each other before they can share the load, like rowers in one boat.
+
+## How long does the fuel last?
+
+A [3 MW model from Kohler](https://resources.kohler.com/power/kohler/industrial/pdf/g5589.pdf) weighs up to 32.5 tons and burns 759 liters of diesel an hour at full load. That is 15 car tanks of 50 liters, every hour.
+
+The site needs its own tank, because nobody can count on a delivery in the first hours of a storm.
+
+<FuelTankViz />
+
+<Callout type="try">
+
+1. Start at 75% load and 30,000 liters. The engine burns 669 liters an hour and the tank lasts 45 hours.
+2. Move the hours to 45. The tank is empty and the generator stops.
+3. Lower the load to 50%. The tank now lasts 66 hours, not 90. An engine at half load still burns 60% of its full fuel.
+4. Set 100% load and a 40,000 liter tank. It lasts 53 hours, a little over two days.
+
+</Callout>
+
+<Callout type="example">
+
+An invented site draws 18 MW, cooling included. It has eight generators of 3 MW, so each runs at 18 / 24 = **75% load**. The owner wants fuel for 48 hours.
+
+- Each engine burns 669 liters an hour. Eight burn 8 × 669 ≈ **5,350 liters an hour**.
+- Two days take 5,350 × 48 ≈ **257,000 liters**.
+- A road tanker in this example holds 30,000 liters. That is about **nine tankers**.
+
+If the power stays away longer, a truck must arrive every 5 to 6 hours. Good sites sign contracts for that before they need it.
+
+</Callout>
+
+Diesel also ages. Water and microbes grow in a tank that stands still for years, and the sludge can block a filter at the worst moment. So the fuel is sampled and cleaned.
+
+## Practice makes it start
+
+The US standard for backup generators, NFPA 110, asks for a run [at least once a month for at least 30 minutes](https://www.health.mn.gov/facilities/regulation/engineering/lscgensets24.pdf). A diesel must do real work during that run. One way to pass is to load it to at least 30% of its rated power.
+
+Running without load does harm. The engine stays too cool, and unburned fuel collects in the exhaust as a black, wet film. If the building cannot offer enough work, the crew connects a **load bank**. It is a huge heater that turns the power into warm air.
+
+The best test is the honest one. Cut the grid on purpose and see whether the whole chain responds. [Testing before opening](#/learn/operations/testing-before-opening) shows how that is done.
+
+## Clean air sets a limit
+
+Diesel exhaust contains soot and **nitrogen oxides**, or **NOx**. Both harm the lungs of people who live nearby.
+
+The US has a special class for backup engines. An **emergency generator** may run as long as needed in a real emergency. Tests and maintenance are [limited to 100 hours a year](https://www.law.cornell.edu/cfr/text/40/60.4211). In return, it may skip the [strictest exhaust rules](https://www.cat.com/en_US/by-industry/electric-power/Articles/White-papers/epa-tier-4-and-the-electric-power-industry.html). An engine that runs beyond those limits needs far better exhaust cleaning. Local rules can be tighter.
+
+This explains why a site cannot simply run its diesels whenever power is expensive. It also pushes owners to look for something cleaner.
+
+<BackupOptionsViz />
+
+Microsoft said in 2020 that it wants to stop using diesel for backup by 2030. It has run [a row of servers on hydrogen fuel cells for 48 hours](https://azure.microsoft.com/en-us/blog/progress-on-our-commitment-to-sustainable-backup-power-in-datacenters-by-2030/) as a trial. Some new sites use gas engines or turbines all day instead of waiting for the grid. The [grid lesson](#/learn/resources/the-grid) covers those.
+
+<Callout type="warn">
+
+**Testing only the engine.** A generator that starts when a person presses the button proves little. In a real power cut, sensors, controls and switches must all work together. Many failures hide there.
+
+</Callout>
+
+<Callout type="field">
+
+On October 20, 2026, a cable outside a Google data center in London failed. One of the two grid feeds had already been switched off for repairs, after a generator test had shown a problem. The batteries held for [about five minutes, as designed](https://status.cloud.google.com/incidents/Xs2XTHzAVC9YnafnPyzj). The generators never got the signal to start. The controller measured voltage on the feed that was switched off, on the grid side of its open breaker. So it concluded that the grid was fine. The disruption lasted just over six hours, and nothing in Google's report blames the engines.
+
+</Callout>
+
+<Callout type="plain">
+
+A generator is an engine that waits all year and must start within seconds. Its fuel tank decides how long the site survives, and monthly practice under load decides whether it starts at all. Diesel is still the default, and clean air rules limit how often it may run.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A generator burns 669 liters an hour and has a tank of 20,000 liters. How long can it run?
+
+<Answer>
+About 30 hours. 20,000 / 669 ≈ 29.9.
+</Answer>
+</Question>
+
+<Question>
+Why does the generator wait after it reaches full speed before it takes the load?
+
+<Answer>
+Speed and voltage must be steady first. The speed sets the rhythm of the AC. With several generators, they also have to fall into step with each other.
+</Answer>
+</Question>
+
+<Question>
+Why is a monthly test without load a bad idea?
+
+<Answer>
+The engine stays too cool, so fuel does not burn fully and collects in the exhaust. The test also does not show that the engine can carry real work.
+</Answer>
+</Question>
+
+<Question>
+In London the batteries worked and Google's report does not blame the engines. Why did the site still go dark?
+
+<Answer>
+The controller never sent the start signal. It measured voltage on a feed that was switched off for repairs and took that as proof that the grid was healthy. The weak spot was in the controls between the parts.
+</Answer>
+</Question>

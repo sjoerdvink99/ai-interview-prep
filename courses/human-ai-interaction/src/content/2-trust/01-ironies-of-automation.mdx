@@ -1,0 +1,111 @@
+import { IronyViz } from '../../viz/trust/IronyViz'
+
+export const meta = {
+  title: 'The ironies of automation',
+  summary: 'Machines take over the easy work first. People are left with the hardest part, with less practice and less time.',
+  goals: [
+    'Explain the ironies that Bainbridge described',
+    'Say why watching a machine is hard work',
+    'Describe the out-of-the-loop problem',
+    'Find these ironies in modern AI tools',
+  ],
+  terms: [
+    ['Vigilance', 'Staying alert while almost nothing happens.', 'Watching a security camera all night'],
+    ['Out of the loop', 'You no longer know what is going on, because the machine did the work.', 'Waking up in a car that needs you to steer now'],
+    ['Deskilling', 'Losing a skill because you do not use it any more.', 'Forgetting phone numbers'],
+  ],
+  papers: ['bainbridge-1983', 'endsley-1995'],
+}
+
+The autopilot flies the plane for five hours. Then a sensor freezes, the autopilot switches off, and a pilot who has done nothing all night has a minute to understand a problem that the computer could not solve.
+
+## The idea in plain words
+
+You buy a machine that cooks simple meals. Now you only cook on the days when the machine cannot, for a difficult dinner with ten guests. You cook less often, so you get worse at it. And each time you do cook, it is the hardest kind.
+
+That is an **irony**, because help for the easy work made your own work harder. Lisanne Bainbridge described this in [Ironies of Automation](https://doi.org/10.1016/0005-1098%2883%2990046-8). The paper is about factories and is still one of the most cited texts in this field.
+
+## See it
+
+<IronyViz />
+
+<Callout type="try">
+
+1. Automate **15** tasks. Your work went down, and each task that is left takes 5.5 minutes instead of 3.5.
+2. Look at the practice you still get. It is 25% of what it was.
+3. Now imagine that task 20 comes with an alarm. Would you want the person on the left or the person on the right side of the slider?
+
+</Callout>
+
+## The ironies
+
+- **The designer leaves the worst part.** People are seen as the weak point, so designers automate all they can. What remains is what they could not work out, and that goes to the person.
+- **Watching is harder than doing.** People cannot stay alert for long when nothing happens. After about half an hour attention drops. But watching is exactly the job that automation creates.
+- **Skills fade.** The person must take over when things go wrong, and that is when skill is needed most. Without practice it is gone.
+- **A good system needs more training.** The most successful automated systems, with rare failures, may need the greatest investment in training people.
+
+## Out of the loop
+
+[Endsley and Kiris (1995)](https://doi.org/10.1518/001872095779064555) tested part of this. People made decisions with different levels of automation, and then the automation failed. Those who had relied on full automation were slower to take over. They had a worse picture of the situation.
+
+The authors point to a change from **active** to **passive**. If you make a decision, you build up a picture in your head. If you watch someone else decide, you do not. People who kept a part in the decision did better.
+
+<Callout type="example">
+
+A programmer uses an agent for all small changes and reviews the code. After three months there is an outage at night.
+
+- The agent cannot fix it, so this is the hard case.
+- The programmer has not read these files closely for weeks. They are out of the loop.
+- They have also written little code themselves. Practice is down.
+
+Nothing here is the fault of a bad model. A better model would make the outage rarer and the programmer less prepared.
+
+</Callout>
+
+## What helps
+
+Keep people active and not only present. Let them make some decisions, do some cases by hand, and practice failures on purpose, as pilots do in a simulator. Show what the machine is doing, so that taking over does not start at zero. The lesson on [human oversight](/courses/ai-safety/#/learn/practice/human-oversight) in the AI Safety course covers the legal side.
+
+<Callout type="warn">
+
+**Using a person as the safety net.** "A human checks the output" sounds safe. Ask how many outputs per hour, how often one is wrong, and what the person does the rest of the day. A person who sees one mistake in a thousand will miss it.
+
+</Callout>
+
+<Callout type="research">
+
+Most studies of AI help last an hour. The ironies need weeks to show. If you study a tool that takes over work, measure what people can still do without it. The lesson on [thinking and learning](#/learn/effects/thinking-and-learning) has recent studies that do this.
+
+</Callout>
+
+<Callout type="plain">
+
+Automation takes the easy work and leaves people the hard, rare and sudden part. They have less practice and a worse picture of what is going on. Keep them active, or do not count on them to save the day.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can a more reliable system make the person less able to step in?
+
+<Answer>
+Failures become rare, so the person gets less practice, pays less attention and knows less about the current state.
+</Answer>
+</Question>
+
+<Question>
+What does it mean to be out of the loop?
+
+<Answer>
+You no longer have a good picture of the situation, because the machine did the work. Taking over is slow, since you must build that picture first.
+</Answer>
+</Question>
+
+<Question>
+An app checks 1,000 documents a day and a person must approve each one. What is wrong with this plan?
+
+<Answer>
+It asks for constant attention with almost no errors to find. People will start to approve without reading.
+</Answer>
+</Question>

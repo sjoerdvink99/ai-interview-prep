@@ -1,0 +1,151 @@
+import { ManifoldViz } from '../../viz/ManifoldViz'
+
+export const meta = {
+  title: 'Feature geometry and manifolds',
+  summary: 'Not every concept is a single direction. Some live on circles, helices and other curved shapes, and steering them means moving along the shape instead of in a straight line.',
+  goals: [
+    'Give examples of concepts that live on curved shapes, such as days of the week on a circle',
+    'Explain why adding a vector can push an activation off the shape where real activations live',
+    'Use a 2D rotation matrix to steer along a circle, and show that it keeps length the same',
+    'Explain why steering strength should be set relative to the size of the activations',
+  ],
+  notation: [
+    ['\\mathcal{M}', 'script M', 'A manifold: a curved shape, such as a circle, where a concept’s activations live'],
+    ['\\boldsymbol{\\mu}_{c}', 'mu c', 'The average activation for one value of the concept, such as one weekday'],
+    ['R_\\phi', 'R phi', 'The 2 × 2 matrix that rotates by angle φ; keeps lengths the same'],
+    ['\\phi', 'phi', 'The angle to rotate by'],
+    ['\\alpha', 'alpha', 'How far to steer: 0 is the start, 1 is the target'],
+    ['\\operatorname{dist}(\\mathbf{h}, \\mathcal{M})', 'distance from h to M', 'How far an activation is from where real activations live'],
+    ['\\|\\mathbf{h}^{(\\ell)}\\|', 'norm of h at layer l', 'The length of an activation, which tends to grow in later layers'],
+  ],
+}
+
+**What you need.** This lesson builds on four earlier ones:
+
+- The [linear representation hypothesis](#/learn/steering/linear-representations) says a concept is a direction in activation space.
+- A [steering vector](#/learn/steering/steering-vectors) moves an activation by adding a direction.
+- A [matrix](#/learn/linear-algebra/matrices-as-maps) can rotate vectors.
+- [Interpolation](#/learn/dimensionality-reduction/interpolation) showed that a straight line between two points can leave the region where real data lives.
+
+## Why this matters
+
+The idea that "each concept is a direction" has been very productive, but it is not the whole story. Some concepts are arranged on curved shapes inside activation space. If you steer those with a straight-line vector, you can push the model into states it has never seen, which causes strange side effects. Understanding this geometry is one of the most active questions in interpretability.
+
+## The idea in one picture
+
+Think of a clock face. To go from 2 o'clock to 7 o'clock you turn the hand around the dial. You do not draw a straight line through the middle of the clock: points in the middle are not times at all.
+
+Some models store days of the week, months or numbers the same way: as points around a circle. Moving "from Tuesday to Friday" should mean turning around the circle, not cutting through its middle.
+
+## Concepts that live on curved shapes
+
+- **Days and months on circles.** [Engels et al. (2024)](https://arxiv.org/abs/2405.14860) found that language models place days of the week and months of the year on a circle within a 2D slice of activation space. Moving the activation to another day's place on the circle changed the model's answer to "Two days from Monday is".
+- **Numbers on helices.** [Kantamneni & Tegmark (2025)](https://arxiv.org/abs/2502.00873) found numbers arranged along a helix, a spiral with circular parts at several periods. Models seem to add numbers by combining these, much like turning dials.
+- **Clock arithmetic in toy models.** Small networks trained on modular addition ([Nanda et al. 2023](https://arxiv.org/abs/2301.05217)) place each number on circles. No language is involved: the geometry comes from the task itself.
+- **Categories as simplices.** [Park et al. (2024)](https://arxiv.org/abs/2406.01506) describe categories such as mammal, bird and fish as the corners of a triangle-like shape (a simplex). The step from a category to a member, such as from animal to mammal, is at right angles to the direction of the category itself.
+- **Families of detectors in vision.** Image models learn edge and curve detectors at every orientation ([Olah et al. 2020](https://doi.org/10.23915/distill.00024.004)). Such a family is in effect a circle of features, one for each angle.
+
+<Callout>
+A **feature manifold** ([Modell et al. 2025](https://arxiv.org/abs/2505.18235)) $\mathcal{M}$ is the set of activations a concept actually produces. A single direction is the simplest case: a straight ray. Circles, helices and simplices are richer shapes, and the model computes by moving activations **along** them.
+</Callout>
+
+## Two ways to steer from Tuesday to Friday
+
+**Add a vector.** The recipe from [steering vectors](#/learn/steering/steering-vectors) adds the difference between the two averages:
+
+<Breakdown
+  tex="\mathbf{h}' = \boldsymbol{\mu}_{\text{Tue}} + \alpha\,(\boldsymbol{\mu}_{\text{Fri}} - \boldsymbol{\mu}_{\text{Tue}})"
+  parts={[
+    ['\\boldsymbol{\\mu}_{\\text{Tue}}', 'where Tuesday sits on the circle'],
+    ['\\boldsymbol{\\mu}_{\\text{Fri}} - \\boldsymbol{\\mu}_{\\text{Tue}}', 'the straight arrow from Tuesday to Friday'],
+    ['\\alpha', 'how far along that arrow to go: 0 stays at Tuesday, 1 lands on Friday'],
+  ]}
+/>
+
+This travels along a straight line, a **chord** of the circle. Halfway there, the activation is *inside* the circle, where no real input ever lands.
+
+**Rotate.** Turn Tuesday's point around the center of the circle instead:
+
+<Breakdown
+  tex="\mathbf{h}' = R_{\alpha\phi}\,\boldsymbol{\mu}_{\text{Tue}}, \qquad R_\phi = \begin{bmatrix}\cos\phi & -\sin\phi \\ \sin\phi & \cos\phi\end{bmatrix}"
+  parts={[
+    ['\\phi', 'the angle from Tuesday to Friday around the circle'],
+    ['\\alpha\\phi', 'turn only a fraction α of that angle'],
+    ['R_{\\alpha\\phi}', 'the matrix that rotates any vector by the angle αφ'],
+  ]}
+/>
+
+A rotation never changes a vector's length, so the activation stays on the circle the whole way.
+
+**Worked example.** A point at $(1.5, 0)$, rotated by $\phi = 90°$. Since $\cos 90° = 0$ and $\sin 90° = 1$:
+
+$$
+R_{90°}\begin{bmatrix}1.5\\0\end{bmatrix} = \begin{bmatrix}0 & -1\\1 & 0\end{bmatrix}\begin{bmatrix}1.5\\0\end{bmatrix} = \begin{bmatrix}0\\1.5\end{bmatrix}
+$$
+
+The point moved a quarter turn and its length is still $1.5$. Compare the straight-line route from $(1.5, 0)$ to $(0, 1.5)$: its halfway point is $(0.75, 0.75)$, with length about $1.06$, well inside the circle.
+
+<ManifoldViz />
+
+<Callout type="try">
+1. The figure starts in **Add vector** mode, steering Tuesday toward Friday with $\alpha = 0.5$. The steered point sits near the center: its length is about $0.33$, while real days all have length $1.5$.
+2. Switch to **Rotate**. The point moves around the circle and its distance from the circle stays at $0$.
+3. Go back to **Add vector** and push $\alpha$ past $1$. The point shoots out the other side of the circle, to a length no real input produces.
+4. Pick **Wed** as the target. Neighbouring days are close together, so the straight line barely leaves the circle. The problem is worst for days far apart.
+</Callout>
+
+<Callout type="plain">
+If a concept lives on a circle, move around the circle, not through it. Straight-line steering cuts through the middle, where the model has never seen an activation, and anything can happen there.
+</Callout>
+
+<Callout type="warn">
+Activations that leave the shape where real activations live are a known cause of steering side effects: incoherent text, degraded images or erratic agent behavior. Later layers were never trained on such inputs. Researchers measure the damage with the [KL divergence](#/learn/probability/entropy-and-kl) between steered and unsteered outputs on unrelated inputs, and by checking that outputs stay fluent.
+</Callout>
+
+## Size matters
+
+Activation lengths usually grow in later layers ([Heimersheim & Turner 2023](https://www.lesswrong.com/posts/8mizBCm3dyc432nK8/residual-stream-norms-grow-exponentially-over-the-forward)). A steering vector that is large compared to the activations at layer 4 may be tiny compared to those at layer 20. So practitioners set the steering strength **relative** to the typical length $\|\mathbf{h}^{(\ell)}\|$ at the layer they steer. Some methods ([Vu & Nguyen 2025](https://arxiv.org/abs/2510.26243)) change only the *direction* of the activation and keep its length fixed, which is the rotation idea again, in many dimensions.
+
+## Open problems
+
+- **Finding the shapes automatically.** SAEs tend to break a circle into many separate latents, one for each arc, through [feature splitting](#/learn/frontier/sae-variants). Recovering the underlying shape from those pieces is unsolved in general.
+- **How common are curved features?** It is not settled whether they are rare special cases, such as cyclic quantities and numbers, or a widespread organizing principle.
+- **Steering along shapes.** Most steering tools still add vectors. Methods that move along learned curved shapes are an active research area.
+
+<Callout type="steer">
+Before adding a steering vector, look at the geometry. Project the concept's activations onto their top components with [PCA](#/learn/linear-algebra/pca). If you see a line, adding a vector is fine. If you see a circle or a curve, move along it, and keep the activation's length close to that of natural activations.
+</Callout>
+
+## Check yourself
+
+<Question>
+Using $R_\phi$ with $\phi = 180°$ ($\cos = -1$, $\sin = 0$), where does the point $(2, 1)$ go?
+
+<Answer>
+$R_{180°} = \begin{bmatrix}-1 & 0\\0 & -1\end{bmatrix}$, so $(2, 1)$ goes to $(-2, -1)$. A half turn flips the point through the center, and its length stays $\sqrt{5}$.
+</Answer>
+</Question>
+
+<Question>
+Why does $\boldsymbol{\mu}_{\text{Tue}} + \tfrac12(\boldsymbol{\mu}_{\text{Sat}} - \boldsymbol{\mu}_{\text{Tue}})$ produce an unusual activation?
+
+<Answer>
+Tuesday and Saturday are far apart on the circle, so the midpoint of the straight line between them lies well inside it. Its length is much smaller than any real day's, so it is off the shape where real activations live.
+</Answer>
+</Question>
+
+<Question>
+Show that a 2D rotation keeps a vector's length the same.
+
+<Answer>
+$R_\phi\mathbf{x} = (x_1\cos\phi - x_2\sin\phi,\ x_1\sin\phi + x_2\cos\phi)$. Square both entries and add them. The cross terms $\pm 2x_1x_2\cos\phi\sin\phi$ cancel, and $\cos^2\phi + \sin^2\phi = 1$ leaves $x_1^2 + x_2^2$.
+</Answer>
+</Question>
+
+<Question>
+The same steering vector works at layer 4 but has no visible effect at layer 20. What is a likely reason?
+
+<Answer>
+Activations are much longer at layer 20, so the same fixed-size vector is a far smaller nudge relative to them. Scale the steering strength to the typical activation length at each layer.
+</Answer>
+</Question>

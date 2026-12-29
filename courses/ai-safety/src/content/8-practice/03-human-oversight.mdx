@@ -1,0 +1,131 @@
+import { OversightViz } from '../../viz/practice/OversightViz'
+
+export const meta = {
+  title: 'Human oversight',
+  summary:
+    'Laws ask for a human in charge of high-risk AI, and decades of human-factors research say that putting a person in front of a screen is not the same thing. What Article 14 of the AI Act requires, why oversight fails (automation bias, the prevalence effect, vigilance decrement, deskilling), how to design oversight that works and how to measure it, and where human–AI interaction research can contribute.',
+  goals: [
+    'State what Article 14 of the AI Act requires of providers and what Article 26 requires of deployers',
+    'Explain automation bias, the prevalence effect, vigilance decrement and deskilling, citing the studies behind them',
+    'Compute how much an AI error rate falls after human review, given reviewer detection and triage',
+    'Name design measures that make oversight effective and explain how to measure whether it works',
+    'Describe open research questions where human–AI interaction methods are needed',
+  ],
+  terms: [
+    ['Human oversight', 'People able to understand, monitor, override and stop an AI system while it is in use', 'A loan officer who can reverse a model’s rejection'],
+    ['Automation bias', 'Over-relying on an automated suggestion: missing its errors or following it when it is wrong', 'Approving a flagged invoice because the system says it is fine'],
+    ['Prevalence effect', 'People miss more targets when targets are rare', 'Baggage screeners missing a weapon that appears once in thousands of bags'],
+    ['Vigilance decrement', 'Detection falls the longer someone monitors for rare events', 'A reviewer catching fewer errors in the third hour of a shift'],
+    ['Deskilling', 'Losing a skill because a machine usually does it for you', 'Doctors finding fewer polyps unaided after months of AI help'],
+    ['Cognitive forcing', 'Interface friction that makes people think before seeing or accepting the AI’s answer', 'Asking for your own judgement first, then showing the model’s'],
+    ['Moral crumple zone', 'A human who absorbs blame for a failure of a system they could not really control', 'A safety driver blamed for an automated car’s crash'],
+    ['Oversight efficacy', 'The measured share of AI errors that human reviewers actually catch', 'Reviewers catch 60% of deliberately planted errors'],
+  ],
+}
+
+"A human stays in the loop" is the most common safeguard in AI law and policy, and the one most often taken on faith. The [safeguards lesson](#/learn/safeguards/safeguards-and-control) introduced automation bias, approval fatigue and AI control in a few lines. This lesson goes deeper: what the law actually asks for, what fifty years of human-factors research says about people supervising automation, and what it would take to show that oversight works rather than assume it.
+
+## The idea in plain words
+
+A lifeguard who watches an empty pool for eight hours is not the same safeguard as one who has just come on duty at a crowded beach. Human oversight is a job done by a person whose attention fades, who learns to trust a system that is usually right, and who may lose the skill needed to check it. Oversight works when it is designed around those facts: people review the few cases that matter, have time and information to judge them, can actually say no, and are tested to see whether they catch errors.
+
+## What the law asks for
+
+[**EU AI Act, Article 14**](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) (for high-risk systems, which apply from 2 December 2027 for Annex III uses and 2 August 2028 for Annex I products after the [Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj)). Providers must design high-risk systems so they can be **effectively overseen by natural persons** while in use. The people assigned must be enabled, as appropriate, to:
+
+| Article 14(4) | in plain words |
+| --- | --- |
+| (a) understand capacities and limitations, monitor operation | know what the system can and cannot do, and notice anomalies |
+| (b) remain aware of automation bias | the Act names over-reliance explicitly |
+| (c) correctly interpret the output | have the tools and information to read it |
+| (d) decide not to use, disregard, override or reverse the output | the human can actually say no |
+| (e) intervene or interrupt, for example with a stop button | the system can be halted safely |
+
+For remote biometric identification, Article 14(5) adds a **two-person rule**: no action based on a match unless separately verified by at least two competent people, with narrow exceptions. **Article 26** makes deployers assign oversight to people with the necessary competence, training and authority, and support them.
+
+Outside the Act, [**GDPR Article 22**](https://eur-lex.europa.eu/eli/reg/2016/679/oj) gives people a right not to be subject to decisions based *solely* on automated processing with legal or similarly significant effects; in the 2023 [*SCHUFA* judgment](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62021CJ0634) the EU Court of Justice held that a credit score can itself count as such a decision when a lender relies on it heavily. A rubber-stamp human therefore does not take a decision out of Article 22. In the US, the Office of Management and Budget’s [2025 guidance](https://www.whitehouse.gov/wp-content/uploads/2025/02/M-25-21-Accelerating-Federal-Use-of-AI-through-Innovation-Governance-and-Public-Trust.pdf) for federal agencies lists human oversight and the ability to intervene among the minimum practices for “high-impact” AI uses.
+
+The law describes **capabilities** the overseer must have. It does not say how to verify that a real person, at volume, uses them. [Ben Green (2022)](https://doi.org/10.1016/j.clsr.2022.105681) reviewed policies requiring human oversight of government algorithms and argued that people often cannot perform the functions those policies assume, so the requirement can legitimise flawed systems rather than fix them. [Madeleine Clare Elish (2019)](https://doi.org/10.17351/ests2019.260) called the human in such a setup a **moral crumple zone**: the part that absorbs blame when the system fails.
+
+## Why oversight fails
+
+| finding | classic evidence | what it means for AI review |
+| --- | --- | --- |
+| **vigilance decrement** | [Mackworth’s clock test (1948)](https://doi.org/10.1080/17470214808416738): radar observers detected fewer signals after about half an hour of watching | catch rates fall over a long review session |
+| **ironies of automation** | [Bainbridge (1983)](https://doi.org/10.1016/0005-1098%2883%2990046-8): automating the easy parts leaves humans the hardest tasks with the least practice | the human is asked to step in exactly when the case is hardest |
+| **automation bias** | [Skitka, Mosier and Burdick (1999)](https://doi.org/10.1006/ijhc.1999.0252): people with a usually reliable aid made errors of omission (missing events it did not flag) and commission (following its wrong advice) | reviewers miss what the AI misses and approve what it gets wrong |
+| **misuse and disuse** | [Parasuraman and Riley (1997)](https://doi.org/10.1518/001872097778543886); [Lee and See (2004)](https://doi.org/10.1518/hfes.46.1.50_30392) on calibrated trust | trust should track reliability; it often overshoots or undershoots |
+| **prevalence effect** | [Wolfe, Horowitz and Kenner (2005, *Nature*)](https://doi.org/10.1038/435439a): in a search task, misses rose from about 7% when targets appeared on half of trials to about 30% when they appeared on 1% | the better the AI, the rarer its errors, the more of them a reviewer misses |
+| **deskilling** | [Budzyń et al. (2025, *Lancet Gastroenterology & Hepatology*)](https://doi.org/10.1016/S2468-1253%2825%2900133-5): experienced endoscopists’ unaided adenoma detection fell from about 28% to 22% after AI assistance was introduced (observational; cited in the [International AI Safety Report 2026](https://arxiv.org/abs/2602.21012)) | the overseer’s ability to check the system can erode because of the system |
+
+Two real-world cases show the pattern. In the 2018 Uber test-vehicle crash in Tempe, Arizona, the US National Transportation Safety Board [cited the safety driver’s **automation complacency**](https://www.ntsb.gov/investigations/AccidentReports/Reports/HAR1903.pdf). And reviews of imperfect diagnostic aids ([Wickens and Dixon, 2007](https://doi.org/10.1080/14639220500370105)) suggest that below roughly 70% reliability an aid can make people worse than no aid at all.
+
+Explanations are not an automatic fix. [Bansal et al. (CHI 2021)](https://arxiv.org/abs/2006.14779) found AI explanations increased acceptance of recommendations whether or not they were correct; [Poursabzi-Sangdeh et al. (CHI 2021)](https://arxiv.org/abs/1802.07810) found that a more transparent model made people *worse* at spotting its large mistakes, plausibly through information overload. Explanations help when checking them is easier than solving the task ([Vasconcelos et al., CSCW 2023](https://arxiv.org/abs/2212.06823)).
+
+## Designing oversight that works
+
+- **Triage, not blanket review.** Route only risky or flagged cases to people. Fewer reviews means more attention per review, and flagged sets have a higher error prevalence, which counters the prevalence effect.
+- **Cognitive forcing and friction where it matters.** [Buçinca, Malaya and Gajos (CSCW 2021)](https://arxiv.org/abs/2102.09692) showed that asking people to decide before seeing the AI, or adding a delay, reduced over-reliance, though users liked those designs less. Reserve friction for high-stakes actions so it does not become approval fatigue.
+- **Planted errors.** Airport screening uses threat image projection: fictitious threats are inserted into real bag images to keep screeners alert and to measure them. The same idea, seeding known errors into review queues, turns oversight from an assumption into a measured catch rate.
+- **Workload and breaks.** Limit session length and volume per reviewer; vigilance recovers after rest.
+- **Authority and time.** Article 14(4)(d) is empty if overriding the AI requires a justification the reviewer has no time to write, or if reviewers are judged on throughput.
+- **Keep skills alive.** Periodic unaided work, as pilots do manual flying, protects the skill needed to check the system.
+
+For AI systems more capable than their overseers, these measures run out. **Scalable oversight** research asks how humans can supervise systems that know more than they do: debate ([Irving, Christiano and Amodei, 2018](https://arxiv.org/abs/1805.00899)), “sandwiching” experiments in which non-experts with model help are compared with experts ([Bowman et al., 2022](https://arxiv.org/abs/2211.03540)), AI critics that help humans spot bugs ([OpenAI’s CriticGPT, 2024](https://arxiv.org/abs/2407.00215)), and debate experiments with non-expert judges, which found that debate helped judges reach correct answers more often than one-sided consultancy ([Michael et al., 2023](https://arxiv.org/abs/2311.08702); [Khan et al., 2024](https://arxiv.org/abs/2402.06782)). [AI control](#/learn/safeguards/safeguards-and-control) is the related idea of spending a small human audit budget on the actions a trusted monitor flags.
+
+## See it
+
+<OversightViz />
+
+<Callout type="try">
+1. With the defaults (5% AI error rate, 400 outputs per shift, review every output), the reviewer catches about 57% of errors, so the 5% error rate becomes about 2.2%. Drag outputs per shift to 2,000: catches fall to about a third.
+2. Lower the AI error rate to 1%. The AI gets better, but the reviewer catches a smaller share of what remains, because rare errors are harder to spot.
+3. Switch to “review flagged only”. The reviewer now sees 40 items instead of 400 and catches about 72% of all errors, more than before. Then lower the share of errors flagged to 0.5: errors the monitor misses never reach a human.
+4. Back on “review every output”, tick breaks and planted test errors. Catches rise above 80%, and the amber readout shows the catch rate you could actually report to a regulator.
+</Callout>
+
+<Callout type="plain">
+The AI Act requires that people overseeing high-risk AI can understand it, notice over-reliance, override it and stop it. But people miss rare errors, lose attention over long sessions, trust systems that are usually right and can lose the skills to check them. Oversight works when humans review the few cases that matter, with time, authority and good information, and when their catch rate is measured with planted errors rather than assumed.
+</Callout>
+
+<Callout type="debate">
+Should laws keep requiring a human in the loop? **For:** a person can catch context the system misses, gives affected people someone accountable, and can stop a failing system; Article 14 and GDPR Article 22 encode a widely held intuition that serious decisions about people should involve people. **Against:** the evidence says nominal oversight often adds little accuracy while creating false assurance and a scapegoat (Green, 2022; Elish, 2019); the effort might be better spent on testing the system before deployment, monitoring outcomes, and giving affected people a way to contest decisions. A middle position: require oversight, but require evidence that it is effective.
+</Callout>
+
+<Callout type="think">
+"You are a PhD student in human–AI interaction. What research would make oversight better?" Strong answers name a measurable question and a method. **Oversight efficacy benchmarks:** how often do people reviewing agent trajectories catch planted harmful actions, and how does that change with volume, interface and time on task? **Long-run field studies** of reliance and deskilling, since lab sessions are too short for vigilance and skill loss to show. **Interfaces for reviewing agents:** summaries, diffs and risk cues that keep the evidence of a problem visible, and adaptive friction that does not decay into fatigue. **Human audit within AI control:** how auditors use a monitor’s suspicion scores, and whether they over-trust them. **Scalable oversight with real people:** debate and sandwiching with non-expert judges on realistic tasks. **Evaluation with people:** uplift trials (does a model help a novice do something harmful?), persuasion and manipulation studies ([Costello, Pennycook and Rand, *Science* 2024](https://doi.org/10.1126/science.adq1814), found dialogue with GPT-4 durably reduced conspiracy beliefs, which shows persuasive power cuts both ways), and productivity RCTs ([METR’s 2025 study](https://arxiv.org/abs/2507.09089) found experienced developers took 19% longer with AI tools while believing they were faster). **Regulatory science:** what evidence should count as showing Article 14 is met in practice.
+</Callout>
+
+## Check yourself
+
+<Question>
+An AI system makes errors on 4% of cases. Reviewers see every case and catch 50% of errors. A redesign sends only the 10% most uncertain cases to reviewers, which contain 75% of the errors, and reviewers there catch 90%. What is the error rate after review in each design?
+
+<Answer>
+Review all: $4\% \times 0.5 = 2\%$. Triage: errors reaching people are $0.75 \times 4\% = 3\%$, of which 90% are caught, leaving $0.3\%$; plus the $1\%$ never flagged, total $1.3\%$. Triage wins here because higher prevalence and lower volume raise detection, but it hinges on the flagging recall: unflagged errors can never be caught.
+</Answer>
+</Question>
+
+<Question>
+Why might a more accurate AI system lead to a human reviewer catching a smaller share of its errors?
+
+<Answer>
+The prevalence effect and automation bias: when errors are rare, people search less carefully and expect the system to be right, so they miss more of the errors that remain (Wolfe et al., 2005; [Parasuraman and Manzey, 2010](https://doi.org/10.1177/0018720810376055)). Overall error after review can still fall, but the human’s marginal contribution shrinks, and planted errors or triage are needed to keep it meaningful.
+</Answer>
+</Question>
+
+<Question>
+A deployer of a high-risk hiring system says it complies with Article 14 because a recruiter clicks “confirm” on every ranking. What would you ask?
+
+<Answer>
+Does the recruiter understand the system’s limits, see enough information to judge each ranking, have the time and authority to override it without penalty, and know how to stop it? Is there training on automation bias (Article 14(4)(b)) and support from the deployer (Article 26)? How often do recruiters override, and do they catch planted errors? An override rate near zero with two-second reviews suggests a rubber stamp, which may also leave the decision “solely automated” under GDPR Article 22.
+</Answer>
+</Question>
+
+<Question>
+Give one reason AI explanations can make oversight worse, and one condition under which they help.
+
+<Answer>
+Worse: explanations can raise trust regardless of correctness, increasing acceptance of wrong recommendations (Bansal et al., 2021), or overload people so they miss obvious errors (Poursabzi-Sangdeh et al., 2021). Better: when verifying the explanation is much cheaper than doing the task, people use it to check the AI rather than to trust it (Vasconcelos et al., 2023).
+</Answer>
+</Question>

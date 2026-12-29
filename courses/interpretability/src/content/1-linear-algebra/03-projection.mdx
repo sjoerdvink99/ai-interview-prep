@@ -1,0 +1,151 @@
+import { VectorViz } from '../../viz/VectorViz'
+
+export const meta = {
+  title: 'Projection',
+  summary: 'Split any vector into the part along a direction and the part at a right angle to it. This is how you read, and remove, a concept from an activation.',
+  goals: [
+    'Compute the scalar projection u·v̂ and the vector projection proj_v u',
+    'Split a vector into a parallel part plus a perpendicular residual',
+    'Check with a dot product that the residual is perpendicular to v',
+    'Explain how removing a direction deletes it from a vector',
+  ],
+  notation: [
+    ['\\mathbf{u}\\cdot\\hat{\\mathbf{v}}', 'u dot v hat', 'Scalar projection: the signed length of u along v'],
+    ['\\text{proj}_{\\mathbf{v}}\\,\\mathbf{u}', 'projection of u onto v', 'The vector part of u that points along v'],
+    ['\\mathbf{u}_{\\perp}', 'u perp', 'The part of u at a right angle to v: u − proj_v u'],
+    ['\\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top', 'v hat v hat transpose', 'The matrix that keeps only the v part of a vector'],
+    ['I - \\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top', 'I minus v hat v hat transpose', 'The matrix that removes the v part of a vector'],
+  ],
+}
+
+The [dot product](#/learn/linear-algebra/dot-product) told us *how much* of $\mathbf{u}$ points along $\mathbf{v}$. Projection turns that amount back into an arrow. Once you have that arrow you can also subtract it, which removes the direction $\mathbf{v}$ from $\mathbf{u}$ completely. Removing a direction is exactly how researchers delete a concept from a network's activations.
+
+## The picture: a shadow
+
+Draw the line through $\mathbf{v}$. Now shine a light straight down onto that line, at a right angle to it. The shadow that $\mathbf{u}$ casts on the line is its **projection** onto $\mathbf{v}$.
+
+<Callout type="plain">
+Projection answers: "if I could only move along $\mathbf{v}$'s line, how far would I get toward $\mathbf{u}$?" The leftover part is everything about $\mathbf{u}$ that has nothing to do with $\mathbf{v}$.
+</Callout>
+
+<VectorViz mode="project" />
+
+<Callout type="try">
+1. Drag the tip of $\mathbf{u}$ around. The aqua shadow slides along the line, and the violet leftover always meets the line at a right angle.
+2. Drag $\mathbf{u}$ so it is perpendicular to $\mathbf{v}$. The shadow shrinks to nothing.
+3. Drag $\mathbf{v}$ to make it longer or shorter without turning it. The shadow does not change: only the direction of $\mathbf{v}$ matters.
+</Callout>
+
+## Step 1: how long is the shadow?
+
+The signed length of the shadow is the **scalar projection**. It is the dot product with the length-1 version $\hat{\mathbf{v}}$ of $\mathbf{v}$ (see [unit vectors](#/learn/linear-algebra/vectors)):
+
+<Breakdown
+  tex="\mathbf{u}\cdot\hat{\mathbf{v}} = \frac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{v}\|}"
+  parts={[
+    ['\\hat{\\mathbf{v}}', 'v scaled to length 1: only its direction'],
+    ['\\mathbf{u}\\cdot\\hat{\\mathbf{v}}', 'how far u reaches along that direction'],
+    ['\\frac{\\mathbf{u}\\cdot\\mathbf{v}}{\\|\\mathbf{v}\\|}', 'the same thing, computed without making v̂ first'],
+  ]}
+/>
+
+"Signed" means it can be negative: if $\mathbf{u}$ points away from $\mathbf{v}$, the shadow falls on the other side of the origin.
+
+## Step 2: turn the length into an arrow
+
+Multiply that length by the direction $\hat{\mathbf{v}}$:
+
+<Breakdown
+  tex="\text{proj}_{\mathbf{v}}\,\mathbf{u} = (\mathbf{u}\cdot\hat{\mathbf{v}})\,\hat{\mathbf{v}} = \frac{\mathbf{u}\cdot\mathbf{v}}{\mathbf{v}\cdot\mathbf{v}}\,\mathbf{v}"
+  parts={[
+    ['\\text{proj}_{\\mathbf{v}}\\,\\mathbf{u}', 'the shadow of u on v, as an arrow'],
+    ['(\\mathbf{u}\\cdot\\hat{\\mathbf{v}})', 'how long the shadow is (a number)'],
+    ['\\hat{\\mathbf{v}}', 'which way it points'],
+    ['\\frac{\\mathbf{u}\\cdot\\mathbf{v}}{\\mathbf{v}\\cdot\\mathbf{v}}\\,\\mathbf{v}', 'the same arrow, written with v instead of v̂'],
+  ]}
+/>
+
+## Step 3: what is left over
+
+Subtract the shadow from $\mathbf{u}$. What remains is the **residual** (violet in the figure):
+
+$$
+\mathbf{u}_\perp = \mathbf{u} - \text{proj}_{\mathbf{v}}\,\mathbf{u}
+$$
+
+So every vector splits into two pieces at a right angle to each other:
+
+$$
+\mathbf{u} = \underbrace{\text{proj}_{\mathbf{v}}\,\mathbf{u}}_{\text{along } \mathbf{v}} + \underbrace{\mathbf{u}_\perp}_{\text{perpendicular to } \mathbf{v}}
+$$
+
+## Worked example
+
+Take $\mathbf{u} = (2, 3)$ and $\mathbf{v} = (1, 0)$, the horizontal direction.
+
+1. $\mathbf{v}$ already has length 1, so $\hat{\mathbf{v}} = (1, 0)$.
+2. Shadow length: $\mathbf{u}\cdot\hat{\mathbf{v}} = 2\cdot 1 + 3\cdot 0 = 2$.
+3. Shadow arrow: $2 \cdot (1, 0) = (2, 0)$.
+4. Residual: $(2, 3) - (2, 0) = (0, 3)$.
+5. Check the right angle: $(0, 3)\cdot(1, 0) = 0$. ✓
+
+Projecting onto the horizontal axis keeps the horizontal part and leaves the vertical part as the residual.
+
+### Why the residual is always perpendicular
+
+Take its dot product with $\hat{\mathbf{v}}$:
+
+1. $\mathbf{u}_\perp\cdot\hat{\mathbf{v}} = \mathbf{u}\cdot\hat{\mathbf{v}} - (\mathbf{u}\cdot\hat{\mathbf{v}})(\hat{\mathbf{v}}\cdot\hat{\mathbf{v}})$, by expanding the subtraction.
+2. $\hat{\mathbf{v}}\cdot\hat{\mathbf{v}} = 1$, because $\hat{\mathbf{v}}$ has length 1.
+3. So the two terms are equal and cancel: the result is $0$, which means a right angle.
+
+<Callout>
+Projection answers "how much of $\mathbf{u}$ is about $\mathbf{v}$?" The residual answers "what is $\mathbf{u}$ once you forget about $\mathbf{v}$?"
+</Callout>
+
+## As a matrix
+
+You will often see projection written with matrices, which we meet [next](#/learn/linear-algebra/matrices-as-maps). Because $(\mathbf{u}\cdot\hat{\mathbf{v}})\hat{\mathbf{v}} = \hat{\mathbf{v}}\hat{\mathbf{v}}^\top\mathbf{u}$, papers write:
+
+<Breakdown
+  tex="\text{proj}_{\mathbf{v}}\,\mathbf{u} = \hat{\mathbf{v}}\hat{\mathbf{v}}^\top\mathbf{u}, \qquad \mathbf{u}_\perp = (I - \hat{\mathbf{v}}\hat{\mathbf{v}}^\top)\,\mathbf{u}"
+  parts={[
+    ['\\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top', 'a matrix that keeps only the v part of any vector'],
+    ['I', 'the identity matrix: keeps everything'],
+    ['I - \\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top', '"everything minus the v part": deletes the v part'],
+  ]}
+/>
+
+<Callout type="warn">
+Projection needs the **unit** vector $\hat{\mathbf{v}}$, or equivalently dividing by $\mathbf{v}\cdot\mathbf{v}$. If you forget to normalize, the result comes out scaled by $\|\mathbf{v}\|^2$.
+</Callout>
+
+<Callout type="steer">
+**Directional ablation** removes a concept from a model by replacing every activation with its residual: $\mathbf{h} \leftarrow \mathbf{h} - (\mathbf{h}\cdot\hat{\mathbf{r}})\,\hat{\mathbf{r}}$. With $\hat{\mathbf{r}}$ a "refusal direction", this stops many chat models from refusing requests ([Arditi et al., 2024](https://arxiv.org/abs/2406.11717)). Afterward the model can no longer "see" that direction at all: only the violet residual is left.
+</Callout>
+
+## Check yourself
+
+<Question>
+Project $\mathbf{u} = (3, 4)$ onto $\mathbf{v} = (0, 2)$. What is the residual?
+
+<Answer>
+$\hat{\mathbf{v}} = (0, 1)$. Shadow length: $\mathbf{u}\cdot\hat{\mathbf{v}} = 4$. Shadow arrow: $(0, 4)$. Residual: $(3, 4) - (0, 4) = (3, 0)$, which is perpendicular to $\mathbf{v}$.
+</Answer>
+</Question>
+
+<Question>
+What is $\text{proj}_{\mathbf{v}}\mathbf{u}$ when $\mathbf{u}\perp\mathbf{v}$?
+
+<Answer>
+The zero vector. A right angle means $\mathbf{u}\cdot\mathbf{v} = 0$, so the shadow has length 0 and the residual is all of $\mathbf{u}$.
+</Answer>
+</Question>
+
+<Question>
+If you project the residual $\mathbf{u}_\perp$ onto $\mathbf{v}$ again, what do you get?
+
+<Answer>
+Zero. Once a direction has been removed, removing it again changes nothing. Applying a projection twice is the same as applying it once; mathematicians call this being **idempotent**.
+</Answer>
+</Question>

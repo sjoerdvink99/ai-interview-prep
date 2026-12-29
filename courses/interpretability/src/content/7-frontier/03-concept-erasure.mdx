@@ -1,0 +1,170 @@
+import { ErasureViz } from '../../viz/ErasureViz'
+
+export const meta = {
+  title: 'Concept erasure',
+  summary: 'Remove a concept so that no linear classifier can find it any more, while changing the representation as little as possible. LEACE does this with one formula.',
+  goals: [
+    'State when a concept is linearly erased: the class averages must be equal',
+    'Explain why shrinking a direction does not remove linear information',
+    'Describe INLP and its main weakness',
+    'Walk through the four steps of LEACE and explain why it moves points less than directional ablation',
+  ],
+  notation: [
+    ['z', 'z', 'The concept label to erase, such as 0 or 1 for "without" and "with"'],
+    ['\\boldsymbol{\\mu}_0,\\ \\boldsymbol{\\mu}_1', 'mu zero, mu one', 'The average activation of each class'],
+    ['\\boldsymbol{\\mu}', 'mu', 'The average activation over all data'],
+    ['\\boldsymbol{\\delta} = \\boldsymbol{\\mu}_1 - \\boldsymbol{\\mu}_0', 'delta', 'The arrow from one class average to the other'],
+    ['\\Sigma', 'sigma', 'Covariance matrix (d × d): how the data spreads in each direction'],
+    ['\\Sigma^{-1}', 'sigma inverse', 'Undoes the spread: shrinks wide directions, stretches narrow ones'],
+    ['\\Sigma^{-1/2}', 'sigma to the minus one half', 'Whitening: reshapes the data cloud into a round ball'],
+    ['\\mathbb{E}\\,\\|\\mathbf{x}\'-\\mathbf{x}\\|^2', 'expected squared distance moved', 'How much the erasure changes the activations on average'],
+    ['P^2 = P', 'P squared equals P', 'P is a projection: applying it twice is the same as once'],
+  ],
+}
+
+**What you need.** This lesson builds on four earlier ones:
+
+- A [linear probe](#/learn/steering/linear-representations) separates two classes with a straight line (a direction and a threshold).
+- [Projection](#/learn/linear-algebra/projection) removes the part of a vector that points along a direction.
+- [Directional ablation](#/learn/steering/directional-ablation) uses projection to delete one direction from every activation.
+- The [covariance matrix](#/learn/linear-algebra/pca) describes how a cloud of points is stretched.
+
+## Why this matters
+
+Steering turns a concept up or down. Sometimes you want it **gone**:
+
+- A hiring classifier that must not use gender ([De-Arteaga et al. 2019](https://arxiv.org/abs/1901.09451)).
+- A vision model with texture removed, to test whether it can still recognize objects by shape ([Geirhos et al. 2019](https://arxiv.org/abs/1811.12231)).
+- A clean test of whether a model *needs* a concept at all ([Elazar et al. 2020](https://arxiv.org/abs/2006.00995)): remove it and see if the behavior survives.
+
+The hard part is saying exactly what "gone" means, and then removing it without wrecking everything else.
+
+## The idea in one picture
+
+Think of two groups of dots: blue (concept present) and orange (concept absent). A linear probe tries to draw one straight line that puts blue on one side and orange on the other.
+
+If the **average** blue dot and the **average** orange dot sit at the same place, a linear probe trained in the usual way learns nothing better than a constant guess. So erasure means sliding points around until the two averages meet, while moving the points as little as possible.
+
+## What "gone" means
+
+The precise condition is called **linear guardedness**. After erasure, no linear classifier can get a lower loss than one that ignores the input and always gives the same prediction. This covers every convex loss, including the cross-entropy used to train probes. [Belrose et al. (2023)](https://arxiv.org/abs/2306.03819) proved that this holds exactly when the class averages are equal:
+
+$$
+\boldsymbol{\mu}_0' = \boldsymbol{\mu}_1'
+$$
+
+As long as the averages differ, the direction from one to the other separates the classes at least a little. Once they are equal, no direction lowers the loss. A hand-picked threshold can still beat 50% accuracy when the classes have different shapes, because accuracy is not a convex loss.
+
+## Attempt 1: keep removing probe directions (INLP)
+
+**Iterative nullspace projection** ([Ravfogel et al. 2020](https://arxiv.org/abs/2004.07667)) repeats three steps:
+
+1. Train a linear probe.
+2. Remove the probe's direction from all activations.
+3. Go back to step 1, until probes fail.
+
+It works, but it removes many directions, each found by a noisy probe. That damages much more of the representation than necessary.
+
+## Attempt 2: remove the direction between the averages
+
+Remove the single direction $\boldsymbol{\delta} = \boldsymbol{\mu}_1 - \boldsymbol{\mu}_0$ with [directional ablation](#/learn/steering/directional-ablation). Both averages land on the same point, so the concept is linearly erased.
+
+This works, but it is not the cheapest way. It slides every point straight toward a line at right angles to $\boldsymbol{\delta}$, ignoring the shape of the data cloud. If the cloud is long and thin, there is a shorter route.
+
+## LEACE: the least-change erasure
+
+LEACE (**LEA**st-squares **C**oncept **E**rasure) finds the change that equalizes the averages while moving points as little as possible on average. It has four steps:
+
+1. **Center.** Subtract the overall average $\boldsymbol{\mu}$, so the cloud sits around the origin.
+2. **Whiten.** Multiply by $\Sigma^{-1/2}$. This squashes the long directions and stretches the short ones until the cloud is a round ball. In a round cloud, every direction is equally "cheap" to move along.
+3. **Project.** Remove the concept direction with an ordinary right-angle projection. In a round cloud, this is the least-change option.
+4. **Unwhiten.** Multiply by $\Sigma^{1/2}$ and add $\boldsymbol{\mu}$ back, returning to the original shape.
+
+For a concept with two classes, the four steps collapse into one formula:
+
+<Breakdown
+  tex="\mathbf{x}' = \mathbf{x} - \boldsymbol{\delta}\,\frac{\boldsymbol{\delta}^\top\Sigma^{-1}(\mathbf{x}-\boldsymbol{\mu})}{\boldsymbol{\delta}^\top\Sigma^{-1}\boldsymbol{\delta}}"
+  parts={[
+    ['\\mathbf{x}', 'one activation, a vector with d entries'],
+    ['\\mathbf{x} - \\boldsymbol{\\mu}', 'that activation relative to the overall average'],
+    ['\\Sigma^{-1}\\boldsymbol{\\delta}', 'the concept direction after accounting for the cloud’s shape (the Fisher direction)'],
+    ['\\boldsymbol{\\delta}^\\top\\Sigma^{-1}(\\mathbf{x}-\\boldsymbol{\\mu})', 'how far x sits along that shape-aware direction: one number'],
+    ['\\boldsymbol{\\delta}^\\top\\Sigma^{-1}\\boldsymbol{\\delta}', 'a constant that scales the step so the class averages end up exactly equal'],
+    ['\\boldsymbol{\\delta}\\,(\\dots)', 'every point moves along δ, by an amount that depends on where it sits'],
+  ]}
+/>
+
+Directional ablation has the same form, with $\Sigma^{-1}$ removed:
+
+$$
+\mathbf{x}' = \mathbf{x} - \boldsymbol{\delta}\,\frac{\boldsymbol{\delta}^\top(\mathbf{x}-\boldsymbol{\mu})}{\boldsymbol{\delta}^\top\boldsymbol{\delta}}
+$$
+
+So both methods move every point along $\boldsymbol{\delta}$. They differ only in **how far**: ablation reads the distance along $\boldsymbol{\delta}$ itself, while LEACE reads it along the shape-aware direction $\Sigma^{-1}\boldsymbol{\delta}$.
+
+**Worked example.** Suppose the data is centered ($\boldsymbol{\mu} = \mathbf{0}$), $\boldsymbol{\delta} = (1, 0)$, and the cloud is spread evenly ($\Sigma = I$, the identity). Then $\Sigma^{-1}\boldsymbol{\delta} = (1, 0)$ and both formulas agree. For the point $\mathbf{x} = (2, 3)$:
+
+$$
+\mathbf{x}' = (2, 3) - (1, 0)\cdot\frac{(1, 0)\cdot(2, 3)}{(1, 0)\cdot(1, 0)} = (2, 3) - (1, 0)\cdot 2 = (0, 3)
+$$
+
+The first coordinate, which carried the concept, is set to zero. The second is untouched. When the cloud is stretched, the two methods stop agreeing, and LEACE's version moves points less.
+
+<ErasureViz />
+
+<Callout type="try">
+1. Choose **None**. The violet arrow joins the two class averages, and the linear probe is about 93% accurate.
+2. Choose **Ablate δ** with $t = 1$. The averages meet, the probe drops to 50% (pure guessing), and note the average movement.
+3. Choose **LEACE** with $t = 1$. The probe is again at 50%, but the average movement is less than half as large.
+4. Set $t = 0.5$. The averages are closer, but the probe is still about 93% accurate. See the pitfall below.
+</Callout>
+
+<Callout type="plain">
+To hide a concept from linear probes, slide the points until the two class averages meet. LEACE finds the slide that moves points the least, by taking the shape of the data cloud into account.
+</Callout>
+
+<Callout type="warn">
+Partial erasure removes **no** linear information. At $t < 1$ the class averages move closer, but the probe stays just as accurate. Shrinking a difference only rescales it, and a linear classifier can rescale its threshold to match. Erasure is all or nothing.
+</Callout>
+
+<Callout>
+Linear guardedness says nothing about **nonlinear** classifiers. A small neural network can often still recover the concept, for example from a difference in how spread out the two classes are. LEACE removes exactly what a linear readout could use, which fits the [linear representation hypothesis](#/learn/steering/linear-representations), and nothing more.
+</Callout>
+
+<Callout type="steer">
+Erasure is the "off switch" counterpart of a steering vector. Applied at every layer, LEACE lets you ask causal questions. Does a vision model still classify correctly with texture erased? Does a language model still answer correctly with gender information removed? Because LEACE changes activations minimally, a behavior that survives is strong evidence the concept was not needed.
+</Callout>
+
+## Check yourself
+
+<Question>
+After erasure the two class averages are $(1, 2)$ and $(1, 2)$. Can a trained linear probe still learn the concept?
+
+<Answer>
+No. Equal class averages is exactly the condition for linear guardedness. The direction between the averages has length zero, so no linear probe gets a lower cross-entropy than a constant prediction.
+</Answer>
+</Question>
+
+<Question>
+Two classes have different spreads but identical averages. Can a linear probe trained with cross-entropy learn anything? Can a nonlinear one?
+
+<Answer>
+The linear probe cannot. With equal averages, the best it can do is a constant prediction. A nonlinear classifier can, for example one that checks whether a point is far from the center, since one class is more spread out.
+</Answer>
+</Question>
+
+<Question>
+Why does LEACE whiten the data before projecting?
+
+<Answer>
+After whitening, the cloud is round and every direction has the same spread. In a round cloud, the right-angle projection is the least-change way to remove a direction. Mapping back afterwards turns it into a slanted ("oblique") projection that respects the real shape of the data.
+</Answer>
+</Question>
+
+<Question>
+When do directional ablation and LEACE give exactly the same result?
+
+<Answer>
+When $\Sigma^{-1}\boldsymbol{\delta}$ points the same way as $\boldsymbol{\delta}$, which happens when $\boldsymbol{\delta}$ is an eigenvector of the covariance. A perfectly round cloud is the special case where every direction is an eigenvector.
+</Answer>
+</Question>

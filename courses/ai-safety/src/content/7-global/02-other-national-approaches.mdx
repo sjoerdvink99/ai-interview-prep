@@ -1,0 +1,115 @@
+import { JurisdictionMapViz } from '../../viz/global/JurisdictionMapViz'
+
+export const meta = {
+  title: 'Other national approaches',
+  summary:
+    'Beyond the EU, the US and China, countries have taken very different routes: the UK relies on existing regulators and a testing institute, South Korea passed one of the first comprehensive AI laws outside the EU, Japan passed a law with no penalties, Canada’s bill died, and Brazil and India are moving in their own ways. Plus the “Brussels effect”, and whether the world is copying the EU.',
+  goals: [
+    'Describe the UK’s principles-based, regulator-led approach and the role of the AI Security Institute',
+    'Summarise South Korea’s AI Basic Act and Japan’s AI Promotion Act and how they differ from the EU AI Act',
+    'Place a jurisdiction on two axes, bindingness and breadth, and explain the trade-off each corner makes',
+    'Explain the Brussels effect, its de facto and de jure forms, and the evidence for and against it in AI',
+  ],
+  terms: [
+    ['Principles-based regulation', 'Setting general goals that existing regulators interpret for their own sector, instead of writing detailed new rules', 'UK regulators applying “fairness” to AI in lending and in hiring'],
+    ['Sector regulator', 'An authority responsible for one industry, which can apply its existing powers to AI used there', 'The UK Financial Conduct Authority for AI in banking'],
+    ['High-impact AI', 'South Korea’s term for AI used in areas that significantly affect life, safety or rights, which carries extra duties', 'AI used to screen job applicants or assess loans'],
+    ['Promotion law', 'A law whose main aim is to support research and adoption, with coordination duties instead of penalties', 'Japan’s AI Promotion Act (2025)'],
+    ['Bindingness', 'How far rules can be enforced: from voluntary guidance to duties with fines and checks before launch', 'A code of conduct is low; a licensing regime is high'],
+    ['Brussels effect', 'The EU’s rules spreading beyond its borders, because firms apply them everywhere (de facto) or other countries copy them (de jure)', 'GDPR-style privacy laws adopted around the world'],
+  ],
+}
+
+The [EU](#/learn/eu/how-the-act-works), the [United States](#/learn/us/federal-policy) and [China](#/learn/global/china) get most of the attention, but they are three answers among many. Every government faces the same trade-off: rules that are binding and broad give people protection and companies certainty about what is expected, but they cost compliance effort and may age badly in a fast-moving field. Countries have landed in very different places, and several moved a long way between 2023 and 2026.
+
+## The idea in plain words
+
+Think of two dials. One sets **how binding** the rules are: from “please follow these principles” to “you need approval and can be fined”. The other sets **how broad** they are: from a few named models or uses to all AI everywhere. The EU turned both dials up. The UK kept bindingness low but applies its principles everywhere. California turned bindingness up for a handful of frontier developers only. Most countries are still deciding, and the choice says as much about their economy and legal tradition as about AI.
+
+## The United Kingdom: regulators, not a new law
+
+The UK’s 2023 white paper, [*A pro-innovation approach to AI regulation*](https://www.gov.uk/government/publications/ai-regulation-a-pro-innovation-approach/white-paper), set **five cross-sector principles**: safety, security and robustness; transparency and explainability; fairness; accountability and governance; and contestability and redress. Instead of a new regulator, **existing regulators** such as the Information Commissioner’s Office, the Financial Conduct Authority, the Competition and Markets Authority and Ofcom apply them within their own remits, using powers they already have.
+
+Where the UK did spend money is **testing capacity**. The AI Safety Institute, announced at the 2023 Bletchley summit, was renamed the [**AI Security Institute**](https://www.aisi.gov.uk/) in February 2025. It evaluates frontier models before and after release under voluntary agreements with developers, and publishes research on evaluations and safeguards. It has no power to block a release.
+
+A bill for frontier AI has been discussed repeatedly, but **as of late 2026 the government had not introduced one**. AI is still covered by existing law, such as data protection, equality and consumer protection, and by specific offences. [Creating sexually explicit deepfakes](https://www.legislation.gov.uk/ukpga/2025/18/section/138) of adults without consent is a crime, and since June 2026 so is [making or supplying tools](https://www.legislation.gov.uk/ukpga/2026/20/section/99) that generate such images.
+
+## South Korea and Japan: two kinds of framework law
+
+| | South Korea: [AI Basic Act](https://elaw.klri.re.kr/eng_service/lawViewContent.do?hseq=73499&lang=ENG) | Japan: [AI Promotion Act](https://www.japaneselawtranslation.go.jp/en/laws/view/5066/en) |
+| --- | --- | --- |
+| passed | December 2024 | May 2025 |
+| in force | 22 January 2026 | 2025 |
+| aim | promote the industry **and** set duties for risky AI | promote research and adoption |
+| key duties | risk management, explanations and human oversight for **high-impact AI**; tell users they face generative AI and label outputs that could be mistaken for real; extra safety duties for the most advanced, high-risk systems trained with at least **10^26 FLOP** (set in the enforcement decree) | duties to cooperate with government measures; no fines |
+| foreign firms | must appoint a local representative above size thresholds | no specific rule |
+| enforcement | Ministry of Science and ICT; fines up to about KRW 30 million (roughly \$20,000), with at least a year of grace before fines | AI Strategy Headquarters in the Cabinet; can investigate serious incidents and name companies |
+
+Korea’s law is **one of the first comprehensive AI laws outside the EU**. It passed a few months after the EU’s, although [Kazakhstan’s](https://adilet.zan.kz/eng/docs/Z2500000230), passed later, took effect four days earlier, on 18 January 2026. Korea’s law borrows the EU’s idea of extra duties for risky uses, but the maximum fine is small, and much of the detail sits in decrees and guidelines. Japan’s law is broad but deliberately soft: it builds the machinery of government strategy and relies on guidelines and reputation instead of penalties.
+
+## Canada, Brazil, India
+
+- **Canada.** The [Artificial Intelligence and Data Act](https://www.parl.ca/legisinfo/en/bill/44-1/c-27) (AIDA), part of a larger bill introduced in 2022, died when Parliament was prorogued in January 2025. The [national AI strategy](https://www.pm.gc.ca/en/news/news-releases/2026/06/04/prime-minister-carney-launches-ai-all-canadas-new-national-artificial) released in June 2026 did not propose a replacement; bills on privacy and online safety tabled that month touch automated decisions and AI chatbots, but neither was law as of late 2026.
+- **Brazil.** A broad, risk-based bill ([PL 2338/2023](https://www25.senado.leg.br/web/atividade/materias/-/materia/157233)), clearly influenced by the EU Act, passed the Senate in December 2024. The Chamber of Deputies approved an urgency request in December 2026 but had not voted on the bill itself by late that month.
+- **India.** No AI law. The government published non-binding [AI governance guidelines](https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc2025115685601.pdf) in 2025, and [amended its IT Rules](https://www.meity.gov.in/static/uploads/2025/10/065b6deb585441b5ccdf8be42502a49c.pdf) in February 2026 to require **labels on synthetic media** and faster takedowns on online platforms: binding, but narrow.
+
+Many others (Singapore, the UAE, Australia, Switzerland) rely mainly on guidance, testing toolkits and existing law, sometimes with narrow binding rules. Check primary sources before quoting any of them; this changes quickly.
+
+## See it
+
+<JurisdictionMapViz />
+
+<Callout type="try">
+1. Start in late 2026 and click South Korea, then switch to late 2023. Korea travelled a long way in three years, towards the EU’s corner.
+2. Tick the trails. Find the two that moved *down and left*: the US federal government, after the 2023 executive order was revoked, and Canada, whose bill died. Bindingness can go backwards too.
+3. Compare the UK and California. Both are low on one axis and moderate or high on the other: broad but soft, or binding but narrow. Which would you rather comply with as a small start-up? As a frontier lab?
+4. Pick any jurisdiction with a compare link and open the comparison table to check the details behind the dot.
+</Callout>
+
+## Is there a Brussels effect?
+
+Anu Bradford coined the term [**Brussels effect**](https://doi.org/10.1093/oso/9780190088583.001.0001) for the EU’s ability to set global rules through its market. It comes in two forms. **De facto:** companies apply EU rules worldwide because one global product is cheaper than two. **De jure:** other countries copy EU law, as many did with the GDPR.
+
+For AI the evidence is mixed. **For** a de jure effect: Korea’s and Brazil’s texts borrow the EU’s risk-based structure. **For** a de facto effect: most large US developers signed the EU’s [general-purpose AI Code of Practice](#/learn/eu/general-purpose-models) and publish documentation that serves EU and other duties at once. **Against:** the UK, the US federal government, Japan and India chose lighter models; some companies declined to sign the Code (Meta, for example); some products launched later in the EU; and the EU itself delayed parts of the Act in the [2026 Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj). AI services are also easier than physical products to offer differently in different markets.
+
+<Callout type="plain">
+Countries differ in how binding and how broad their AI rules are. The UK uses existing regulators and a strong testing institute but no AI law. South Korea has a comprehensive law in force since January 2026, lighter than the EU’s. Japan has a broad law without penalties. Canada’s bill died, Brazil’s is still in parliament, and India has binding rules only for labelling synthetic media. Whether the world is copying the EU is an open question.
+</Callout>
+
+<Callout type="debate">
+Should countries pass comprehensive AI laws now? **Yes:** harms are happening already; clear rules give companies certainty and give citizens rights to rely on; waiting lets others set the standards. **Not yet:** the technology changes faster than law; existing regulators already have powers; broad rules may entrench large firms that can afford compliance, and the EU’s own delays show how hard it is to get the details right. Many countries take a middle path: binding rules for narrow, well-understood harms (deepfakes, labelling) and testing capacity for the frontier.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why might the UK choose to fund a testing institute instead of passing an AI law?
+
+<Answer>
+A law needs clear definitions and thresholds, which are hard to fix while the technology changes quickly; regulators already have powers over most uses. Testing builds the government’s own understanding of frontier models, which it would need to write good rules later, and keeps developers engaged voluntarily. The cost is that nothing obliges a developer to submit a model or act on the results.
+</Answer>
+</Question>
+
+<Question>
+Name two ways South Korea’s AI Basic Act resembles the EU AI Act, and two ways it is lighter.
+
+<Answer>
+Like the EU: one horizontal law with extra duties for risky (“high-impact”) uses, and transparency duties for generative AI; it also reaches foreign providers. Lighter: maximum fines of about KRW 30 million instead of percentages of worldwide turnover, a grace period of at least a year before fines, no list of banned practices, and much of the detail left to decrees and guidelines.
+</Answer>
+</Question>
+
+<Question>
+What is the difference between a de facto and a de jure Brussels effect? Give an AI example of each.
+
+<Answer>
+De facto: companies follow EU rules everywhere because it is cheaper than running separate versions, for example developers publishing one set of model documentation that also satisfies EU duties. De jure: other governments write EU-style rules into their own law, for example Brazil’s risk-based bill.
+</Answer>
+</Question>
+
+<Question>
+India requires labels on synthetic media but has no general AI law. Where would you put it on the two-axis map, and why?
+
+<Answer>
+Moderately binding but narrow: the labelling and takedown rules are enforceable obligations on platforms, but they cover one kind of output, not AI in general; the broader governance guidelines are voluntary.
+</Answer>
+</Question>

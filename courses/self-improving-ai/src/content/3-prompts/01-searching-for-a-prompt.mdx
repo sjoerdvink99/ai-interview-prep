@@ -1,0 +1,108 @@
+import { PromptScoresViz } from '../../viz/prompts/PromptScoresViz'
+
+export const meta = {
+  title: 'Searching for a better prompt',
+  summary: 'A model can write prompts, a test set can score them, and the scores can guide the next prompts.',
+  goals: [
+    'Describe the loop that searches for a prompt',
+    'Explain how OPRO uses past scores',
+    'Say why a prompt needs a separate test set',
+    'Explain why the best prompt for one model may be bad for another',
+  ],
+  terms: [
+    ['Prompt', 'The text you give to a model.', "Let's think step by step."],
+    ['Prompt optimization', 'Searching for the prompt with the highest score on a set of examples.', 'APE, OPRO, GEPA'],
+    ['Held-out set', 'Examples that the search never sees and that you use only for the final score.', '1,000 questions kept apart'],
+  ],
+  papers: ['zhou-2022', 'yang-2023'],
+}
+
+"Take a deep breath and work on this problem step-by-step." No person came up with this sentence. A program found it, and it raised the score of a model on math problems from 34% to 80%.
+
+## The idea in plain words
+
+You want to know how to ask your landlord for a repair. You could write five versions, send each to a different landlord, and see which one works. Then you write five more in the style of the winner.
+
+With a model, this is cheap. One model writes prompts. Another model answers a set of questions with each prompt. The score decides.
+
+## Two ways to search
+
+**APE.** [Zhou et al. (2022)](https://arxiv.org/abs/2211.01910) show a model some examples of input and output and ask which instruction could have produced them. They score the candidates and keep the best. On 19 of 24 tasks, the result was as good as or better than instructions written by people.
+
+**OPRO.** [Yang et al. (2023)](https://arxiv.org/abs/2309.03409) add a memory. The model sees a list of earlier prompts with their scores, sorted from low to high, and is asked to write one that scores higher. It can see which words go together with high scores.
+
+<PromptScoresViz />
+
+<Callout type="try">
+
+1. Start with no extra text. The model solves 34% of the problems.
+2. Read the three sentences and guess which one wins before you look at the bars.
+3. The prompts from APE and OPRO mean almost the same. Their scores differ by more than 21 points.
+
+</Callout>
+
+The last point is important. Nobody could have predicted this difference from the meaning of the words. You have to measure it.
+
+<Callout type="example">
+
+This is what the model sees in one step of OPRO, in short form and with invented scores.
+
+> Text: Solve the problem. Score: 61
+>
+> Text: Let's solve the problem step by step. Score: 72
+>
+> Text: Let's work through it carefully and step by step. Score: 75
+>
+> Write a new text that is different from the old ones and has a score as high as possible.
+
+The model picks up that "step by step" helps and tries new variations. This is [the loop](#/learn/foundations/the-loop) with a language model as the proposer.
+
+</Callout>
+
+## Luck looks like progress
+
+If you try 500 prompts on 50 questions, some of them score high by luck. Keep a **held-out set** of questions that the search never sees, and report the score on that set. The lesson [Is the gain real?](#/learn/limits/is-the-gain-real) shows how large this effect is.
+
+<Callout type="warn">
+
+**Copying the winning sentence.** "Take a deep breath" won for one model, PaLM 2-L, on one kind of problem. The same paper found other winners for other models. Copy the method, not the sentence.
+
+</Callout>
+
+<Callout type="research">
+
+A prompt found by search is hard to explain. It works, and nobody knows why. If you need to understand your system, search over parts with a meaning, such as which rules to include and in which order. You then learn which part made the difference.
+
+</Callout>
+
+<Callout type="plain">
+
+Let a model write prompts, score them on examples, and show it the scores so that the next ones are better. Small changes in words can matter a lot, and only a test on fresh questions tells you if the gain is real.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What does OPRO have that "ask a model for ten prompts and take the best" does not have?
+
+<Answer>
+It learns from earlier rounds. The model sees old prompts with their scores and can build on what worked.
+</Answer>
+</Question>
+
+<Question>
+A prompt scores 88% on the 50 questions of the search and 74% on 1,000 new ones. Which number do you report?
+
+<Answer>
+74%. The other number is inflated, because this prompt was chosen for doing well on exactly those 50 questions.
+</Answer>
+</Question>
+
+<Question>
+Your company switches to a new model. Can you keep the optimized prompt?
+
+<Answer>
+Only after you test it again. A prompt is tuned to one model, and the new one may prefer something else.
+</Answer>
+</Question>

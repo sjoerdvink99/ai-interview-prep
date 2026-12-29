@@ -1,0 +1,129 @@
+import { ComputeThresholdViz } from '../../viz/eu/ComputeThresholdViz'
+
+export const meta = {
+  title: 'General-purpose models',
+  summary:
+    'The AI Act’s rules for the models underneath everything else: documentation for all of them, and risk assessment, testing and incident reporting for the few trained with more than 10^25 FLOP. Plus the Code of Practice that turns those duties into concrete commitments.',
+  goals: [
+    'Explain what the AI Act requires of every provider of a general-purpose AI model',
+    'Compute a model’s training compute with 6ND and decide whether it is presumed to have systemic risk',
+    'List the extra duties for models with systemic risk and how the Code of Practice implements them',
+    'State when these rules started to apply and when the AI Office could start enforcing them',
+  ],
+  terms: [
+    ['General-purpose AI model (GPAI)', 'A model trained on broad data that can perform a wide range of tasks and be built into many downstream systems', 'A large language model offered through an API'],
+    ['Systemic risk', 'Risk specific to the most capable general-purpose models, with significant effects on the EU market, public health, safety, security or society', 'Uplift towards biological weapons, loss of control'],
+    ['FLOP', 'Floating-point operations: the count of arithmetic operations used to train a model, a measure of training compute', 'GPT-3: about 3 × 10^23 FLOP'],
+    ['C ≈ 6ND', 'Training compute is about six times the number of parameters times the number of training tokens', '70B parameters × 15T tokens ≈ 6.3 × 10^24 FLOP'],
+    ['AI Office', 'The European Commission’s unit that supervises and enforces the rules for general-purpose AI models', 'Can request documentation and fine providers since August 2026'],
+    ['GPAI Code of Practice', 'A voluntary code, published July 2025, that providers can sign to show they comply with the general-purpose model rules', 'Chapters on transparency, copyright, and safety and security'],
+    ['Model report', 'Under the Code, a document a systemic-risk provider gives the AI Office describing its risk assessment and mitigations', 'Updated when the model or its risks change'],
+  ],
+}
+
+Most of the [AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) regulates **uses** of AI: a hiring system, a chatbot, a face-recognition camera. But the models underneath those systems are built by a handful of companies and used by thousands of others. The Act therefore has a separate chapter for **general-purpose AI (GPAI) models**, with light duties for all of them and heavy duties for the few most capable ones. This is the part of the Act that frontier AI safety cares about most.
+
+## The idea in plain words
+
+Imagine regulating engines rather than cars. Every engine maker must describe its engine so car makers can use it safely and must respect copyright in what it learned from. The few makers of the most powerful engines must also test them for dangerous failure modes, fix what they find, report accidents and lock the factory doors. Deciding which engines are “most powerful” needs a measurable test before anyone knows what the engine can do, and the Act’s answer is crude but practical: **how much compute was used to train it**.
+
+## Duties for every general-purpose model
+
+Since **2 August 2025**, every provider placing a GPAI model on the EU market must:
+
+- keep **technical documentation** of the model and its training and testing, available to the AI Office on request;
+- give **information to downstream providers** who build systems on the model, so they can meet their own obligations;
+- have a **copyright policy**, including respecting machine-readable opt-outs from text and data mining;
+- publish a **summary of the training content**, using [a template from the AI Office](https://digital-strategy.ec.europa.eu/en/library/explanatory-notice-and-template-public-summary-training-content-general-purpose-ai-models).
+
+Models released under a free and open-source licence are exempt from the first two duties, unless they have systemic risk. The open-weights trade-offs are the topic of [their own lesson](#/learn/safeguards/open-weights).
+
+## Compute as a trigger
+
+A GPAI model is **presumed to have systemic risk** if it was trained with more than $10^{25}$ floating-point operations. The Commission can also designate a model below the threshold based on other criteria, such as its reach or capabilities, and a provider can argue that its model above the threshold does not in fact have systemic risk.
+
+Training a model with $N$ parameters on $D$ tokens costs about $C \approx 6ND$ operations ([Kaplan et al., 2020](https://arxiv.org/abs/2001.08361)): two per parameter per token for the forward pass, four for the backward pass (worked out in the [systems course](/courses/ai-systems/#/learn/napkin-math/counting-flops)).
+
+**Worked example.** [Llama 3.1 405B](https://arxiv.org/abs/2407.21783): $6 \times 405 \times 10^9 \times 15.6 \times 10^{12} \approx 3.8 \times 10^{25}$ FLOP, above the threshold. Llama 3.1 70B on about 15T tokens: $6 \times 70 \times 10^9 \times 15 \times 10^{12} \approx 6.3 \times 10^{24}$, below it. [GPT-3](https://arxiv.org/abs/2005.14165) in 2020: about $3 \times 10^{23}$.
+
+## Duties for models with systemic risk
+
+On top of the duties for every model, providers of systemic-risk models must:
+
+| duty | what it means in practice |
+| --- | --- |
+| **evaluate** | run state-of-the-art evaluations, including adversarial testing (red teaming), and document them |
+| **assess and mitigate** | identify systemic risks at EU level, such as chemical and biological uplift, cyber offence, harmful manipulation and loss of control, and reduce them |
+| **report incidents** | track serious incidents and report them, with corrective measures, to the AI Office without undue delay |
+| **secure** | protect the model and its infrastructure, including the weights, against theft and misuse |
+
+## The Code of Practice
+
+The Act states duties in a few sentences each. The [**General-Purpose AI Code of Practice**](https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai), published in July 2025 and written by independent experts with input from industry and civil society, turns them into concrete commitments. Signing is voluntary, but signatories can show compliance by following it, and the Commission has said it will take adherence into account when setting fines.
+
+Its **Safety and Security chapter**, relevant only to systemic-risk models, asks signatories to:
+
+1. adopt a **safety and security framework** before release, much like the [frontier safety frameworks](#/learn/frameworks/frontier-safety-frameworks) labs already publish;
+2. identify and analyse systemic risks, including a set the Code names (chemical, biological, radiological and nuclear, cyber offence, harmful manipulation, loss of control), and decide whether they are acceptable;
+3. apply safety and security mitigations, referencing security levels like [RAND’s](https://www.rand.org/pubs/research_reports/RRA2849-1.html) from the [weights lesson](#/learn/safeguards/securing-model-weights);
+4. write a **model report** for the AI Office and keep it up to date;
+5. allocate responsibility internally, report serious incidents and protect people who raise concerns.
+
+By mid-2026 roughly two dozen organisations had signed, including most large US and European developers; some signed only parts, for example only the Safety and Security chapter.
+
+## See it
+
+<ComputeThresholdViz />
+
+<Callout type="try">
+1. Find Llama 3.1 405B among the grey points: just above the $10^{25}$ line, so it would be presumed to have systemic risk.
+2. Move your point along a diagonal: halving parameters and doubling tokens leaves compute unchanged. A compute threshold does not care how you spend the compute.
+3. Push past $10^{26}$ (the dashed line), the compute level in California’s and New York’s [frontier model laws](#/learn/us/frontier-model-laws). Frontier models trained in 2025–2026 are generally reported to be around this range, though developers rarely publish exact figures.
+4. Find a model with 8B parameters trained on 15T tokens: more than ten times below the threshold. Ask whether a model that small could still need scrutiny for a narrow, dangerous use.
+</Callout>
+
+<Callout type="plain">
+Every company offering a general-purpose AI model in the EU must document it, help the companies building on it, respect copyright and summarise its training data. Models trained with more than 10^25 operations are presumed to carry systemic risk, and their makers must also test them adversarially, assess and reduce risks such as bioweapon uplift and loss of control, report serious incidents and secure the weights. A voluntary Code of Practice spells out how.
+</Callout>
+
+<Callout type="now">
+The duties have applied since **2 August 2025**. The AI Office’s power to enforce them, by requesting information, demanding mitigations, restricting a model or fining its provider up to **3% of worldwide annual turnover or €15 million**, whichever is higher, started on **2 August 2026**. Models already on the market before August 2025 have until **2 August 2027**. The [2026 Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) delayed the high-risk rules but left this timetable unchanged. In late August 2026 the AI Office [sent its first information requests](https://www.matheson.com/insights/the-european-commissions-first-use-of-ai-act-enforcement-powers/) to providers of the most advanced models, about security, external evaluation and monitoring after release. No public fines had been reported by late December 2026.
+</Callout>
+
+<Callout type="debate">
+Is a compute threshold a good way to decide which models need scrutiny? **For:** it can be measured before deployment, correlates with capability, is hard to hide at scale, and catches few models by mistake today. **Against:** algorithms get more efficient each year, so the same capability needs less compute ([compute and export controls](#/learn/global/compute-and-export-controls) works this out); post-training and inference-time compute are not counted; and a small specialised model can still be dangerous. The Act’s answer is a mix: compute as a presumption, plus the Commission’s power to designate models on other criteria and to update the threshold.
+</Callout>
+
+## Check yourself
+
+<Question>
+A model has 120B parameters and is trained on 20T tokens. Is it presumed to have systemic risk?
+
+<Answer>
+$C \approx 6 \times 1.2 \times 10^{11} \times 2 \times 10^{13} = 1.44 \times 10^{25}$ FLOP, above $10^{25}$, so yes. The provider can try to rebut the presumption by showing the model does not have high-impact capabilities.
+</Answer>
+</Question>
+
+<Question>
+A start-up fine-tunes an open-weights model and offers the result through an API in the EU. Name one duty that applies to every general-purpose model provider and one that applies only to systemic-risk models.
+
+<Answer>
+Every provider: technical documentation, information for downstream providers, a copyright policy and a public training-content summary (some only for the modification it made). Systemic-risk only: adversarial evaluation, systemic risk assessment and mitigation, serious incident reporting and cybersecurity. Whether a fine-tuner becomes a provider of a new model depends on how much it changed the model; the [Commission’s guidelines](https://digital-strategy.ec.europa.eu/en/library/guidelines-scope-obligations-providers-general-purpose-ai-models-under-ai-act) use a share of the original training compute as the test.
+</Answer>
+</Question>
+
+<Question>
+Why does signing the Code of Practice matter if it is voluntary?
+
+<Answer>
+The Act’s duties are short and general. Following the Code is a recognised way to show compliance, which gives signatories legal predictability, and the Commission has said it will focus on monitoring adherence for signatories and can treat their commitments as a mitigating factor in fines. Non-signatories must show compliance some other way, which invites closer scrutiny.
+</Answer>
+</Question>
+
+<Question>
+Why might a fixed 10^25 FLOP threshold catch many more models in five years, but fewer of the dangerous ones?
+
+<Answer>
+More: training runs keep growing, so many models will exceed a fixed threshold. Fewer of the dangerous ones: algorithmic progress means the same capability needs less compute every year, and capability added through post-training, tools and inference-time compute is not counted.
+</Answer>
+</Question>

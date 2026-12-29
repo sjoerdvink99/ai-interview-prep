@@ -1,0 +1,110 @@
+import { CollapseViz } from '../../viz/limits/CollapseViz'
+
+export const meta = {
+  title: 'Copies of copies',
+  summary: 'Models that learn only from models lose the rare things first. Keeping the original data prevents this.',
+  goals: [
+    'Explain why rare things vanish first',
+    'Describe the experiment of Shumailov et al.',
+    'Explain why keeping the old data changes the result',
+    'Say which self-training methods are at risk',
+  ],
+  terms: [
+    ['Model collapse', 'Models trained on the output of earlier models lose variety and quality.', 'After nine rounds, a text about churches turns into a list of rabbits'],
+    ['Tail', 'The rare cases in a set of data.', 'Words used once in a million'],
+    ['Generation', 'One round in which a new model learns from the previous one.', 'Generation 3 learns from generation 2'],
+  ],
+  papers: ['shumailov-2024', 'gerstgrasser-2024'],
+}
+
+Imagine a photocopy of a photocopy of a photocopy. After twenty rounds, the faces are gone. The thick lines are still there.
+
+## The idea in plain words
+
+A language with 10,000 words has a few hundred that are used all the time. A person who learns the language from 100 pages will never meet some of the rare ones. If this person writes 100 pages for the next student, the rare words are gone for good. Nobody after that can learn them.
+
+This happens to models as well. The rare cases are called the **tail**. They go first, and at the start nobody notices, because the common cases still look fine.
+
+<CollapseViz />
+
+<Callout type="try">
+
+1. Go from generation 0 to 30. At the start there are ten words, and at the end there are five.
+2. A word that reaches zero never comes back. No later model can learn it.
+3. Turn on **Keep all earlier data**. All ten words survive.
+
+</Callout>
+
+## The experiment
+
+[Shumailov et al. (2024)](https://doi.org/10.1038/s41586-024-07566-y) trained a language model on real text. It wrote text, and a new model was trained on that. They repeated this several times. The models got worse at predicting real text, and in the end some wrote nonsense. A text that began with church towers had turned into a list of rabbits with tails of different colors by the ninth **generation**.
+
+They called this **model collapse**. It worried many people, because more and more text on the internet is written by models.
+
+## Keeping the original
+
+[Gerstgrasser et al. (2024)](https://arxiv.org/abs/2404.01413) looked at one detail in this experiment. In each round, the new text *replaced* the old text. In the real world, old books and websites do not disappear when a new page is written.
+
+So they repeated it and kept everything. The model of round 5 then learned from the real data and from the text of all earlier rounds. The quality went down a little at first and stayed stable after that. There was no collapse.
+
+<Callout type="example">
+
+A rare word makes up 1% of the text, and each model learns from 100 words.
+
+- The chance that the word does not appear at all in 100 words is $0.99^{100} = 0.37$.
+- So after one round, it is gone with a chance of 37%.
+- With 1,000 words per round, the chance is $0.99^{1000} = 0.00004$.
+
+Rare things need a lot of data. With small samples, they vanish fast.
+
+</Callout>
+
+## What this means for self-training
+
+STaR and its relatives in [module 4](#/learn/training/learning-from-your-own-answers) train on their own output. Why do they not collapse at once? Because they have a filter. A solution counts only if the answer is right. That brings new information into each round, and a plain copy has none.
+
+The danger remains in what the filter does not see. The answers stay right, and the ways to reach them can become fewer and fewer. The [range of answers](#/learn/training/trial-and-error) in reinforcement learning shows this.
+
+<Callout type="warn">
+
+**Measuring only the average.** The average quality can stay the same while variety disappears. Count how many different answers, words or methods there are, and look at rare cases separately.
+
+</Callout>
+
+<Callout type="research">
+
+Many people use the same few models to write and to think. Do their texts and ideas become more alike over time? That would be a collapse with people in the loop. You could measure it by following the variety of ideas in a group over several months.
+
+</Callout>
+
+<Callout type="plain">
+
+Learning only from copies loses the rare things first. Keep the original data, use a filter that adds real information, and measure variety as well as quality.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can a lost word not come back?
+
+<Answer>
+The next model learns only from the text of the previous one. If the word is not in it, there is nothing to learn it from.
+</Answer>
+</Question>
+
+<Question>
+Two studies seem to disagree on model collapse. What is the difference between them?
+
+<Answer>
+In one, the new text replaces the old. In the other, it is added to it. With the original data still there, the models do not collapse.
+</Answer>
+</Question>
+
+<Question>
+Why is STaR less at risk than a model that trains on all of its own text?
+
+<Answer>
+STaR keeps only solutions with a correct answer. The answer key adds information from outside in every round.
+</Answer>
+</Question>

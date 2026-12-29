@@ -1,0 +1,95 @@
+import { PegViz } from '../../viz/PegViz'
+
+export const meta = {
+  title: 'Parsing in practice',
+  summary: 'Parser generators, PEGs and parser combinators: how real tools turn a grammar into a parser, and where their semantics differ.',
+  plain: 'In practice you rarely build a parser by hand from tables. You write down a grammar and a tool generates the parser for you. Different tools read the same-looking grammar in slightly different ways, and the most important difference is in the word "or". In a PEG, "A or B" means "try A first, and only if it fails try B", like a strict checklist; in a context-free grammar it means "either one, whichever leads to a complete parse".',
+  terms: [
+    ['parser generator', 'A tool that reads a grammar and produces the code of a parser for it.'],
+    ['parsing expression grammar (PEG)', 'A grammar notation that looks like EBNF but describes a step-by-step recognition procedure, with ordered choice.'],
+    ['ordered choice', 'The PEG operator e1 / e2: try e1, and only if it fails try e2; once e1 succeeds, e2 is never considered.'],
+    ['greedy repetition', 'Repetition that consumes as many matches as possible and never gives any back.'],
+    ['backtracking', 'Going back to an earlier point in the input to try a different alternative after one has failed.'],
+    ['lookahead predicate', 'A PEG test that checks what comes next in the input without consuming it.'],
+    ['packrat parsing', 'Running a PEG with memoization, remembering each result so nothing is computed twice, which makes it run in linear time.'],
+    ['GLR parsing', 'Generalized LR: an LR parser that, when its table offers several choices, follows all of them in parallel, so it can handle any context-free grammar.'],
+    ['parser combinator', 'A small function that parses one thing, built into bigger parsers using ordinary code in a programming language.'],
+  ],
+  goals: [
+    'Explain the difference between CFG choice (|) and PEG ordered choice (/)',
+    'Predict when a PEG rejects a string that the “same” CFG accepts',
+    'Name the main families of parsing tools and the algorithm behind each',
+    'Choose a parsing approach for a new DSL',
+  ],
+  notation: [
+    ['e_1 / e_2', 'e1, else e2', 'PEG ordered choice: commit to the first success'],
+    ['e^*', 'greedy star', 'In a PEG: match as many as possible, never give back'],
+    ['\\&e,\\ !e', 'and-predicate, not-predicate', 'Look ahead without consuming'],
+  ],
+}
+
+You rarely write an LR table by hand. You write a grammar, and a **parser generator** produces the parser. Tools differ in which grammars they accept and, more subtly, in what the grammar *means*.
+
+## PEGs: the same notation, a different meaning
+
+A context-free grammar is a *generator*: it describes a set of strings, and a parser's job is to find out whether the input is one of them, by whatever search it takes. **Parsing expression grammars** (PEGs, [Ford, 2004](https://doi.org/10.1145/964001.964011)) look almost the same as EBNF, but they describe a *recognizer*: a fixed procedure that reads the input from left to right and either succeeds or fails. Three operators show the difference:
+
+- `e₁ / e₂` is **ordered choice**: try $e_1$, and if it succeeds, commit to it. $e_2$ is tried only if $e_1$ fails. A CFG's `|` would consider both.
+- `e*` is **greedy**: match $e$ as many times as possible, and never give any back, even if giving one back would let the rest of the rule succeed.
+- `&e` and `!e` are **lookahead predicates**: they check whether $e$ matches (or does not) at this point, without consuming any input.
+
+Two pleasant consequences follow. A PEG is never ambiguous, because the procedure always produces exactly one parse. And it can run in time proportional to the input length, using **packrat parsing** ([Ford, 2002](https://doi.org/10.1145/581478.581483)): the parser remembers (memoizes) the result of every rule at every position, so after **backtracking**, going back to try another alternative, it never repeats work.
+
+The cost is that **the order of alternatives changes the language**.
+
+<PegViz />
+
+- **a / ab** on input `ab`: the PEG tries `"a"`, it succeeds, and the PEG commits. That leaves `b` unread, so the parse as a whole fails, and the PEG never goes back to try `"ab"`. The CFG `S → a | ab` accepts `ab`.
+- **ab / a**: with the order reversed, it works. The standard advice is to put longer alternatives first.
+- **nested ( )**: `P <- "(" P ")" P / ""` matches balanced brackets. Like a CFG, a PEG can describe nesting that no regular expression can.
+- **greedy \***: `A* "a"` on `aaa`. The star eats all three a's, the final `"a"` has nothing left to match, and the parse fails. The CFG accepts by letting the star stop one early.
+
+## The tool landscape
+
+The main families, with the algorithms behind them:
+
+- **Hand-written recursive descent plus Pratt parsing** or a similar operator-precedence method (lessons 3.3–3.4). Used by most production compilers, including GCC, Clang, Go, TypeScript and rustc, because it gives the best error messages and full control.
+- **LALR and LR generators** such as yacc, Bison and Menhir (lesson 3.5). Classic and fast, and they report grammar conflicts when you build the parser, not when a user hits them.
+- **ANTLR**, a popular generator for DSLs that can produce parsers in many languages. Its algorithm, ALL(\*) ("adaptive LL(\*)", [Parr et al., 2014](https://doi.org/10.1145/2660193.2660202)), is an LL parser that, at a hard choice, looks as far ahead in the input as it needs to decide.
+- **PEG and packrat** tools such as pest, Peggy (the successor of PEG.js), and the parser of CPython itself since version 3.9 ([PEP 617](https://peps.python.org/pep-0617/)).
+- **GLR and [Earley](https://doi.org/10.1145/362007.362035)** (lesson 3.6), which handle *any* context-free grammar, including ambiguous ones. **GLR** ("generalized LR", [Tomita, 1987](https://aclanthology.org/J87-1004/)) is an LR parser that, wherever its table offers several actions, follows all of them in parallel. Examples are tree-sitter (an incremental GLR parser that re-parses only what changed, used for syntax highlighting in editors), Lark (Earley or LALR) and Marpa.
+- **Parser combinators** such as Parsec (Haskell), nom (Rust) and Parsimmon (JavaScript). Each small parser is an ordinary function, and *combinators* are functions that join parsers into bigger ones, for sequence, choice and repetition ([Hutton and Meijer, 1998](https://doi.org/10.1017/S0956796898003050)). It is an internal DSL for writing parsers (lesson 6.1), and usually behaves like a PEG: choice is ordered.
+
+<Callout type="idea">
+To choose for a new DSL: if you want great error messages and full control, write **recursive descent plus Pratt** by hand. If the grammar must be readable as a specification and stay stable, use a **generator** such as ANTLR or Lark. If it must parse while the user types, use **tree-sitter**. In every case, write the grammar down in EBNF first.
+</Callout>
+
+<Callout type="lens">
+PEG and CFG semantics diverging under the same notation is a small but real **representation hazard**. A grammar that reads as "a or ab" to a person means "a, and never ab" to a PEG tool. When formal artifacts move between people, tools and models, which happens often when an LLM writes a grammar, make the semantics explicit and test with examples in both directions: strings that must be accepted, and strings that must be rejected.
+</Callout>
+
+## Check yourself
+
+<Question>
+Does the PEG `S <- "a" / "b"` match the input `b`?
+
+<Answer>
+Yes. `"a"` fails on `b`, so ordered choice moves on to `"b"`, which succeeds. Ordered choice only differs from CFG choice when the *first* alternative succeeds.
+</Answer>
+</Question>
+
+<Question>
+Fix the PEG `Kw <- "if" / "iffy"` so that it matches both keywords correctly.
+
+<Answer>
+Put the longer one first, `"iffy" / "if"`. Or add a not-predicate requiring that no letter follows: `"if" !Letter / "iffy"`. On `iffy`, `"if"` matches but `!Letter` sees `f` and fails, so the second alternative is tried. This is the PEG version of the lexer's maximal munch (lesson 3.1).
+</Answer>
+</Question>
+
+<Question>
+The CFG `S → a S a | a` generates every odd number of a's. Which strings of a's does the PEG `S <- "a" S "a" / "a"` accept as a whole input? Try `aaa` and `aaaaa`.
+
+<Answer>
+It accepts `aaa` but rejects `aaaaa`. On five a's, the nested calls each try the first alternative. The `S` starting at the third a manages to reach the end of the input, so the `S` starting at the second a finds no final `"a"` left, and falls back to matching a single `"a"`. The outermost `S` then finishes after only three a's, leaving two unread. The PEG never goes back to divide the string differently. In fact it accepts exactly the strings with 1, 3, 7, 15, … a's, that is $2^k - 1$. Same notation, a very different language.
+</Answer>
+</Question>

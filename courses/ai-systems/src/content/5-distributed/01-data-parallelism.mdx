@@ -1,0 +1,138 @@
+import { DataParallelViz } from '../../viz/distributed/DataParallelViz'
+
+export const meta = {
+  title: 'Data parallelism',
+  summary:
+    'Give every GPU a full copy of the model and a different slice of the batch, then average the gradients. The simplest way to train faster, and the baseline everything else is measured against.',
+  goals: [
+    'Describe one data-parallel training step: replicate, split the batch, all-reduce gradients, update',
+    'Estimate the gradient all-reduce time for a given model, GPU count and link',
+    'Explain how overlapping communication with the backward pass hides it, and when it cannot',
+    'Use gradient accumulation to reach a large global batch with little memory',
+    'Say why data parallelism alone cannot train a model that does not fit on one GPU',
+  ],
+  notation: [
+    ['p', 'p', 'Number of data-parallel GPUs (replicas)'],
+    ['\\Psi', 'psi', 'Number of model parameters'],
+    ['B_{\\text{global}} = b \\cdot k \\cdot p', 'B global equals b times k times p', 'Global batch: micro-batch b, accumulation steps k, replicas p'],
+    ['\\mathbf{g}_i', 'g i', 'The gradient computed by GPU i on its own slice of the batch'],
+    [
+      '\\bar{\\mathbf{g}} = \\tfrac{1}{p}\\sum_i \\mathbf{g}_i',
+      'g bar',
+      'The averaged gradient every replica applies, identical to the single-GPU gradient on the whole batch',
+    ],
+    ['t_{\\text{AR}} \\approx 2\\frac{p-1}{p}\\frac{2\\Psi}{\\beta}', 't all-reduce', 'Ring all-reduce time for BF16 gradients over a link of bandwidth β'],
+  ],
+}
+
+Training a model is a loop: take a batch, run it forward, run it backward to get gradients, and take an optimizer step. **Data parallelism** (DP) runs this loop on $p$ GPUs at once. Each GPU holds a complete copy of the model and processes a different slice of the batch. The only thing they must agree on is the gradient.
+
+## One step, four moves
+
+1. **Replicate.** Every GPU starts the step with identical weights.
+2. **Split.** A global batch of $B$ examples is cut into $p$ slices; GPU $i$ runs forward and backward on its slice and gets a gradient $\mathbf{g}_i$.
+3. **All-reduce.** The GPUs sum their gradients so that every one of them ends up holding $\bar{\mathbf{g}} = \frac{1}{p}\sum_i \mathbf{g}_i$.
+4. **Update.** Every GPU applies the same optimizer step to the same weights with the same gradient, so they stay identical without ever sending weights.
+
+Because the loss is an average over examples, the averaged gradient is _exactly_ the gradient a single GPU would compute on the whole batch. Data parallelism changes how fast you train, not what you train.
+
+## How much does the all-reduce cost?
+
+The gradient has one number per parameter. For the 8B model in BF16 that is $2 \times 8 \times 10^9 = 16$ GB per step. The standard way to all-reduce it is a [ring](#/learn/distributed/collectives), in which every GPU sends and receives
+
+$$
+2\,\frac{p-1}{p} \times 16\ \text{GB} = 28\ \text{GB} \quad (p = 8)
+$$
+
+Inside one H100 node, NVLink gives each GPU about 450 GB/s in each direction (the 900 GB/s on spec sheets counts both directions). So:
+
+$$
+t_{\text{AR}} \approx \frac{28\ \text{GB}}{450\ \text{GB/s}} \approx 62\ \text{ms}
+$$
+
+Now the compute. Say each GPU processes 16,384 tokens per step at 50% of its 989 TFLOP/s peak. [Training costs](#/learn/napkin-math/counting-flops) about $6\Psi$ FLOPs per token, $2\Psi$ forward and $4\Psi$ backward:
+
+$$
+t_{\text{compute}} = \frac{6 \times 8 \times 10^9 \times 16{,}384}{0.5 \times 989 \times 10^{12}} \approx 1.6\ \text{s}
+$$
+
+The all-reduce is about 4% of the step. Leave the node, though, and the ring runs over InfiniBand at about 50 GB/s per GPU: with 16 GPUs the same all-reduce takes $1.875 \times 16 / 50 \approx 0.6$ s, more than a third of the compute.
+
+## Hiding it: overlap with the backward pass
+
+The backward pass computes gradients from the last layer to the first. The last layer's gradients are final long before the first layer's are. So frameworks such as PyTorch ([Li et al., 2020](https://arxiv.org/abs/2006.15704)) group gradients into **buckets** of a few tens of megabytes and start all-reducing a bucket the moment it is complete, while the backward pass keeps working on earlier layers. If the network finishes before the backward pass does, the communication is free; only the last bucket is exposed.
+
+<DataParallelViz />
+
+<Callout type="try">
+  1. At 8 GPUs and $2^{14}$ tokens, the violet all-reduce is a sliver. Scaling efficiency is near 100%. 2. Move to 16 GPUs. The ring now crosses InfiniBand and
+  the violet bar grows almost tenfold. Toggle overlap off and on: overlap hides most of it behind the backward pass. 3. Keep 16 or more GPUs and lower the
+  tokens per GPU to $2^{11}$. Compute shrinks but the gradient does not, so communication sticks out past the backward pass. This is why small per-GPU batches
+  scale badly. 4. Push $p$ from 16 to 512. The all-reduce time barely changes: the ring cost $2(p-1)/p$ approaches 2, it does not grow with $p$.
+</Callout>
+
+## Gradient accumulation
+
+Each GPU can only hold the activations of so many examples. To reach a global batch of, say, 1,024 sequences on 64 GPUs with room for only 2 sequences per GPU, run $k = 8$ forward-backward passes per step, add up the gradients locally, and all-reduce once:
+
+$$
+B_{\text{global}} = b \cdot k \cdot p = 2 \times 8 \times 64 = 1{,}024
+$$
+
+Accumulation also helps communication: one all-reduce now pays for eight micro-batches of compute.
+
+## The limit
+
+Every replica holds the full model _and_ its gradients and optimizer state: about 16 bytes per parameter with mixed-precision Adam (see [counting memory](#/learn/napkin-math/counting-memory)). For the 8B model that is 128 GB, already more than one 80 GB H100. Adding replicas adds throughput, never memory. The rest of this module is about splitting the model itself: [ZeRO and FSDP](#/learn/distributed/zero-and-fsdp) shard the state, [tensor](#/learn/distributed/tensor-parallelism) and [pipeline](#/learn/distributed/pipeline-parallelism) parallelism shard the computation.
+
+<Callout type="plain">
+  Data parallelism is many copies of the same model working on different examples and averaging their homework. It speeds things up as long as averaging takes
+  less time than the homework itself.
+</Callout>
+
+<Callout type="interview">
+  "You add GPUs and throughput stops improving. Why?" A strong answer: the per-GPU batch got too small, so the fixed-size gradient all-reduce stopped hiding
+  behind backward; or the ring crossed from NVLink to a slower network. Fixes: gradient accumulation or larger micro-batches, bigger buckets, hierarchical
+  all-reduce, or sharding (FSDP) to change the communication pattern. Mention that the global batch cannot grow forever: past the [critical batch size](https://arxiv.org/abs/1812.06162), more
+  examples per step stop reducing the number of steps needed.
+</Callout>
+
+<Callout type="prod">
+  In PyTorch this is `DistributedDataParallel` (DDP): one process per GPU, NCCL underneath, gradient buckets of 25 MB by default, all-reduce launched by hooks
+  during backward. Almost every large run still has a data-parallel dimension; in practice it is usually combined with sharding (FSDP or ZeRO) rather than plain
+  replication.
+</Callout>
+
+## Check yourself
+
+<Question>
+A 1.3B-parameter model is trained with DDP on 8 GPUs with BF16 gradients over NVLink (450 GB/s per direction). How long does the gradient all-reduce take?
+
+<Answer>
+Gradient: $2 \times 1.3 \times 10^9 = 2.6$ GB. Each GPU moves $2 \times \frac{7}{8} \times 2.6 = 4.55$ GB. At 450 GB/s that is about 10 ms.
+</Answer>
+</Question>
+
+<Question>
+You train with 32 GPUs, micro-batch 4 and 8 accumulation steps. What is the global batch, and how many all-reduces happen per optimizer step?
+
+<Answer>
+$B_{\text{global}} = 4 \times 8 \times 32 = 1{,}024$ examples. One all-reduce per optimizer step: gradients are summed locally across the 8 micro-batches first. (Frameworks skip the sync on the first 7, for example with DDP's `no_sync`.)
+</Answer>
+</Question>
+
+<Question>
+Why do the replicas never need to send each other their weights?
+
+<Answer>
+They start identical, receive the same averaged gradient and apply the same deterministic optimizer update. Identical inputs to an identical update give identical outputs, so the weights stay in sync by construction.
+</Answer>
+</Question>
+
+<Question>
+Going from 8 to 512 GPUs, does the all-reduce time per step grow by 64×?
+
+<Answer>
+No. Each GPU moves $2\frac{p-1}{p}$ times the gradient size, which goes from 1.75 to about 2: almost flat. What does change is the link (NVLink to InfiniBand, a roughly 9× drop) and the number of ring steps, which adds latency. That is why large jobs use hierarchical or tree-based all-reduce.
+</Answer>
+</Question>

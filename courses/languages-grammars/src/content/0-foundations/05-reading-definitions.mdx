@@ -1,0 +1,152 @@
+import { AnatomyViz } from '../../viz/AnatomyViz'
+
+export const meta = {
+  title: 'Reading formal definitions',
+  summary: 'Papers define machines and grammars as tuples. Learn to unpack a tuple, a function signature and a relation, and to read one out loud.',
+  plain: 'A formal definition is like a recipe card that lists every ingredient in a fixed order and says exactly what kind of thing each one is. Once you know a handful of patterns (a bundle of parts, a function that says what goes in and what comes out, a single step that can be repeated, and an if-then rule) you can read almost any definition in a paper out loud.',
+  goals: [
+    'Unpack a definition like M = (Q, Σ, δ, q₀, F) and say what each component is',
+    'Read a function signature such as δ : Q × Σ → Q',
+    'Explain the difference between a relation ⇒ and its closure ⇒*',
+    'Read an inference rule (premises over a line, conclusion below)',
+  ],
+  notation: [
+    ['(A, B, C)', 'the tuple A, B, C', 'An ordered bundle of components'],
+    ['f : X \\to Y', 'f maps X to Y', 'A function with domain X and codomain Y'],
+    ['X \\times Y', 'X cross Y', 'Cartesian product: all pairs (x, y)'],
+    ['\\mathcal{P}(Q)', 'power set of Q', 'The set of all subsets of Q'],
+    ['\\Rightarrow', 'yields in one step', 'A one-step rewriting relation'],
+    ['\\Rightarrow^*', 'yields in zero or more steps', 'Reflexive–transitive closure of ⇒'],
+    ['\\frac{P_1 \\quad P_2}{C}', 'from P1 and P2, conclude C', 'An inference rule'],
+    ['\\triangleq', 'is defined as', 'A definition rather than a claim'],
+  ],
+  terms: [
+    ['Tuple', 'An ordered list of components written in parentheses, where each position has a fixed role.'],
+    ['Function signature', 'A line such as f : X → Y that states what kind of input a function takes and what kind of output it returns.'],
+    ['Domain and codomain', 'The set a function takes its inputs from, and the set its outputs belong to.'],
+    ['Cartesian product', 'The set of all pairs whose first part comes from one set and whose second part comes from another.'],
+    ['Power set', 'The set of all subsets of a set, including the empty set and the set itself.'],
+    ['Relation', 'A rule that says which pairs of things are connected, such as which string rewrites to which in one step.'],
+    ['Reflexive–transitive closure', 'The relation “connected by zero or more steps”, built from a one-step relation.'],
+    ['Inference rule', 'An if-then rule drawn with premises above a line and a conclusion below it.'],
+    ['Derivation tree', 'A tree of inference rules stacked on top of one another, which together form a proof.'],
+  ],
+}
+
+Before going further, it pays to get fluent in the house style of formal papers. Three patterns cover almost everything you will meet: **tuples**, **function signatures** and **relations**. A fourth, **inference rules**, comes back in module 4. This lesson walks through each one using a small machine you will meet properly in lesson 1.1.
+
+## Tuples: a definition is a bundle
+
+Papers almost never say "a finite automaton consists of some states, some arrows…". They write:
+
+$$
+M = (Q, \Sigma, \delta, q_0, F)
+$$
+
+This is a **5-tuple**: an ordered bundle of five components, in a fixed order, so position tells you the role. [Rabin and Scott (1959)](https://doi.org/10.1147/rd.32.0114) already defined finite automata in this bundled style. Read it aloud as "M is the five-tuple Q, sigma, delta, q-zero, F". The prose after such a line always says what kind of thing each component is:
+
+- $Q$ is a finite set of *states* (the circles in a diagram).
+- $\Sigma$ is the alphabet (lesson 0.3).
+- $\delta$ ("delta") is the *transition function*: it says which arrow to follow.
+- $q_0$ ("q-zero") is the start state, one element of $Q$.
+- $F$ is the set of accepting states, a subset of $Q$.
+
+The figure shows a machine that accepts strings ending in `ab`, together with its tuple. Click each component and watch which part of the drawing lights up. With $\delta$ selected, choose a state and a symbol to look up one arrow, and compare it with the table.
+
+<AnatomyViz />
+
+You should have noticed that each component is a different *kind* of thing: $Q$ lights up every circle, $q_0$ one circle, $F$ only the double circle, and $\delta$ a single arrow at a time.
+
+Every machine and grammar in this course follows the same pattern:
+
+- DFA: $(Q, \Sigma, \delta, q_0, F)$
+- NFA: the same, with $\delta : Q \times \Sigma_\varepsilon \to \mathcal{P}(Q)$
+- Context-free grammar: $G = (V, \Sigma, R, S)$
+- Pushdown automaton: $(Q, \Sigma, \Gamma, \delta, q_0, F)$
+
+When you meet a new tuple, ask for each component: **is it a set, an element of a set, or a function?** Then find it in the picture.
+
+## Function signatures: what goes in, what comes out
+
+A **function signature** $f : X \to Y$ says that $f$ takes an input from the set $X$ (its *domain*) and returns an output in the set $Y$ (its *codomain*). Two more pieces of notation appear in signatures:
+
+- The **Cartesian product** $X \times Y$ ("X cross Y") is the set of all pairs $(x, y)$ with $x \in X$ and $y \in Y$. For example, $\{q_0, q_1\} \times \{a, b\} = \{(q_0, a), (q_0, b), (q_1, a), (q_1, b)\}$.
+- The **power set** $\mathcal{P}(Q)$ is the set of all subsets of $Q$. For example, $\mathcal{P}(\{q_0, q_1\}) = \{\emptyset, \{q_0\}, \{q_1\}, \{q_0, q_1\}\}$. A set with $n$ elements has $2^n$ subsets.
+
+Now read $\delta : Q \times \Sigma \to Q$ aloud: "delta maps a state and a symbol to a state". The signature alone tells you a lot:
+
+- The input is any pair from $Q \times \Sigma$. So $\delta$ must give an answer for *every* combination of state and symbol, which means the machine is never stuck.
+- The output is *one* state. So the next step is always fully determined: the machine is *deterministic*.
+- Change the output to $\mathcal{P}(Q)$, a *set* of states, and the machine may now move to several states at once, or to none. That is nondeterminism (lesson 1.2), described without a single extra word of prose.
+
+## Relations: one step, then many
+
+Many definitions describe *one step* of something and then repeat it. A **relation** says which things are connected. If $\alpha \Rightarrow \beta$ means "$\alpha$ rewrites to $\beta$ in one step", then $\Rightarrow^*$ means "in zero or more steps":
+
+$$
+\alpha \Rightarrow^* \beta \quad\triangleq\quad \alpha = \alpha_0 \Rightarrow \alpha_1 \Rightarrow \cdots \Rightarrow \alpha_n = \beta \text{ for some } n \ge 0
+$$
+
+Read aloud: "alpha yields beta in zero or more steps is *defined as*: there is a chain of single steps that starts at alpha and ends at beta". The symbol $\triangleq$ marks a definition rather than a claim to be proved.
+
+A worked example. Take the single rewriting rule "replace $S$ by $aSb$, or by nothing". Then
+
+$$
+S \Rightarrow aSb \Rightarrow aaSbb \Rightarrow aabb
+$$
+
+so $S \Rightarrow^* aabb$ (three steps). Also $S \Rightarrow^* S$, using zero steps.
+
+The star means "zero or more times", just as in $\Sigma^*$. Formally, $\Rightarrow^*$ is called the **reflexive–transitive closure** of $\Rightarrow$. *Reflexive* means everything reaches itself (zero steps). *Transitive* means chains join up: if $\alpha \Rightarrow^* \beta$ and $\beta \Rightarrow^* \gamma$, then $\alpha \Rightarrow^* \gamma$.
+
+The same move defines the language of a grammar in module 2, $L(G) = \{ w \in \Sigma^* \mid S \Rightarrow^* w \}$: "all strings you can reach from $S$ in any number of steps". It also defines how an automaton processes a whole string, one symbol at a time (lesson 1.1).
+
+## Inference rules: if this, then that
+
+Semantics and type systems (module 4) use a two-dimensional notation that comes from the proof rules of [Gentzen (1935)](https://doi.org/10.1007/BF01201353):
+
+$$
+\frac{\Gamma \vdash e_1 : \textsf{Int} \qquad \Gamma \vdash e_2 : \textsf{Int}}{\Gamma \vdash e_1 + e_2 : \textsf{Int}}\ \textsf{T-Add}
+$$
+
+Read it as: *if* everything above the line holds, *then* the thing below the line holds. Here: "if $e_1$ is an integer and $e_2$ is an integer, then $e_1 + e_2$ is an integer". The symbols $\Gamma \vdash$ ("in context gamma, we can show") record which variables are known; module 4 explains them. The name on the right, $\textsf{T-Add}$, is just a label for the rule.
+
+Stacking rules on top of each other, with the conclusion of one serving as a premise of the next, gives a **derivation tree**, which is a proof. Module 4 makes these interactive.
+
+<Callout type="lens">
+A tuple definition is a **specification contract**. It lists exactly what you must provide to build an instance, and nothing else. When you design a formalism for a human–AI system, such as an agent's action space or a visualization grammar, writing it as a tuple forces each component into the open: what is the state, what are the actions, what counts as success. It is the cheapest way to find what you forgot, and a signature like $\delta : Q \times \Sigma \to Q$ already answers design questions such as "can the agent ever get stuck?".
+</Callout>
+
+## Check yourself
+
+<Question>
+A context-free grammar is written $G = (V, \Sigma, R, S)$, where $V$ is a set of variables, $R$ a set of rules and $S \in V$ the start variable. Which components are sets, and which is a single element?
+
+<Answer>
+$V$, $\Sigma$ and $R$ are sets. $S$ is a single element: the notation $S \in V$ says it is one member of $V$.
+</Answer>
+</Question>
+
+<Question>
+Using the transition table in the figure, compute $\delta(\delta(q_0, a), b)$. What does this have to do with the string `ab`?
+
+<Answer>
+Work from the inside out. $\delta(q_0, a) = q_1$, then $\delta(q_1, b) = q_2$. That is the state reached after reading `ab` from the start, which lesson 1.1 writes as $\hat\delta(q_0, ab) = q_2$. Since $q_2 \in F$, the string `ab` is accepted.
+</Answer>
+</Question>
+
+<Question>
+What does the signature $\delta : Q \times \Sigma \to \mathcal{P}(Q)$ allow that $\delta : Q \times \Sigma \to Q$ does not?
+
+<Answer>
+For a given state and symbol, it can return the empty set (no next state: this branch of the computation dies) or a set with several states (the computation branches). That is nondeterminism. It can also return a single state, so every deterministic machine is a special case.
+</Answer>
+</Question>
+
+<Question>
+Is $\alpha \Rightarrow^* \alpha$ always true? If $\alpha \Rightarrow \beta$ never holds for any $\beta$, what can $\alpha$ reach?
+
+<Answer>
+Yes, $\alpha \Rightarrow^* \alpha$ always holds, using a chain of zero steps ($n = 0$). If $\alpha$ has no one-step successors, the only chain that starts at $\alpha$ is that zero-step chain, so $\alpha$ reaches only itself.
+</Answer>
+</Question>

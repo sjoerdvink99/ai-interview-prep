@@ -1,0 +1,135 @@
+import { BackpropViz } from '../../viz/BackpropViz'
+
+export const meta = {
+  title: 'Backpropagation',
+  summary: 'The chain rule run backwards through the network: one sweep gives the gradient for every weight at once.',
+  goals: [
+    'Describe what the forward pass and the backward pass each compute',
+    'Compute a gradient as upstream gradient × local derivative, with numbers',
+    'Explain why backprop is far cheaper than nudging each weight separately',
+    'Say what happens to the learning signal at a neuron that is switched off',
+  ],
+  notation: [
+    ['\\frac{\\partial L}{\\partial w}', 'partial L by partial w', 'How much the loss changes when w changes a little, everything else fixed'],
+    ['\\frac{\\partial L}{\\partial L} = 1', 'partial L by partial L equals one', 'The starting point of the backward pass'],
+    ['\\boldsymbol{\\delta} = \\frac{\\partial L}{\\partial \\mathbf{z}}', 'delta', 'Common shorthand for the gradient arriving at a layer’s pre-activation'],
+    ['\\odot', 'elementwise product', 'Multiply two vectors entry by entry'],
+    ['\\mathbf{x}^\\top', 'x transpose', 'x turned from a column into a row'],
+  ],
+}
+
+Training needs to know, for **every** weight, which way to nudge it to lower the loss. A network can have billions of weights. **Backpropagation** gets all of those answers in one backward sweep through the network, at about the cost of two extra forward passes. It is the reason deep learning is practical. [Rumelhart et al. (1986)](https://doi.org/10.1038/323533a0) made it widely known.
+
+## The idea in plain words
+
+Think of the network as a chain of small machines. Each machine takes a number in, does one simple thing, and passes a number on. The loss $L$ comes out at the far end.
+
+Suppose you want to know how much the loss changes when you wiggle something early in the chain. Ask the machines one at a time, from the end backwards: "if your output changes by a little, how much does the loss change?" Each machine only needs two facts:
+
+- the answer handed back by the machine after it (the **upstream gradient**), and
+- how sensitive its own output is to its own input (its **local derivative**).
+
+It multiplies the two and hands the result further back. That is the [chain rule](/courses/interpretability/#/learn/calculus/chain-rule), applied one step at a time.
+
+## Forward, then backward
+
+1. **Forward pass.** Compute every value from left to right and remember them.
+2. **Backward pass.** Start at the loss with $\frac{\partial L}{\partial L} = 1$ and walk right to left. At each step:
+
+<Breakdown
+  tex="\frac{\partial L}{\partial\,\text{input}} = \frac{\partial L}{\partial\,\text{output}} \times \frac{\partial\,\text{output}}{\partial\,\text{input}}"
+  parts={[
+    ['\\frac{\\partial L}{\\partial\\,\\text{input}}', 'what we want: how the loss reacts to this step’s input'],
+    ['\\frac{\\partial L}{\\partial\\,\\text{output}}', 'the upstream gradient, already computed by the step to the right'],
+    ['\\frac{\\partial\\,\\text{output}}{\\partial\\,\\text{input}}', 'the local derivative: how this one step reacts to its own input'],
+  ]}
+/>
+
+No step needs to know what the rest of the network looks like. It only uses its own local derivative and the number handed to it.
+
+## A worked example
+
+Here is the smallest network with two layers. It has one input, one hidden neuron, one output and two weights.
+
+$$
+z = w_1 x, \qquad h = \mathrm{ReLU}(z), \qquad \hat{y} = w_2 h, \qquad L = (\hat{y} - y)^2
+$$
+
+Use $x = 2$, $w_1 = 1.5$, $w_2 = 0.5$ and the target $y = 1$.
+
+**Forward**, from left to right:
+
+1. $z = 1.5 \cdot 2 = 3$
+2. $h = \max(0, 3) = 3$
+3. $\hat{y} = 0.5 \cdot 3 = 1.5$
+4. $L = (1.5 - 1)^2 = 0.25$
+
+**Backward**, from right to left:
+
+1. The loss reacts to $\hat{y}$ with slope $2(\hat{y} - y) = 2 \cdot 0.5 = 1$.
+2. Since $\hat{y} = w_2 h$, the local derivative for $w_2$ is $h = 3$. So $\frac{\partial L}{\partial w_2} = 1 \cdot 3 = 3$.
+3. For the same step, the local derivative for $h$ is $w_2 = 0.5$. So $\frac{\partial L}{\partial h} = 1 \cdot 0.5 = 0.5$.
+4. ReLU has slope 1 here, because $z$ is positive. So $\frac{\partial L}{\partial z} = 0.5 \cdot 1 = 0.5$.
+5. Since $z = w_1 x$, the local derivative for $w_1$ is $x = 2$. So $\frac{\partial L}{\partial w_1} = 0.5 \cdot 2 = 1$.
+
+Both gradients are positive. Increasing either weight raises the loss, so training should lower both. That makes sense, because the guess 1.5 was too high.
+
+<BackpropViz />
+
+<Callout type="try">
+1. Press **Next step** nine times and follow the numbers above. Orange numbers appear from right to left.
+2. Press **Update the weights** once. Each weight takes a small step against its gradient, and the loss drops from 0.25 to almost 0.
+3. Make $w_1$ negative. Now $z$ is negative and ReLU outputs 0. Every gradient before it becomes 0, so $w_1$ gets no learning signal at all.
+</Callout>
+
+<Callout type="plain">
+Backprop is careful bookkeeping. Walk backwards from the loss. At every step, multiply the number you were handed by how sensitive this step is. One pass gives every gradient.
+</Callout>
+
+## Why it is so cheap
+
+The naive alternative is to wiggle each weight one at a time and rerun the network to see how the loss changes. With a billion weights that is a billion forward passes. Backprop reuses every local derivative for everything upstream of it, so all gradients together cost about as much as **two** extra forward passes. This is a case of reverse-mode automatic differentiation ([Baydin et al., 2015](https://arxiv.org/abs/1502.05767)). A layer does one multiplication per weight on the way forward. On the way back it does two, one for the gradient of its input and one for the gradient of the weight.
+
+## With vectors and matrices
+
+Real layers handle many numbers at once, but the rule is the same. For a layer $\mathbf{z} = W\mathbf{x} + \mathbf{b}$, call the gradient arriving at $\mathbf{z}$ by the name $\boldsymbol{\delta} = \frac{\partial L}{\partial \mathbf{z}}$. Then
+
+$$
+\frac{\partial L}{\partial W} = \boldsymbol{\delta}\,\mathbf{x}^\top, \qquad \frac{\partial L}{\partial \mathbf{x}} = W^\top \boldsymbol{\delta}
+$$
+
+These are the matrix versions of steps 5 and 3 above. The weight gradient multiplies by the input, and the input gradient multiplies by the weights. An activation $\mathbf{a} = \phi(\mathbf{z})$ applied entry by entry contributes $\frac{\partial L}{\partial \mathbf{z}} = \frac{\partial L}{\partial \mathbf{a}} \odot \phi'(\mathbf{z})$, where $\odot$ multiplies entry by entry. In PyTorch, `loss.backward()` runs all of this for you.
+
+## Check yourself
+
+<Question>
+A step computes $y = 3u$. The upstream gradient is $\frac{\partial L}{\partial y} = 2$. What is $\frac{\partial L}{\partial u}$?
+
+<Answer>
+The local derivative of $y = 3u$ is 3. Upstream × local $= 2 \cdot 3 = 6$.
+</Answer>
+</Question>
+
+<Question>
+A variable $u$ feeds into two different steps, which hand back gradients 2 and −5. What is $\frac{\partial L}{\partial u}$?
+
+<Answer>
+When a value is used in several places, the gradients from each path **add**: $2 + (-5) = -3$.
+</Answer>
+</Question>
+
+<Question>
+In the worked example, set $x = 0$. What is the gradient of $w_1$?
+
+<Answer>
+Zero. The last step multiplies by $x$, and $x = 0$. When the input is zero, changing the weight changes nothing.
+</Answer>
+</Question>
+
+<Question>
+Why do saturated sigmoids slow down learning in earlier layers?
+
+<Answer>
+In the flat parts of the sigmoid, its local derivative $\sigma'(z)$ is close to 0. Every gradient flowing backward through it gets multiplied by that small number, so the layers before it receive almost no signal.
+</Answer>
+</Question>

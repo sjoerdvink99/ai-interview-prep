@@ -1,0 +1,141 @@
+import { ElicitViz } from '../../viz/limits/ElicitViz'
+
+export const meta = {
+  title: 'Eliciting full ability',
+  summary: 'A failed test means the model did not do it with your setup. It does not show that the model cannot do it.',
+  goals: [
+    'Explain why a score is a lower bound on what a model can do',
+    'List ways to help a model show its full ability',
+    'Decide how much effort a claim needs',
+    'Report effort so that a comparison is fair',
+  ],
+  terms: [
+    ['Elicitation', 'Everything you do to get the best performance out of a model.', 'A better prompt, tools, more attempts'],
+    ['Lower bound', 'The true value is at least this high.', 'It solved 40%, so it can solve 40% or more'],
+    ['Sandbagging', 'Doing worse than you can on purpose.', 'Losing a game so that others underestimate you'],
+    ['Scaffold', 'The code around a model that gives it tools, memory and steps.', 'A loop that lets it run code and try again'],
+  ],
+}
+
+You ask a model to solve a problem and it fails. You add one line to the prompt, and it succeeds.
+
+What could the model do before you added that line? The same as after. Only your test changed. In [one study](https://arxiv.org/abs/2205.11916), adding "Let's think step by step" raised a model from 10.4% to 40.7% on grade school math.
+
+## The idea in plain words
+
+You ask a friend to sing, and they mumble a few notes. Can they not sing? Maybe. Or maybe they are shy, the song is too high, or you asked at breakfast.
+
+If they sing beautifully, you know that they can. If they do not, you know much less. **Success is evidence of ability. Failure is weak evidence that the ability is missing.**
+
+So a score tells you what a model can do **at least**. Everything you do to bring the score closer to the real ability is called **elicitation**.
+
+## See it
+
+Two invented models take the same test. Add effort step by step.
+
+<ElicitViz />
+
+<Callout type="try">
+
+1. With one plain prompt, model A scores 20% and model B scores 35%. Model B looks better.
+2. Go to step 3, where both get tools. Model A jumps to 57% and model B reaches 52%. The ranking flips.
+3. The dashed line is a safety limit. Up to step 2 both models look safe. From step 3 both are over it.
+4. Go to step 5. Model A ends at 87%. The first test missed more than three quarters of what it could do.
+
+</Callout>
+
+## Ways to get more out of a model
+
+| Step         | What you change                             | What to watch                                 |
+| ------------ | ------------------------------------------- | --------------------------------------------- |
+| Instructions | Say exactly what you want and in which form | A wrong format can look like a wrong answer   |
+| Examples     | [Show a few solved cases](https://arxiv.org/abs/2005.14165) | The examples can give away answers            |
+| Tools        | Let it calculate, search or run code        | You now test the model and its tools together |
+| Attempts     | Let it try more than once                   | Someone must be able to pick the good attempt |
+| Fine-tuning  | Train it briefly on similar tasks           | Use other tasks than the ones in the test     |
+
+These steps are cheap compared with training a bigger model. [Davidson and colleagues](https://arxiv.org/abs/2312.07413) looked at a range of such improvements. Most of them raised benchmark scores by more than a fivefold increase in training compute would. Fine-tuning usually cost less than 1% of the original training.
+
+The format of the prompt alone can matter a lot. In [one study](https://arxiv.org/abs/2310.11324) the score of LLaMA-2-13B on a task changed by up to 76 points when only the layout changed. The lesson on [prompts and settings](#/learn/building/prompts-and-settings) shows how to handle that.
+
+## How much effort is enough?
+
+That depends on your claim.
+
+- **"The model can do this."** One clean success on a fair test is a good start. Little effort is needed.
+- **"Model A is better than model B."** Give both the same effort. Tuning the prompt for your own model and not for the other is a common way to win unfairly.
+- **"The model cannot do this."** This needs the most effort, because the reader will ask what you tried. For dangerous abilities, assume that someone else will try harder than you did.
+
+The AI Safety lesson on [dangerous capability evals](/courses/ai-safety/#/learn/evaluation/dangerous-capability-evals) shows how safety teams deal with the last case.
+
+<Callout type="example">
+
+A team tests whether a model can find security bugs. The numbers are invented.
+
+| Setup                              | Bugs found out of 40 |
+| ---------------------------------- | -------------------- |
+| Plain prompt                       | 4 (10%)              |
+| With a code runner                 | 11 (28%)             |
+| With a code runner and 10 attempts | 19 (48%)             |
+
+A report that says "the model finds 10% of the bugs" is true for the first setup only. A better sentence is "with a code runner and 10 attempts the model found 48%, and we did not try fine-tuning". The reader now knows what was found and what is still open.
+
+</Callout>
+
+## When the model holds back
+
+Sometimes the test is fine and the model itself does less than it can. Doing worse on purpose is called [sandbagging](https://arxiv.org/abs/2406.07358). Researchers have shown that models can be made to do this, for example with an instruction in the prompt.
+
+You cannot see it in the score. Three things help.
+
+1. **Fine-tune on similar tasks.** If a small amount of training lifts the score a lot, the ability was probably there already. This worked on models that were [trained to hide a skill](https://arxiv.org/abs/2405.19550).
+2. **Look for odd patterns.** Someone who does not know the answer fails more on hard questions. A model that fails on easy ones while passing hard ones deserves a closer look.
+3. **Compare with related skills.** If all related scores are high and one is low, ask why.
+
+None of these gives proof.
+
+<Callout type="warn">
+
+**Writing "cannot" when you mean "did not".** "The model cannot plan" is a claim about every possible setup. "The model did not solve these 50 planning tasks with this prompt" is what you saw.
+
+</Callout>
+
+<Callout type="research">
+
+Add an elicitation paragraph to your method section. Say which prompts you tried, how many, on which tasks you tuned them, which tools the model had and how many attempts it got. Tune on other questions than the ones you report. If you compare with an older method, say how much time you spent on tuning that one too.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is a score a lower bound?
+
+<Answer>
+The model has shown that it can do at least this much with this setup. A better prompt, tools or more attempts could show more.
+</Answer>
+</Question>
+
+<Question>
+A paper shows that its new method beats a baseline by 8 points. The authors tuned their own prompt for a week and used the default for the baseline. What is the problem?
+
+<Answer>
+The effort was unequal. The 8 points may come from the tuning and not from the method. Both need the same effort.
+</Answer>
+</Question>
+
+<Question>
+Which claim needs more elicitation, "it can" or "it cannot"?
+
+<Answer>
+"It cannot". A single success can support "it can". For "it cannot" you have to show that serious attempts failed.
+</Answer>
+</Question>
+
+<Question>
+A model fails a test. After a short fine-tuning on similar tasks it scores very high. What does this suggest?
+
+<Answer>
+The ability was probably there already, and the first test did not bring it out. The model may have misunderstood the task or held back.
+</Answer>
+</Question>

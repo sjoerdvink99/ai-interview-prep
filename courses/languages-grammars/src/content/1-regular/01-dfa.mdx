@@ -1,0 +1,136 @@
+import { MachineRun } from '../../viz/MachineRun'
+
+export const meta = {
+  title: 'Deterministic finite automata',
+  summary: 'A machine with a fixed, finite memory that reads a string one symbol at a time and then says yes or no.',
+  plain: 'Picture a turnstile or a vending machine. It is always in one of a few situations, such as locked or unlocked, and each thing you do moves it to a definite next situation. A DFA is exactly that: it reads a string one symbol at a time, moves between a fixed number of states, and at the end says yes or no depending on where it stopped. Its only memory is which state it is in.',
+  goals: [
+    'Simulate a DFA by hand on an input string',
+    'State the formal definition M = (Q, Σ, δ, q₀, F) and the acceptance condition',
+    'Read the extended transition function δ̂ and define L(M)',
+    'Design a small DFA by deciding what each state must remember',
+  ],
+  notation: [
+    ['M = (Q, \\Sigma, \\delta, q_0, F)', 'M is the five-tuple…', 'A deterministic finite automaton'],
+    ['\\delta(q, a) = q\'', 'delta of q and a is q prime', 'From state q, reading a, go to q′'],
+    ['\\hat\\delta(q, w)', 'delta hat of q and w', 'The state reached from q after reading all of w'],
+    ['L(M)', 'the language of M', 'The set of strings M accepts'],
+  ],
+  terms: [
+    ['Deterministic finite automaton (DFA)', 'A machine with finitely many states that reads a string left to right and, at every step, has exactly one next state.'],
+    ['State', 'One of the finitely many situations a machine can be in; it is the machine’s entire memory.'],
+    ['Transition', 'An arrow from one state to another, labelled with the symbol that triggers it.'],
+    ['Transition function', 'The rule δ that gives the next state for each combination of current state and input symbol.'],
+    ['Start state', 'The state the machine is in before it has read anything.'],
+    ['Accept state', 'A state, drawn as a double circle, in which the machine says yes if the input ends there.'],
+    ['Extended transition function', 'The function δ̂ that gives the state reached after reading a whole string, built by applying δ once per symbol.'],
+    ['Language of a machine', 'The set of all strings the machine accepts, written L(M).'],
+    ['Trap state', 'A state that every symbol leads back into, so once entered the machine never leaves it.'],
+  ],
+}
+
+A **deterministic finite automaton** (DFA) is the simplest model of computation that is still interesting. It reads its input left to right, exactly once, one symbol per step. Its only memory is *which state it is in*. "Deterministic" means there is never a choice: each state and symbol leads to exactly one next state.
+
+## The machine
+
+In the notation of lesson 0.5, a DFA is a 5-tuple $M = (Q, \Sigma, \delta, q_0, F)$. The standard definition goes back to [Rabin and Scott (1959)](https://doi.org/10.1147/rd.32.0114). Each component has a place in the drawing:
+
+- $Q$: a finite set of **states**, drawn as circles.
+- $\Sigma$: the input alphabet, the labels on the arrows.
+- $\delta : Q \times \Sigma \to Q$: the **transition function**. $\delta(q, a) = q'$ means "in state $q$, reading $a$, move to $q'$". There is exactly one arrow per state per symbol.
+- $q_0 \in Q$: the **start state**, marked by an arrow coming in from nowhere.
+- $F \subseteq Q$: the **accept states**, drawn as double circles.
+
+To run the machine, start in $q_0$, follow one arrow per input symbol, and look at where you end up. If it is a double circle, the machine *accepts* the string. Otherwise it *rejects*.
+
+A worked example with the first preset below, "even number of a's" (start and accept state $q_0$). On input `abaab`:
+
+$$
+q_0 \xrightarrow{a} q_1 \xrightarrow{b} q_1 \xrightarrow{a} q_0 \xrightarrow{a} q_1 \xrightarrow{b} q_1
+$$
+
+It ends in $q_1$, which is not accepting, so `abaab` is rejected. That is right: it contains three a's.
+
+Step through the same input in the figure and check each move. Then type your own strings, and switch to the other two machines.
+
+<MachineRun presets={['even-a', 'ends-ab', 'div3']} />
+
+Notice that exactly one state is lit at every step, and that reading `b` in the first machine never changes the state: b's are irrelevant to the parity of a's.
+
+## Acceptance, formally
+
+The function $\delta$ handles one symbol. To talk about a whole string, we extend it to $\hat\delta$ ("delta hat"), where $\hat\delta(q, w)$ is the state reached from $q$ after reading all of $w$. It is defined in two cases, one for the empty string and one for "a string $w$ followed by one more symbol $a$":
+
+$$
+\hat\delta(q, \varepsilon) = q
+\qquad
+\hat\delta(q, wa) = \delta(\hat\delta(q, w), a)
+$$
+
+Read aloud: "reading nothing leaves you where you are; to read $w$ then $a$, first read $w$, then take one more step on $a$". This style of definition, which builds the answer for longer strings from the answer for shorter ones, is called *recursive*.
+
+Unfolding it on `ab` in the "ends with ab" machine:
+
+$$
+\hat\delta(q_0, ab) = \delta(\hat\delta(q_0, a), b) = \delta(\delta(q_0, a), b) = \delta(q_1, b) = q_2
+$$
+
+Now acceptance has a one-line definition. $M$ **accepts** $w$ when $\hat\delta(q_0, w) \in F$, and the **language of $M$** is the set of all strings it accepts:
+
+$$
+L(M) = \{ w \in \Sigma^* \mid \hat\delta(q_0, w) \in F \}.
+$$
+
+Read aloud: "the language of M is the set of strings w such that, starting from the start state and reading w, you end in an accept state". The figure's readout shows $\hat\delta(q_0, \text{prefix})$ live as you step.
+
+## Designing a DFA: states are memory
+
+The design trick is to ask: **what is the least I need to remember about the part of the input I have read so far** (the *prefix*)? Each answer becomes a state.
+
+- *Even number of a's*: only whether the count of a's so far is even or odd. Two states.
+- *Ends with ab*: whether the input so far ends in nothing useful, in `a`, or in `ab`. Three states.
+- *Binary number that is a multiple of 3*: only the remainder when the number read so far is divided by 3. Reading one more bit $b$ doubles the number and adds $b$, so remainder $r$ becomes $(2r + b) \bmod 3$ (here "mod 3" means "the remainder after dividing by 3"). Three states, $r_0, r_1, r_2$, however long the number.
+
+The last example is striking. Reading `110` takes you from remainder 0 to 1 (the number 1), to 0 (the number 3), to 0 (the number 6). The machine never stores the number, only its remainder, and that is enough to answer the question for numbers of any length.
+
+<Callout type="idea">
+A DFA sorts all possible prefixes into finitely many groups, one per state. Two prefixes may share a group only if no continuation can tell them apart: for every possible ending, either both full strings are accepted or both are rejected. For example, for "even number of a's", the prefixes `aa` and `b` can share a group. If a language would need infinitely many groups, no DFA exists for it ([Nerode, 1958](https://doi.org/10.1090/S0002-9939-1958-0135681-9)). That is the intuition behind the pumping lemma in lesson 1.5.
+</Callout>
+
+<Callout type="lens">
+Interface states are DFA states. A modal dialog, a wizard and the "mode" of a drawing tool are all finite-state controllers, and user actions are the alphabet. Statecharts ([Harel, 1987](https://doi.org/10.1016/0167-6423%2887%2990035-9)) extend this idea to large systems. Drawing the DFA of an interaction makes problems visible: dead ends (states with no way out), unreachable states (screens no sequence of actions can reach), and modes where the same action means different things. The same holds for an agent's protocol. Because a DFA has finitely many states, you can check every one of them.
+</Callout>
+
+## Check yourself
+
+<Question>
+In the "even number of a's" machine, is `bb` accepted? Is $\varepsilon$?
+
+<Answer>
+Both are accepted. `bb` has zero a's, and zero is even; the machine stays in $q_0$. For $\varepsilon$, $\hat\delta(q_0, \varepsilon) = q_0 \in F$.
+</Answer>
+</Question>
+
+<Question>
+Trace the multiple-of-3 machine on `110` (six in binary). Which state do you end in?
+
+<Answer>
+$r_0 \xrightarrow{1} r_1 \xrightarrow{1} r_0 \xrightarrow{0} r_0$. You end in $r_0$, which accepts, and indeed $6 = 2 \cdot 3$.
+</Answer>
+</Question>
+
+<Question>
+Why does a DFA always stop and give an answer?
+
+<Answer>
+It takes exactly one transition per input symbol, and $\delta$ is defined for every state and symbol, so it can never get stuck. After $|w|$ steps it has read the whole input, stops, and reports whether it is in $F$. There are no steps that consume no input, so it cannot loop forever.
+</Answer>
+</Question>
+
+<Question>
+Design a DFA over $\{a, b\}$ for "contains `aa` somewhere". How many states do you need?
+
+<Answer>
+Three: "no progress" (start), "just saw one a", and "seen aa". Reading `a` moves you forward one state, and reading `b` before you reach the last state sends you back to the start. The last state is accepting and loops on both symbols: it is a *trap* state, because once `aa` has appeared, nothing later can undo that. Two states are not enough, because the machine must tell apart "just saw a" from "no progress" and from "already done".
+</Answer>
+</Question>

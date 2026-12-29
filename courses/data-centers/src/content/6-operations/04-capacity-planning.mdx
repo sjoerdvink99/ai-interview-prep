@@ -1,0 +1,139 @@
+import { HallViz } from '../../viz/operations/HallViz'
+import { OrderViz } from '../../viz/operations/OrderViz'
+
+export const meta = {
+  title: 'Capacity planning',
+  summary: 'A hall can be half empty and completely full at the same time. It depends on which supply runs out first.',
+  goals: [
+    'Name the four supplies that a data hall can run out of',
+    'Find the supply that is the limit for a given mix of racks',
+    'Explain what stranded capacity is and why it costs money',
+    'Work out when to order more equipment',
+  ],
+  terms: [
+    ['Capacity', 'The most that a hall can give of something it supplies.', 'A hall with 3 MW of power'],
+    ['Network port', 'A socket on a switch where one network cable plugs in.', 'A server may use two of them'],
+    ['Bottleneck', 'The supply that runs out first and stops you from adding more.', 'Cooling, in a hall full of AI racks'],
+    ['Stranded capacity', 'Supply that you paid for but cannot use, because something else ran out.', 'Free floor space in a hall with no power left'],
+    ['Lead time', 'The time between ordering something and having it ready to use.', 'Nine months for a new cooling unit'],
+  ],
+}
+
+You open the door of a data hall and four fifths of the floor is empty. You ask for space for one more rack. The answer is no, because the hall is full. How can both be true?
+
+## The idea in plain words
+
+Think of baking pancakes. You have flour for forty, milk for thirty and eggs for ten. You can make ten. The rest of the flour stays in the bag.
+
+A data hall has four ingredients, and every rack takes some of each:
+
+- **Space** on the floor
+- **Power**, in kilowatts
+- **Cooling**, to carry the same kilowatts out again as heat
+- **Network ports**, the sockets where cables plug in
+
+The most a hall can give of each is its **capacity**. The one that runs out first is the **bottleneck**. Fill the hall below and watch which tank wins the race.
+
+<HallViz />
+
+<Callout type="try">
+
+1. Slide ordinary racks to 166. The ports are at 100%, while more than half the power is unused. Add one more and it no longer fits.
+2. Set ordinary racks to 0 and AI racks to 22. Now the cooling is at 98% and only 22% of the floor is taken.
+3. Try 100 ordinary and 15 AI racks. Three tanks are above 85%. A mix uses the hall better than either kind alone.
+
+</Callout>
+
+The hall did not change. The racks did. A hall built for ordinary servers runs out of cooling when AI arrives, and its floor stays empty.
+
+## Paid for but out of reach
+
+In the second step above, 360 kW of power was left over. Nobody could use it, because there was no cooling to match. This is **stranded capacity**.
+
+It is expensive. A data center costs [roughly \$10 to \$20 million per MW to build](#/learn/resources/capital-and-the-gpu-hour), without the computers. At that price, 360 kW is \$3.6 to \$7.2 million of building that does nothing.
+
+Stranding also happens with promises. A customer reserves 10 kW for a rack and uses 6. The other 4 kW look free, but they were sold. The Uptime Institute says data centers can lose [10% or more of the capacity of their UPS](https://www.theregister.com/2025/12/08/uptime_institute_datacenter_grid/), their battery backup, this way.
+
+There are a few ways to get it back:
+
+- Measure what racks really use, not what their label says.
+- Mix hungry racks with light ones.
+- Add more of the bottleneck only. New cooling may free power you already own.
+
+## When to order more
+
+Demand grows a little every month. New equipment arrives in one large step, long after you order it. That wait is the **lead time**. So the right day to order is not the day the hall is full. It is one lead time earlier.
+
+<OrderViz />
+
+<Callout type="try">
+
+1. Start with 100 kW of growth a month and 9 months of delivery. The hall is full in 12 months, so you must order within 3.
+2. Raise the delivery time to 18 months. You should have ordered 6 months ago. When the equipment lands, you are 600 kW short.
+3. Set delivery back to 9 and raise the growth to 200 kW. The hall is full in 6 months, and you are late again. Faster growth hurts as much as slower delivery.
+
+</Callout>
+
+<Callout type="example">
+
+A hall can give 3,000 kW and uses 1,800 kW today. Use grows by 100 kW a month, as much as 50 kettles.
+
+1. Room left is 3,000 − 1,800 = 1,200 kW.
+2. The hall is full in 1,200 / 100 = **12 months**.
+3. New cooling takes 9 months, so order in 12 − 9 = **3 months**.
+
+Now add doubt. If growth turns out to be 130 kW, the hall is full after about 9 months. Then you should order today. The hall and its growth are invented.
+
+</Callout>
+
+<Callout type="warn">
+
+**Planning with averages.** A hall that uses 70% on average may touch 95% on a hot afternoon with every server busy. The breaker and the chiller feel the peak. Plan with the highest hour, and keep the spare units out of the sum. They are there for a failure.
+
+</Callout>
+
+<Callout type="field">
+
+Even the largest companies meet the wrong bottleneck. In the fall of 2025 Microsoft's chief executive Satya Nadella said [the problem was no longer a lack of chips](https://www.tomshardware.com/tech-industry/artificial-intelligence/microsoft-ceo-says-the-company-doesnt-have-enough-electricity-to-install-all-the-ai-gpus-in-its-inventory-you-may-actually-have-a-bunch-of-chips-sitting-in-inventory-that-i-cant-plug-in). It was power, and finished buildings close to power. Without them, he said, "you may actually have a bunch of chips sitting in inventory that I can't plug in."
+
+</Callout>
+
+<Callout type="plain">
+
+A hall is full when its first supply runs out, whether that is space, power, cooling or ports. What is left of the others is stranded. Order more one lead time before you need it, and plan for the peak.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A hall has 40% of its floor free and no network ports left. A customer wants ten racks. What do you tell them?
+
+<Answer>
+Not yet. Ports are the bottleneck. Adding a network switch is probably faster and cheaper than anything else, and it would open up the free floor.
+</Answer>
+</Question>
+
+<Question>
+Why does a hall built for ordinary servers look so empty once it is filled with AI racks?
+
+<Answer>
+One AI rack here uses 120 kW, as much as 15 ordinary racks. The power and the cooling run out after a few of them, long before the floor does.
+</Answer>
+</Question>
+
+<Question>
+Your hall is full in 10 months. A transformer takes 24 months. What are your options?
+
+<Answer>
+You are 14 months late for that route. You can win back stranded capacity, slow the growth, or rent space somewhere else. And you should order the transformer today.
+</Answer>
+</Question>
+
+<Question>
+Is stranded capacity the same as spare capacity?
+
+<Answer>
+No. Spare capacity is kept free on purpose, for a failure or for growth. Stranded capacity is free by accident, and you cannot use it until you fix the bottleneck.
+</Answer>
+</Question>

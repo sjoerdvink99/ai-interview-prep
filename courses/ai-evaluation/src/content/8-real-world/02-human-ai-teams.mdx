@@ -1,0 +1,162 @@
+import { TeamViz } from '../../viz/real-world/TeamViz'
+
+export const meta = {
+  title: 'Human-AI teams',
+  summary:
+    'A person with an AI is not automatically better than either one alone. It depends on whether the person knows when to trust the AI.',
+  goals: [
+    'Compute how well a person and an AI do together',
+    'Explain why a team can do worse than its best member',
+    'Tell overreliance and underreliance apart',
+    'Choose the right comparison for a study of a human-AI team',
+  ],
+  terms: [
+    ['Complementarity', 'The team does better than the person alone and better than the AI alone.', 'Person 70%, AI 80%, team 87%'],
+    ['Overreliance', 'Following the AI when it is wrong.', 'Switching from a right answer to a wrong one'],
+    ['Underreliance', 'Ignoring the AI when it is right.', 'Keeping your own wrong answer'],
+    [
+      'Appropriate reliance',
+      'Following the AI when it is right and not when it is wrong.',
+      'Checking the answer and rejecting the bad ones',
+    ],
+  ],
+}
+
+A doctor is right in 70% of cases. An AI is right in 80%. Together they should beat 80%. Two heads are better than one.
+
+Often they do not. The doctor sometimes ignores the AI when it is right, and sometimes follows it when it is wrong.
+
+## The idea in plain words
+
+You are on a quiz team with a friend. You both write down an answer, and you decide which one to hand in.
+
+If you both have the same answer, there is nothing to decide. Everything depends on the questions where you disagree. Your friend knows more than you, but not always. If you can feel when your friend is guessing, the team is stronger than either of you. If you cannot, you could just as well hand in your friend's answers every time.
+
+The same holds for a person and an AI. **Complementarity** means that the team beats both the person alone and the AI alone. It needs two things.
+
+1. The person and the AI make different mistakes.
+2. The person can tell whose answer to use.
+
+There are two ways to get the second part wrong. [Parasuraman and Riley (1997)](https://doi.org/10.1518/001872097778543886) described both for automation in general.
+
+|                           | AI is right       | AI is wrong      |
+| ------------------------- | ----------------- | ---------------- |
+| **Person follows the AI** | Good              | **Overreliance** |
+| **Person ignores the AI** | **Underreliance** | Good             |
+
+**Appropriate reliance** ([Lee and See, 2004](https://doi.org/10.1518/hfes.46.1.50_30392)) means staying in the two good boxes.
+
+## See it
+
+A person answers first, then sees the AI's answer and may switch. The gray bar shows a person who always makes the right choice.
+
+<TeamViz />
+
+<Callout type="try">
+
+1. Start with the default values. The person scores 70%, the AI 80%, and the team 77.4%. The team loses 2.6 points compared with the AI alone.
+2. Set both switch sliders to 100. The person now always follows the AI, and the team scores exactly 80%.
+3. Set **Switches when AI is right** to 90 and **Switches when AI is wrong** to 30. The team reaches 87.4% and beats both.
+4. Look at the gray bar. With perfect reliance the team would reach 94%. The distance to that bar is what better design could still win.
+
+</Callout>
+
+## How the numbers add up
+
+Take the default values. The person is right 70% of the time and the AI 80%. Assume that they make mistakes independently. Out of 100 cases you get this.
+
+| Person | AI    | Cases | What happens                                      | Right in the end |
+| ------ | ----- | ----- | ------------------------------------------------- | ---------------- |
+| right  | right | 56    | They agree                                        | 56               |
+| wrong  | right | 24    | The person switches 60% of the time               | 14.4             |
+| right  | wrong | 14    | The person keeps the right answer 50% of the time | 7                |
+| wrong  | wrong | 6     | Nobody has the right answer                       | 0                |
+
+The total is 56 + 14.4 + 7 = **77.4**.
+
+The two middle rows decide everything. Together they are 38 cases, and those are the cases where the person has to judge the AI.
+
+In real life mistakes are often not independent. Hard cases are hard for both. Then the last row grows, the middle rows shrink, and there is less for the team to win.
+
+## What studies found
+
+<Callout type="example">
+
+[Vaccaro and colleagues](https://arxiv.org/abs/2405.06087) combined over 100 experiments in one analysis. **On average, the human-AI combination did worse than the best of the two alone.**
+
+The average hides two patterns.
+
+- Combinations lost ground on tasks where people make a decision. They did clearly better on tasks where people create content. There were few studies of that kind, so the gain there could still be chance.
+- When people alone were better than the AI, adding the AI helped. When the AI alone was better, adding the person hurt.
+
+The second pattern fits the quiz team. To use an adviser well, you need to know enough to spot a bad answer.
+
+</Callout>
+
+## Explanations are not a simple fix
+
+A common idea is that people will judge an AI better if it explains itself. [Bansal and colleagues](https://arxiv.org/abs/2006.14779) tested this with an AI that was about as accurate as the people. Working with the AI did make people better. Adding explanations did not improve the team any further. Explanations made people more likely to accept the AI's answer, **whether it was right or wrong**.
+
+In the figure this moves both switch sliders up together. The gain in one row is paid for in the other.
+
+So "people trusted it more" is not a good result by itself. Trust helps only when it follows quality.
+
+## Pick the right comparison
+
+A study can sound positive or negative with the same data. It depends on what you compare the team with.
+
+| Comparison                      | What a win means             |
+| ------------------------------- | ---------------------------- |
+| Team versus person alone        | The AI helps this person     |
+| Team versus AI alone            | The person adds something    |
+| Team versus the best of the two | They are truly complementary |
+
+Report all three. A paper that shows only the first row leaves out that the AI might have done better without the person. There can be good reasons to keep the person anyway, such as responsibility or law. Then say so. The AI Safety lesson on [human oversight](/courses/ai-safety/#/learn/practice/human-oversight) covers that side.
+
+<Callout type="warn">
+
+**Measuring reliance with only correct AI answers.** If the AI in your study is never wrong, someone who follows it blindly looks perfect. Include cases where the AI is wrong, and report the two kinds of cases separately.
+
+</Callout>
+
+<Callout type="research">
+
+Ask people for their own answer **before** they see the AI's answer, at least in one condition. Without that first answer you cannot tell whether someone followed the AI or already agreed with it.
+
+Be careful, because asking first [also changes behavior](https://arxiv.org/abs/2102.09692). Someone who has already chosen an answer may hold on to it. If that matters for your question, test both orders and compare.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A person scores 85% alone, the AI scores 75%, and together they score 82%. Is this complementarity?
+
+<Answer>
+No. The team does better than the AI but worse than the person alone. Complementarity means beating both.
+</Answer>
+</Question>
+
+<Question>
+People follow an AI on 90% of the cases where it is right and on 90% of the cases where it is wrong. What is the problem?
+
+<Answer>
+They cannot tell right from wrong answers. They rely on the AI just as much when it fails, which is overreliance.
+</Answer>
+</Question>
+
+<Question>
+A new interface raises how often people accept the AI's advice from 60% to 80%. Is it better?
+
+<Answer>
+You cannot tell yet. Split the cases by whether the AI was right. The interface is better if people accept more of the right advice without accepting more of the wrong advice.
+</Answer>
+</Question>
+
+<Question>
+Why can a team not improve if both members fail on exactly the same cases?
+
+<Answer>
+Nobody ever has the right answer when the other one is wrong. There is no case where choosing between them helps.
+</Answer>
+</Question>

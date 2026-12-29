@@ -1,0 +1,120 @@
+import { SpecViz } from '../../viz/language-models/SpecViz'
+
+export const meta = {
+  title: 'Shared representations',
+  summary: 'The best meeting place for a person and an AI is often a small formal description that both can read, change and check.',
+  goals: [
+    'Explain what a shared representation is',
+    'Describe why it is easier to check than a finished result',
+    'Say what makes a good language for people and AI',
+    'Design the parts of a small shared language for a task',
+  ],
+  terms: [
+    ['Representation', 'A way of writing something down so that you can work with it.', 'Notes on paper for a melody'],
+    ['Shared representation', 'A description that both the person and the AI can read and change.', 'A recipe that both edit'],
+    ['Domain-specific language', 'A small formal language for one kind of task.', 'A language that describes charts'],
+    ['Constraint', 'A rule that a valid description must follow.', 'The axis must start at a number'],
+  ],
+  papers: ['heer-2019', 'cao-2025'],
+}
+
+A composer and a musician can live in different countries and work on the same piece. They share the score. The score is not the music. It is a compact way to write it down, and both can read it, change one note, and know exactly what changed.
+
+## The idea in plain words
+
+Most AI systems give you a finished thing. A picture, a text, a program. To change it, you ask again and hope.
+
+There is another way. Put something in the middle that both sides understand. For music it is the score. For a building it is the plan. For a chart it can be a few lines that say which marks, which order and which colors.
+
+A **shared representation** is such a thing in the middle. The AI makes suggestions in it. You change it by hand. A program turns it into the result. Because it is small and has fixed rules, you can see at a glance what the AI wants to change.
+
+## See it
+
+<SpecViz />
+
+<Callout type="try">
+
+1. Look at the suggestion. It says *what* will change and *why*. Accept it. The chart, the controls and the text all change together.
+2. Edit the text by hand. Set `"highlight"` to `"lowest"`. The chart follows.
+3. Break it. Write `"mark": "pie"`. You get a message, and the last good chart stays. The rules catch the mistake before you see a wrong result.
+
+</Callout>
+
+You had three ways in, and all three changed the same four lines. That is the whole idea.
+
+## Agency plus automation
+
+[Heer (2019)](https://doi.org/10.1073/pnas.1807184115) describes this pattern in three systems, for cleaning data, exploring data and translating text.
+
+In the data cleaning system, you select a few cells in a table. The system guesses what you want to do and lists possible steps, such as "split this column at the comma". Each step is a line in a small language. You see a preview, choose one, and can adjust it. At the end you have a readable script that you can run again tomorrow.
+
+In all three, suggestions are written in the same language that the person uses. The person can do everything without the AI. So people never have to choose between accepting and starting over.
+
+## What makes a good shared language
+
+- **Small.** A person can learn it in minutes. Four lines beat four hundred.
+- **Meaningful.** Each part stands for something people care about, such as order or color, and not for pixels.
+- **Checked by rules.** Wrong descriptions are refused, with a message that helps.
+- **Complete enough.** It can say what people need. What it cannot say, nobody can ask for.
+- **Easy to compare.** The difference between two versions is one or two lines.
+
+The fourth and the first pull in opposite directions. A language that can say everything is no longer small. Choosing what to leave out is the actual design work.
+
+## Why it fits language models
+
+A language model writes text, and a small formal language is text. So a model can propose a description, a program can check it against the rules, and a person can read it. Each does what they are good at. The system by [Cao, Jiang and Xia (2025)](https://arxiv.org/abs/2503.04084) from the last lesson uses the same idea, with a data model of the task in the middle.
+
+<Callout type="example">
+
+You build a tool that plans a week of meals.
+
+- **Without a shared language.** The AI writes a page of text. To swap Tuesday you ask again, and Thursday changes too.
+- **With one.** Each day has a dish, a number of people and a time to cook. A rule says that a weekday dish takes 40 minutes at most. The AI fills it in, you change one field, and the shopping list is computed from it.
+
+The second version can also tell you *no*. A dish of two hours on a Monday breaks a rule.
+
+</Callout>
+
+<Callout type="warn">
+
+**Showing the inner format of the program.** A long file with technical names is a representation, but not a shared one. If the person cannot say what a line does, they will click accept. Design the language for the person first.
+
+</Callout>
+
+<Callout type="research">
+
+This gives a clear set of questions. Which concepts belong in the language? Can people predict what a change will do? Do they find mistakes faster in the description than in the result? The last one can be tested directly, and it links to [explanations you can check](#/learn/explanations/explanations-you-can-check).
+
+</Callout>
+
+<Callout type="plain">
+
+Put a small and readable description between the person and the AI. Both can change it, rules keep it valid, and a program turns it into the result. People keep control, because they can see exactly what changes.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is a suggestion like "Set from to 0" easier to judge than a new chart?
+
+<Answer>
+It names the one thing that changes. With a new chart you would have to find the difference yourself.
+</Answer>
+</Question>
+
+<Question>
+What does the program with the rules add, if the AI already writes good descriptions?
+
+<Answer>
+It refuses invalid ones every time. A model can make a mistake, and a fixed check catches it before you see a wrong result.
+</Answer>
+</Question>
+
+<Question>
+A language for charts gets 300 options, so that it can say everything. What is lost?
+
+<Answer>
+People can no longer read or learn it quickly. The description stops being shared, and checking becomes hard again.
+</Answer>
+</Question>

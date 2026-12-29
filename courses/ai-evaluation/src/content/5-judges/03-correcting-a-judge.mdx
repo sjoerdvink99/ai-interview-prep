@@ -1,0 +1,158 @@
+import { CorrectionViz } from '../../viz/judges/CorrectionViz'
+
+export const meta = {
+  title: 'Correcting a judge',
+  summary: 'If you know how often a judge is wrong, you can calculate the score a careful human would have given.',
+  goals: [
+    'Explain why a judge with random mistakes still gives a biased score',
+    'Measure the two error rates of a judge on a small set of human labels',
+    'Correct a score by hand',
+    'Recognize when the correction itself goes wrong',
+  ],
+  terms: [
+    ['Sensitivity', 'Of the answers that are really right, the share the judge passes.', '90 of 100 right answers get a pass'],
+    ['Specificity', 'Of the answers that are really wrong, the share the judge fails.', '70 of 100 wrong answers get a fail'],
+    [
+      'Calibration set',
+      'Answers labeled by both people and the judge, used to measure how often the judge is wrong.',
+      '200 random answers',
+    ],
+  ],
+}
+
+An LLM judge says that 50% of a model's answers are right. You know the judge sometimes passes wrong answers.
+
+With three numbers and one line of arithmetic, you find that the real score is about 33%.
+
+## The idea in plain words
+
+A smoke alarm sometimes goes off when you make toast. Suppose you count alarms to estimate how many fires a city has. You will count too many. But if you know how often toast sets off an alarm, you can subtract those.
+
+A judge makes two kinds of mistakes.
+
+- It fails an answer that is right. That lowers the score.
+- It passes an answer that is wrong. That raises the score.
+
+You might hope that these cancel out. They rarely do. A weak model gives many wrong answers, so the judge has many chances to pass one by mistake. **Weak models gain, and strong models lose.** The gap between them shrinks.
+
+## See it
+
+Model A is right 60% of the time and model B 50%. The gray bars are what the judge reports. The blue bars are corrected.
+
+<CorrectionViz />
+
+<Callout type="try">
+
+1. The judge passes 90% of the right answers and fails 70% of the wrong ones. It reports 66% for A and 60% for B. Both are too high, and the gap shrank from 10 to 6 points.
+2. The blue bars show the corrected scores. They are 60% and 50%, just like the truth.
+3. Set both sliders to 100. A perfect judge needs no correction.
+4. Go back to 90 and 70, and make the judge easier on model B. It now passes more of B's wrong answers and reports 70%. The correction gives 67%, so B seems to beat A. The correction used the wrong error rates.
+5. Look at the last number in the panel. With error rates measured on B itself, you get 50% again.
+
+</Callout>
+
+## Where the reported score comes from
+
+The answers the judge passes come from two places.
+
+<Breakdown
+  tex="p = q_1\theta + (1 - q_0)(1 - \theta)"
+  parts={[
+    ['p', 'the share of answers the judge passes'],
+    ['\\theta', 'the true share of right answers, as people would judge them'],
+    ['q_1', 'the sensitivity, or the share of right answers the judge passes'],
+    ['q_0', 'the specificity, or the share of wrong answers the judge fails'],
+    ['(1 - q_0)(1 - \\theta)', 'wrong answers that the judge passed by mistake'],
+  ]}
+/>
+
+For model A that is $0.9 \times 0.6 + 0.3 \times 0.4 = 0.54 + 0.12 = 0.66$. The judge reports 66% for a model that is right 60% of the time.
+
+## Turning it around
+
+You know what the judge reports, and you want the truth. Solve the equation for $\theta$.
+
+<Breakdown
+  tex="\hat\theta = \frac{\hat p + \hat q_0 - 1}{\hat q_0 + \hat q_1 - 1}"
+  parts={[
+    ['\\hat\\theta', 'your estimate of the true score (a hat means "estimated from data")'],
+    ['\\hat p', 'the share of answers the judge passed'],
+    ['\\hat q_0', 'the measured specificity'],
+    ['\\hat q_1', 'the measured sensitivity'],
+    ['\\hat q_0 + \\hat q_1 - 1', 'how much better the judge is than guessing, where 1 is perfect and 0 is useless'],
+  ]}
+/>
+
+The formula goes back to [Rogan and Gladen](https://doi.org/10.1093/oxfordjournals.aje.a112510), who published it in 1978. [Recent work](https://arxiv.org/abs/2511.21140) brought it to LLM judges.
+
+<Callout type="example">
+
+You let people label 200 random answers. This invented set is your **calibration set**.
+
+|              | Judge passes | Judge fails | Total |
+| ------------ | ------------ | ----------- | ----- |
+| Really right | 108          | 12          | 120   |
+| Really wrong | 24           | 56          | 80    |
+
+1. The sensitivity is $108/120 = 0.9$.
+2. The specificity is $56/80 = 0.7$.
+3. On the full test, the judge passes 50% of the answers.
+4. The top of the formula is $0.5 + 0.7 - 1 = 0.2$.
+5. The bottom is $0.7 + 0.9 - 1 = 0.6$.
+6. The corrected score is $0.2/0.6 = \mathbf{33\%}$.
+
+The judge was off by 17 points.
+
+</Callout>
+
+## The correction has its own error bar
+
+You measured the two rates on a limited set, so they are uncertain as well. That uncertainty is added to the error bar of the score. The paper shows an example where you need about 200 calibration examples for an interval narrower than 10 points.
+
+A bad judge makes this worse. If the bottom of the formula is 0.6, every error in the top is multiplied by $1/0.6 = 1.7$. If it is 0.1, errors become ten times as large. If the judge only guesses, the bottom is 0 and no correction is possible.
+
+<Callout type="warn">
+
+**Using error rates from other data.** You measured the judge on easy questions from model A and apply the correction to hard questions from model B. Step 4 in the figure shows what happens. The corrected number looks more scientific and can be further from the truth. Draw the calibration set at random from the answers you want to score.
+
+</Callout>
+
+<Callout type="research">
+
+Plan the human labels from the start. If you compare systems, label a random sample from **each** of them, and compute the two rates per system. Report the raw score, the corrected score and both rates. If the rates differ a lot between systems, that is a finding. It means the judge treats the systems differently.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A judge passes 80% of the right answers and fails 80% of the wrong ones. It reports 50%. What is the corrected score?
+
+<Answer>
+The top is 0.5 + 0.8 − 1 = 0.3. The bottom is 0.8 + 0.8 − 1 = 0.6. The corrected score is 50%. For this judge the two kinds of mistakes cancel exactly at 50%.
+</Answer>
+</Question>
+
+<Question>
+Use the same judge for a model with a true score of 90%. What does it report?
+
+<Answer>
+0.8 × 0.9 + 0.2 × 0.1 = 0.72 + 0.02 = 0.74. The judge reports 74%, which is 16 points too low.
+</Answer>
+</Question>
+
+<Question>
+Why is it not enough to know that a judge is "85% accurate"?
+
+<Answer>
+You need both error rates. A judge that is too strict and a judge that is too easy can have the same accuracy, but they push the score in opposite directions.
+</Answer>
+</Question>
+
+<Question>
+You use a judge to check whether medical summaries contain errors. Labeling costs a lot, so a colleague suggests reusing the calibration set from a news summary project. What do you say?
+
+<Answer>
+Do not reuse it. The judge probably makes other mistakes on medical text, so its error rates will differ. Label a random sample of the medical summaries, even if it is small, and report the wider error bar.
+</Answer>
+</Question>

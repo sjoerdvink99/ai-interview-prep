@@ -1,0 +1,128 @@
+import { GridWorldViz } from '../../viz/GridWorldViz'
+
+export const meta = {
+  title: 'Reinforcement learning',
+  summary: 'No one shows the right answer. The system tries things, receives rewards, and does more of what worked.',
+  goals: [
+    'Name the parts of a reinforcement learning problem in a new example',
+    'Compute the discounted return of a short series of rewards',
+    'Explain why an agent must sometimes try something that looks worse',
+    'Describe how the same idea trains a language model',
+  ],
+  notation: [
+    ['s', 's, the state', 'The situation the agent is in'],
+    ['a', 'a, the action', 'What the agent does'],
+    ['r', 'r, the reward', 'A number that says how good the last step was'],
+    ['\\pi(a \\mid s)', 'pi of a given s', 'The policy: how likely each action is in each situation'],
+    ['G_t', 'G sub t, the return', 'All rewards from step t on, with later ones counting less'],
+    ['\\gamma', 'gamma, the discount', 'How much a reward loses per step of waiting, between 0 and 1'],
+    ['Q(s, a)', 'Q of s and a', 'The return to expect after action a in state s'],
+  ],
+}
+
+So far the right answer was always in the data. Sometimes there is none. Nobody can tell you the perfect move in every chess position. But at the end of the game you know who won. **Reinforcement learning** learns from that kind of signal. The standard textbook is [Sutton and Barto (2018)](http://incompleteideas.net/book/the-book-2nd.html).
+
+## The idea in plain words
+
+You teach a dog to sit. You cannot explain it. You wait until the dog does something close to sitting, and give it a treat. The dog starts to do more of whatever came right before the treat.
+
+| Word | For the dog | For a chess program |
+| --- | --- | --- |
+| **Agent** | the dog | the program |
+| **State** | the room, your voice | the position on the board |
+| **Action** | sit, bark, walk | a legal move |
+| **Reward** | a treat | +1 for a win, −1 for a loss |
+| **Policy** | its habits | how it picks a move |
+
+The goal is to find a policy that collects as much reward as possible in the long run.
+
+## See it
+
+<GridWorldViz />
+
+<Callout type="try">
+1. Press **Try once** a few times. The robot knows nothing and wanders around, like the orange line shows.
+2. Press **Try 50 times**. Numbers spread backwards from the flag. Squares close to it became valuable first, then the squares before them.
+3. Follow the arrows from the robot to the flag. It has found a route of 8 steps, and that is the shortest one.
+4. Press **Forget everything**, set the random moves to 0 and try 50 times again. It still finds a route, because at first all moves look equal and it picks among equals at random. But once a route works it stops looking, so it can get stuck on one that is too long.
+</Callout>
+
+## Rewards now, rewards later
+
+The robot gets its reward only at the end. How can it know that its third step was a good one? It adds up everything that follows, and lets later rewards count a little less.
+
+<Breakdown
+  tex="G_t = r_{t+1} + \gamma\, r_{t+2} + \gamma^2\, r_{t+3} + \cdots"
+  parts={[
+    ['G_t', 'the return: the total value of what follows'],
+    ['r_{t+1}', 'the reward for the next step, which counts in full'],
+    ['\\gamma', 'the discount, for example 0.9: each step of waiting costs 10%'],
+  ]}
+/>
+
+<Callout type="example">
+The flag gives $+1$ and is three steps away. All other rewards are 0, and $\gamma = 0.9$.
+
+$$
+G = 0 + 0.9 \cdot 0 + 0.9^2 \cdot 1 = 0.81
+$$
+
+One step closer, the return is $0.9$. So the robot prefers to be closer to the flag.
+</Callout>
+
+The robot stores its estimate of this return for every square and every move, as $Q(s, a)$. After each step it corrects the estimate a little, using what it just experienced. This method is called **Q-learning** ([Watkins and Dayan, 1992](https://doi.org/10.1007/BF00992698)). For chess or for text there are far too many states for a table, so a neural network takes its place ([Mnih et al., 2013](https://arxiv.org/abs/1312.5602)).
+
+## Explore or exploit?
+
+You know a good restaurant. Do you go there again, or try the new one? If you never try anything new, you never find the best place. If you always try something new, you eat many bad meals.
+
+Every agent faces this choice. A common solution is to pick the best known action most of the time, and a random one now and then.
+
+## From robots to language models
+
+A language model fits the same frame.
+
+- The **state** is the text so far.
+- The **action** is the next token.
+- The **policy** is the model itself, because it gives a probability for every token.
+- The **reward** comes at the end. It can be a score for how much people like the answer, or a check whether the result is correct.
+
+The model writes several answers. Tokens from answers with a high reward become more likely, and those from answers with a low reward less likely. This is called a **policy gradient** method ([Williams, 1992](https://doi.org/10.1007/BF00992696)).
+
+<Callout type="real">
+**AlphaGo** ([Silver et al., 2016](https://doi.org/10.1038/nature16961)) beat Lee Sedol, one of the best Go players in the world, in 2016. It first learned from games of human experts, and then improved by playing many games against itself. Today, reinforcement learning is a standard step in building chat assistants, and the main tool for training [reasoning models](#/learn/language-models/reasoning-models).
+</Callout>
+
+<Callout type="warn">
+An agent maximizes the reward you **wrote**, and that may not be what you meant. A cleaning robot that is paid per piece of trash may empty the bin and start again. AI Safety & Regulation has many real cases of this [specification gaming](/courses/ai-safety/#/learn/alignment/specification-gaming).
+</Callout>
+
+<Callout type="plain">
+Try something, see what it earns, do more of what worked. Let the value of the goal flow back to the steps that led there.
+</Callout>
+
+## Check yourself
+
+<Question>
+The rewards are $0$, $0$, $10$ and $\gamma = 0.5$. What is the return from the start?
+
+<Answer>
+$0 + 0.5 \cdot 0 + 0.25 \cdot 10 = 2.5$.
+</Answer>
+</Question>
+
+<Question>
+A thermostat learns to save energy and keep people comfortable. What are the state, the action and the reward?
+
+<Answer>
+The state could be the temperature, the time and whether someone is home. The action is heating more or less. The reward goes down with energy use and with complaints.
+</Answer>
+</Question>
+
+<Question>
+What does an agent with $\gamma = 0$ care about?
+
+<Answer>
+Only the very next reward. It would never take a step that pays off later.
+</Answer>
+</Question>

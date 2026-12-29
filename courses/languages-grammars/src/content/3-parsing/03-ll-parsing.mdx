@@ -1,0 +1,146 @@
+import { LLViz } from '../../viz/LLViz'
+
+export const meta = {
+  title: 'LL(1) and recursive descent',
+  summary: 'Top-down parsing: start from S, predict a production from one token of lookahead, match terminals. Fast and simple, if the grammar cooperates.',
+  plain: 'A top-down parser builds the tree from the root down, like filling in an outline: it starts from "a program", decides which shape the next piece has, and works its way down to the actual words. It keeps a to-do list of what it still expects to see and makes every decision by peeking at only the next word. That works if the grammar is written so that one word of peeking is always enough.',
+  terms: [
+    ['parser', 'A program that takes a sequence of tokens and recovers its parse tree, or reports that the input is not in the language.'],
+    ['top-down parsing', 'Parsing that starts from the start symbol and expands rules downward until it reaches the tokens.'],
+    ['LL(1)', 'A class of grammars, and the parser for them, that reads Left to right, builds a Leftmost derivation and needs 1 token of lookahead.'],
+    ['predict', 'In a top-down parser, choosing which rule to expand a nonterminal with, based on the next token.'],
+    ['match', 'In a top-down parser, checking that the expected terminal is the next token and moving past it.'],
+    ['parse table', 'A table that says, for each nonterminal and next token, which rule to use.'],
+    ['conflict', 'A parse-table cell that holds two or more choices, so the parser cannot decide with the lookahead it has.'],
+    ['left-factoring', 'Rewriting rules that start with the same symbols so the shared beginning is written once and the choice is delayed until after it.'],
+    ['recursive descent', 'A hand-written top-down parser with one function per nonterminal, where the functions call each other as the grammar does.'],
+  ],
+  goals: [
+    'Build an LL(1) table M[A, a] from FIRST and FOLLOW',
+    'Trace a table-driven LL(1) parse: predict and match',
+    'Explain why left recursion breaks top-down parsing, and remove it',
+    'Write the corresponding recursive-descent functions',
+  ],
+  notation: [
+    ['M[A, a]', 'table entry for A and a', 'The production to use when A is on top and a is next'],
+    ['\\text{LL}(k)', 'L-L-k', 'Left-to-right scan, Leftmost derivation, k tokens of lookahead'],
+    ['A \\to A\\alpha \\mid \\beta', 'left-recursive rule', 'Rewritten as A → βA′, A′ → αA′ | ε'],
+  ],
+}
+
+**The problem:** given a string of tokens, build its parse tree from the root down, deciding each step by looking only at the next token.
+
+## The idea: a to-do list
+
+A **parser** takes the tokens from the lexer and recovers the parse tree, or reports an error. A **top-down** parser starts from the start symbol and works down. It keeps a stack that acts as a to-do list: the symbols it still expects to see, in order, with the next one on top. At every step it does one of two things:
+
+- If the top is a **terminal**, it must be the next token. Check it and move on. This is a **match**.
+- If the top is a **nonterminal**, replace it by the right side of one of its rules. Which one? Peek at the next token and look it up in a table. This is a **predict**.
+
+The name **LL(1)**, from the LL($k$) grammars of [Lewis and Stearns (1968)](https://doi.org/10.1145/321466.321477), says exactly this: read the input **L**eft to right, build a **L**eftmost derivation (lesson 2.2), and decide every step with **1** token of lookahead. It is the "expand or match" pushdown automaton of lesson 2.6, with the guessing replaced by a table lookup.
+
+## A walk-through
+
+We use the grammar from lesson 3.2:
+
+```
+E  -> T E'
+E' -> + T E' | ε
+T  -> F T'
+T' -> * F T' | ε
+F  -> ( E ) | id
+```
+
+Parse `id + id * id`. The to-do list starts as $E$, with the end marker $\text{\textdollar}$ underneath. Reading the stack top first:
+
+1. Top $E$, next `id`. The table says use $E \to T\,E'$. To-do: $T\ E'$.
+2. Top $T$, next `id`: use $T \to F\,T'$. To-do: $F\ T'\ E'$.
+3. Top $F$, next `id`: use $F \to \texttt{id}$. To-do: `id` $T'\ E'$.
+4. Top `id`, next `id`: match. To-do: $T'\ E'$. Next token is now `+`.
+5. Top $T'$, next `+`. No product is in progress, so $T' \to \varepsilon$: $T'$ vanishes. To-do: $E'$.
+6. Top $E'$, next `+`: use $E' \to +\,T\,E'$, then match `+`.
+7. The second `id * id` goes the same way, except that at $T'$ the next token is `*`, so the parser uses $T' \to *\,F\,T'$ instead of vanishing.
+8. At the end, $T'$ and $E'$ both see $\text{\textdollar}$ and vanish. The to-do list is empty exactly when the input is: accept.
+
+Notice how the decisions in step 5 used the FOLLOW set: $T'$ may vanish on `+` because `+` can follow $T'$.
+
+## The table
+
+The table $M[A, a]$ answers: "with nonterminal $A$ on top and token $a$ next, which rule?" In words, use a rule if the next token can start it, or if the rule can vanish and the next token can come after $A$. Precisely, for each production $A \to \alpha$:
+
+- for each terminal $a$ in $\text{FIRST}(\alpha)$, put $A \to \alpha$ in $M[A, a]$;
+- if $\alpha$ is nullable, also put it in $M[A, b]$ for every $b$ in $\text{FOLLOW}(A)$.
+
+The grammar is **LL(1)** if no cell receives two productions. A cell with two entries is a **conflict**: one token of lookahead is not enough to choose.
+
+## Try it
+
+The figure shows the table, the stack (the to-do list), and the input tape. Step forward and watch the highlighted table cell: it is the entry the parser just used to predict. The stack is drawn as a vertical pile, with its top outlined.
+
+<LLViz />
+
+What to watch:
+
+- Each *predict* step pops one nonterminal and pushes a whole right side. Each *match* step pops one terminal and moves the tape head one token.
+- Try a broken input such as `id + * id`. The parser stops at an empty table cell and can say precisely what it expected.
+
+## Why left recursion breaks it
+
+Now switch to the left-recursive grammar `E → E + T | T`. Two things go wrong:
+
+- **Conflicts.** Any token that can start a $T$ can also start $E + T$ (which begins with $E$, which begins with $T$). So the cells for $E$ contain both rules. The figure marks them in red.
+- **Infinite loop.** To expand $E$ with $E \to E + T$, the parser puts $E$ back on top without reading any token. It would expand the same $E$ forever. Looking further ahead does not help either ([Rosenkrantz and Stearns, 1970](https://doi.org/10.1016/S0019-9958%2870%2990446-8)).
+
+The standard fix turns the recursion around. A left-recursive rule says "an $A$ is a $\beta$ followed by any number of $\alpha$'s". We can say the same with a helper $A'$ meaning "any number of $\alpha$'s":
+
+$$
+A \to A\alpha \mid \beta \quad\leadsto\quad A \to \beta A', \qquad A' \to \alpha A' \mid \varepsilon
+$$
+
+With $A = E$, $\alpha = {+}\,T$ and $\beta = T$, this produces exactly the grammar above.
+
+A second common problem is two rules that start the same way, such as `S → a b | a c`. Both are predicted by `a`. **Left-factoring** writes the shared beginning once and delays the choice until after it: `S → a S'`, `S' → b | c`.
+
+## Recursive descent
+
+The same parser can be written as ordinary code, with one function per nonterminal. This is called **recursive descent**, and it is how most hand-written parsers work, including those of GCC, Clang, Go and TypeScript:
+
+```ts
+function E() { T(); Eʹ() }
+function Eʹ() { if (peek() === '+') { eat('+'); T(); Eʹ() } }
+function T() { F(); Tʹ() }
+function Tʹ() { if (peek() === '*') { eat('*'); F(); Tʹ() } }
+function F() { if (peek() === '(') { eat('('); E(); eat(')') } else eat('id') }
+```
+
+Here `peek()` returns the next token without consuming it, and `eat(x)` checks that the next token is `x` and moves past it. The `if` conditions are exactly the FIRST sets, and the program's own call stack plays the role of the parser's to-do list. In practice the tail calls `Eʹ()` become a `while` loop, which is the EBNF repetition `{ … }` of lesson 2.5.
+
+<Callout type="lens">
+Predictive parsers know at every moment **what they expect**: the stack holds the rest of the sentence still to be read. That makes them good at helpful error messages ("expected `)` here") and at incremental input, such as a structured editor that parses as you type and offers the predicted continuation. The to-do list is a representation of the user's unfinished intent.
+</Callout>
+
+## Check yourself
+
+<Question>
+With $F$ on top of the stack and `(` as the next token, which rule does the parser use?
+
+<Answer>
+$F \to (\,E\,)$, because `(` is in the FIRST set of that rule and not of $F \to \texttt{id}$.
+</Answer>
+</Question>
+
+<Question>
+What goes in $M[E', \texttt{)}]$, and why?
+
+<Answer>
+$E' \to \varepsilon$. $E'$ is nullable and `)` is in FOLLOW($E'$), so when the parser sees `)` it ends the sum and lets $E'$ vanish.
+</Answer>
+</Question>
+
+<Question>
+Is `S → a b | a c` LL(1)? How would you fix it?
+
+<Answer>
+No: both productions start with `a`, so $M[S, a]$ holds two entries. **Left-factor** it as `S → a S'`, `S' → b | c`. Now the choice between `b` and `c` is made after reading the `a`.
+</Answer>
+</Question>

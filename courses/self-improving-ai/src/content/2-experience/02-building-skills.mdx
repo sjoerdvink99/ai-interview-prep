@@ -1,0 +1,116 @@
+import { SkillsViz } from '../../viz/experience/SkillsViz'
+
+export const meta = {
+  title: 'Building a library of skills',
+  summary: 'An agent that saves working programs can call them later and build larger ones from them.',
+  goals: [
+    'Explain why a stored skill makes later tasks shorter',
+    'Name the three parts of Voyager',
+    'Say why a skill must be tested before it is stored',
+    'Explain why more skills are not always better',
+  ],
+  terms: [
+    ['Skill', 'A stored procedure that an agent can use again.', 'A program that crafts a pickaxe'],
+    ['Skill library', 'The collection of all stored skills, with a description of each.', 'A folder with programs'],
+    ['Composition', 'Building a larger skill from smaller ones.', 'Smelting iron uses mining and a furnace'],
+  ],
+  papers: ['wang-2023', 'li-2026'],
+}
+
+The first time you bake bread, you follow every line of the recipe. Later, "make dough" is one step in your head. You can now read a recipe that starts with "make a dough and let it rise".
+
+## The idea in plain words
+
+A lesson in words tells you what to look out for. A **skill** is a procedure that you can carry out again. When an agent stores a skill as a program, the next task that needs it takes one call instead of many steps. And new skills can use old ones, which is called **composition**.
+
+## Voyager
+
+[Wang et al. (2023)](https://arxiv.org/abs/2305.16291) built Voyager, an agent that plays Minecraft without a human. It has three parts.
+
+- **A curriculum.** GPT-4 looks at what the agent has and proposes the next task, not too easy and not too hard.
+- **A skill library.** Each skill is a small program with a description. The agent finds skills by comparing descriptions with the task.
+- **An improvement loop.** The agent writes a program, runs it, reads the errors and tries again. A skill enters the library only after a check that the task was done.
+
+<SkillsViz />
+
+<Callout type="try">
+
+1. With an empty library, **Smelt iron** takes 25 steps, because the agent must do everything it depends on.
+2. Store **Craft a stone pickaxe** and look at the steps for smelting iron.
+3. Store all the skills above it. Now it takes 5 steps.
+
+</Callout>
+
+Voyager found 3.3 times as many different items as earlier agents and reached some milestones up to 15.3 times faster. It could also take its library to a new world and solve new tasks there.
+
+<Callout type="example">
+
+A skill in a library could look like this.
+
+```js
+// Craft a stone pickaxe. Needs a wooden pickaxe.
+async function craftStonePickaxe(bot) {
+  await mineBlock(bot, 'stone', 3)
+  await collectSticks(bot, 2)
+  await craftItem(bot, 'stone_pickaxe')
+}
+```
+
+The first line lets the agent find the skill. The three calls are skills too. The code is our own, in the style of the paper.
+
+</Callout>
+
+## Do skills help other agents?
+
+Many coding agents now read skills from folders with instructions and scripts. [Li et al. (2026)](https://arxiv.org/abs/2602.12670) tested this on 87 tasks. With skills written by experts, agents solved 50.5% of the tasks on average, against 33.9% without.
+
+Two findings matter for self-improvement.
+
+- Tasks with at most three skill modules gained most. A longer manual is not a better one.
+- Skills that the agents wrote for themselves did not replace the ones from experts.
+
+So storing skills works. Writing good ones without a check is still hard.
+
+<Callout type="warn">
+
+**Storing everything that ran once.** A program can succeed by luck, or only in one place. Every bad skill in the library makes the search for a good one harder. Test a skill on a second case before you keep it.
+
+</Callout>
+
+<Callout type="research">
+
+A skill library is a language that the agent invents for itself. Each new skill is a new word. You can study it as a language. Which words are used often? Which ones overlap? When should two be merged into a more general one?
+
+</Callout>
+
+<Callout type="plain">
+
+A skill is a stored procedure that works. It turns many steps into one, and new skills build on old ones. Keep the library small and test every skill before it goes in.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does Voyager store programs instead of notes such as "to get iron, first make a stone pickaxe"?
+
+<Answer>
+A program can be run and tested, and other programs can call it. A note must be worked out again each time.
+</Answer>
+</Question>
+
+<Question>
+What does the description of a skill do?
+
+<Answer>
+It lets the agent find the skill when it needs it. A perfect program that nobody finds is worth nothing.
+</Answer>
+</Question>
+
+<Question>
+An agent has 5,000 skills and gets worse. What could be the reason?
+
+<Answer>
+It finds the wrong skill more often, because many look alike or are untested. Merging and removing skills may help more than adding new ones.
+</Answer>
+</Question>

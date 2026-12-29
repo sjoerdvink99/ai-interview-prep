@@ -1,0 +1,112 @@
+import { SelfEditViz } from '../../viz/training/SelfEditViz'
+
+export const meta = {
+  title: 'Learning while working',
+  summary: 'Most models stop learning on the day they are released. These methods keep changing the weights during use.',
+  goals: [
+    'Explain test-time training with one example',
+    'Describe the two loops of SEAL',
+    'Explain how TTRL learns without labels',
+    'Say why learning during use is risky',
+  ],
+  terms: [
+    ['Test-time training', 'A short training run on the task at hand, just before answering.', 'Training on the three examples of a puzzle'],
+    ['Self-edit', 'Training data that a model writes for itself.', 'A list of facts drawn from a new text'],
+    ['Catastrophic forgetting', 'New training that wipes out old abilities.', 'Learns French and forgets Spanish'],
+  ],
+  papers: ['sun-2019', 'akyurek-2024', 'zweiger-2025', 'zuo-2025'],
+}
+
+You read a report on Monday. On Friday, you still know what it said. A language model that reads the same report knows it only while the report is in front of it. Close the chat, and it is gone.
+
+## The idea in plain words
+
+There are two ways to know something. You can have the page open on your desk, or you can have it in your head. For a model, the page is its context, and the head is its weights. [Module 2](#/learn/experience/learning-from-failure) improved the page. This lesson puts new things into the head while the model is in use.
+
+## A short lesson before the exam
+
+[Sun et al. (2019)](https://arxiv.org/abs/1909.13231) started with photos. A model had to recognize photos that looked different from its training photos, for example because of fog. For each new photo, it first did a small exercise that needs no label. It turned the photo and learned to say by how much. This adjusted the model to the fog, and it recognized more. This is **test-time training**.
+
+[Akyürek et al. (2024)](https://arxiv.org/abs/2411.07279) did it with puzzles from the test ARC, where you see a few examples and must find the rule. For each puzzle, they trained the model briefly on variations of its examples. The accuracy became up to six times higher than without this step.
+
+## Writing your own lesson
+
+What should a model train on when it reads something new? [Zweiger et al. (2025)](https://arxiv.org/abs/2506.10943) let the model decide. Their method SEAL has two loops.
+
+<SelfEditViz />
+
+<Callout type="try">
+
+1. Follow the inner loop in steps 1 to 4. The model reads, writes notes, trains on them and takes a test without the text.
+2. Step 5 is the outer loop. The test result rewards the way of writing notes.
+3. Compare the text with the self-edit. The third line, about 1851, is not in the text. The model worked it out.
+
+</Callout>
+
+The notes are called a **self-edit**. They matter more than you may think.
+
+| What the model trained on | Questions right, without the text |
+| --- | --- |
+| Nothing | 32.7% |
+| The text itself | 33.5% |
+| Notes by the untrained model | 39.7% |
+| Notes by GPT-4.1 | 46.3% |
+| Notes by the model trained with SEAL | 47.0% |
+
+Training on the raw text did almost nothing. Good notes made the difference, and a small model learned to write notes as useful as those of a much larger one.
+
+## Learning from agreement
+
+[Zuo et al. (2025)](https://arxiv.org/abs/2504.16084) train on the test questions themselves, without their answers. The model answers each question many times, and the most common answer counts as right. Reinforcement learning then uses that as the reward. The method is called TTRL.
+
+<Callout type="example">
+
+A model answers a question 10 times. The answers are 42, 42, 17, 42, 42, 8, 42, 42, 17 and 42.
+
+The most common one is 42, with 7 of 10. TTRL gives a reward of 1 to those seven and 0 to the others. If 42 is right, the model has learned something for free. If the right answer was 17, it has just trained itself to be wrong more often.
+
+</Callout>
+
+<Callout type="warn">
+
+**Forgetting.** When SEAL learned many texts one after another, it got worse on the earlier ones. New training writes over old knowledge, which is called **catastrophic forgetting**. The lesson [Forgetting](#/learn/limits/forgetting) shows what can be done about it.
+
+</Callout>
+
+<Callout type="research">
+
+In SEAL, the model learns in which form knowledge is easiest to learn. That is a search for a representation. The notes were lists of implications in plain text. Would a table, a graph or question and answer pairs work better, and does the answer depend on the kind of knowledge?
+
+</Callout>
+
+<Callout type="plain">
+
+A model can keep learning during use, with a short training run on the task at hand. Good notes teach far more than the raw text. The danger is that new knowledge pushes out the old.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is "42 is the most common answer" not the same as "42 is right"?
+
+<Answer>
+A model can make the same mistake again and again. Agreement shows that the model is sure, and that is often a good sign without being proof.
+</Answer>
+</Question>
+
+<Question>
+What does the outer loop of SEAL improve?
+
+<Answer>
+The way the model writes its notes. The inner loop learns one text, and the outer loop learns how to learn from texts.
+</Answer>
+</Question>
+
+<Question>
+A company wants its assistant to know the new price list. Should it train the weights or put the list into the context?
+
+<Answer>
+Start with the context. It is easy to change and to check, and nothing is forgotten. Weights pay off when the knowledge is large, stable and used all the time.
+</Answer>
+</Question>

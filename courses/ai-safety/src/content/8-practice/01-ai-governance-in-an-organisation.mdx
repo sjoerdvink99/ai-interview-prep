@@ -1,0 +1,133 @@
+import { LifecycleGatesViz } from '../../viz/practice/LifecycleGatesViz'
+
+export const meta = {
+  title: 'AI governance in an organisation',
+  summary:
+    'What all the frameworks, standards and laws turn into inside one organisation: an inventory of its AI systems, people who own them, a few policies, staff who understand the tools, and gates in the lifecycle where the right reviews happen. Followed through one fictional lender with four very different AI projects.',
+  goals: [
+    'Explain why an AI inventory comes first and what it records',
+    'Describe the roles in AI governance, including the three lines model',
+    'Name the core policies (acceptable use, procurement, vendor risk) and the EU AI literacy duty',
+    'Explain what banking’s model risk management (SR 11-7 and its 2026 successor) contributes',
+    'Explain lifecycle gates and why AI agents add new governance problems',
+  ],
+  terms: [
+    ['AI inventory', 'A register of every AI system an organisation builds, buys or uses, with its owner, purpose and risk level', 'A row per system: “CV screener, vendor X, owner: Head of Recruitment, high-risk”'],
+    ['Three lines model', 'A way of splitting responsibility: the team that runs a system manages its risks, a separate function oversees, and internal audit checks both', 'Product team, risk and compliance, internal audit'],
+    ['Model risk management', 'Banking practice for controlling errors in models used for decisions, built on independent validation and effective challenge', 'US guidance SR 11-7 (2011), replaced by SR 26-2 (2026)'],
+    ['Effective challenge', 'Critical review of a model by people with the skill, independence and authority to force changes', 'A validator who can block a credit model going live'],
+    ['Lifecycle gate', 'A point in a project where specific reviews must be passed before it moves on', 'No deployment without a signed privacy review'],
+    ['Shadow AI', 'AI tools staff use for work without the organisation knowing', 'Pasting customer letters into a personal chatbot account'],
+    ['AI literacy', 'Enough understanding of AI among staff to use and oversee it sensibly; an EU AI Act duty since February 2025', 'Training loan officers on what a credit score can and cannot tell them'],
+  ],
+}
+
+The previous modules described what developers, standards bodies and lawmakers expect. This module asks what that looks like from the inside, in an organisation that mostly **uses** AI rather than building frontier models. That is where most AI governance work happens, and where most present-day harms arise ([harms today](#/learn/foundations/harms-today)).
+
+To keep it concrete, we follow one fictional company through this lesson and the next.
+
+**Tidewell** is a mid-sized consumer lender headquartered in Rotterdam with an office in New York. It has four AI projects: an in-house **credit-scoring model** that decides who gets a loan; a **CV-screening tool** bought from a vendor and used to rank job applicants in both cities; a **customer-support chatbot** built on a third-party language model; and a **coding agent** that engineers use with access to the code repository and cloud accounts. Staff also use public chatbots for drafting, some of it unknown to IT.
+
+## The idea in plain words
+
+Governance is deciding in advance **who** decides **what**, **when**, and leaving a record. Without it, the four projects get very different treatment depending on who happens to run them: the credit model is reviewed carefully because banks always have; the chatbot gets launched by marketing on a Friday; and nobody knows about the drafting.
+
+The minimum that works has five parts: know what you have (an inventory), give everything an owner, write a few rules everyone follows (policies), teach people enough to follow them (literacy), and build checkpoints into the way projects already run (gates), so that review happens automatically and in proportion to the risk.
+
+## Know what you have: the inventory
+
+Every governance programme starts with a list, because you cannot assess, monitor or report on systems you do not know exist. For each system Tidewell records its purpose, owner, whether it was built or bought, the model and data it uses, who is affected, its risk tier (including its [EU AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) category) and where its documentation lives.
+
+Building the list is harder than it sounds. AI arrives inside vendor products, as features switched on in software Tidewell already pays for, and through staff signing up for tools themselves. A short survey of teams plus a look at software spending and network traffic usually finds far more than expected. Shadow AI is better handled with an approved alternative than with a ban that people work around.
+
+## Who decides: roles
+
+- **The board** sets the risk appetite and is told about the highest-risk systems. In financial services, supervisors increasingly expect boards to understand material AI use.
+- **An AI governance committee** with risk, legal, privacy, security, engineering and business members approves high-risk projects, owns the policies and settles disputes.
+- **A named owner per system**, usually a business leader rather than an engineer, is accountable for its outcomes.
+
+Many organisations organise this with the [**three lines model**](https://www.theiia.org/en/content/position-papers/2020/the-iias-three-lines-model-an-update-of-the-three-lines-of-defense/) from internal auditing (the Institute of Internal Auditors updated it in 2020). The **first line**, the teams that build and run systems, manages their risks day to day. The **second line**, risk, compliance and privacy functions, sets standards and challenges the first. The **third line**, internal audit, independently checks that both are working. The point is not bureaucracy but **independence**: the people who want the system launched are not the only ones judging it.
+
+## Rules and skills: policies and literacy
+
+Three policies do most of the work:
+
+| policy | what it says | at Tidewell |
+| --- | --- | --- |
+| **acceptable use** | which AI tools staff may use, for what, and with what data | approved enterprise chatbot for drafting; no customer data in unapproved tools |
+| **procurement** | what to check before buying an AI product | the CV screener needed documentation, a bias audit and contract terms on data use |
+| **third-party and vendor risk** | how to manage suppliers over time | the chatbot’s model provider: data retention, model update notices, incident notification |
+
+**AI literacy.** Article 4 of the EU AI Act, in force since 2 February 2025, requires providers and deployers to address the AI literacy of their staff and others operating AI on their behalf. The [2026 Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) softened the wording from ensuring “a sufficient level” of literacy to taking measures that support it, but kept it as a duty on organisations. In practice it means role-specific training: loan officers learn what the credit score does and does not capture and when to override it; recruiters learn what the screener ranks on; engineers learn the coding agent’s failure modes.
+
+## Lessons from banking: model risk management
+
+Banks have governed decision models for decades. The US Federal Reserve and OCC guidance [**SR 11-7**](https://www.federalreserve.gov/boarddocs/srletters/2011/sr1107.htm) (2011) set the pattern, and its replacement [**SR 26-2**](https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm) (April 2026) keeps the core ideas in a more flexible, risk-based form: keep an inventory of models; validate each one independently before use and periodically after; document assumptions and limitations; and make sure validation is an **effective challenge**, done by people with the competence, independence and authority to force changes. Tidewell’s credit model already follows this practice. The governance programme’s job is largely to extend the same discipline to systems that never passed through the risk department, like the chatbot and the screener.
+
+Both versions cover models bought from vendors. What they leave open is newer. SR 26-2 puts generative and agentic AI outside its scope because they are novel and changing fast, so general-purpose models whose behaviour changes when the provider updates them, and systems that act rather than estimate, still lack an agreed method.
+
+## Agents add new problems
+
+The coding agent is not a model that produces a score. It **acts**: it runs commands, edits code, and could touch production systems with the credentials it holds. That raises questions classic model governance never asked:
+
+- **Permissions.** What can it reach? Least privilege, separate credentials for the agent, and no standing access to production.
+- **Logging.** Every tool call and its result recorded, so an incident can be reconstructed ([incidents](#/learn/frameworks/incidents-and-whistleblowers)).
+- **Approval.** Which actions need a human, and how to avoid approval fatigue ([safeguards and control](#/learn/safeguards/safeguards-and-control)).
+- **Accountability.** When an agent makes a change, who owns it? Tidewell’s rule: the engineer who launched the session.
+
+## See it
+
+<LifecycleGatesViz />
+
+<Callout type="try">
+1. Start with the credit model at the “test” gate. It triggers eleven reviews across all three lines, including AI Act documentation, because Tidewell is the provider of a high-risk system.
+2. Switch to the CV screener. Same risk profile, but bought: the AI Act documentation row disappears (that is the vendor’s job as provider) and a vendor risk review appears instead. Buying moves duties; it does not remove them.
+3. Switch to the coding agent. It triggers no bias or privacy reviews but a security review and action logging. Now drag it to “deploy” and see what must be in place first.
+4. Pick the support bot and switch on “informs decisions about people”, as if it started deciding who gets a payment holiday. Four more reviews appear. One answer to a triage question changes the whole path, which is why the triage at the start matters most.
+</Callout>
+
+<Callout type="plain">
+An organisation governs AI by listing every system it uses, giving each an accountable owner, writing a few clear policies, training staff, and putting review gates into the project lifecycle so that riskier systems get more scrutiny. Independent challenge, borrowed from how banks govern their models, keeps the people who want to launch from being the only ones who judge. Agents add questions about permissions, logging and who answers for their actions.
+</Callout>
+
+<Callout type="practice">
+Organisations that want an external stamp can certify their AI management system against [ISO/IEC 42001](https://www.iso.org/standard/42001) ([risk-management standards](#/learn/frameworks/risk-management-standards)); customers increasingly ask for it in procurement. The hardest part in practice is rarely the policy text. It is the inventory, keeping it current, and getting teams to come to the gates early rather than the week before launch.
+</Callout>
+
+<Callout type="think">
+“You join a 500-person company with no AI governance. What do you do in the first 90 days?” A strong answer: build the inventory first (survey, spending, traffic); triage by risk so effort goes to the few systems that decide things about people or act autonomously; name owners; publish a short acceptable-use policy with an approved tool, so shadow use has somewhere to go; set up a small committee; add one or two gates to existing processes rather than inventing new ones; and plan literacy training by role. Leave certification for later.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does the inventory come before everything else?
+
+<Answer>
+Every other activity (risk assessment, legal classification, monitoring, incident reporting, audit) needs to know which systems exist, who owns them and what they do. Systems missing from the list get no review at all, and AI often enters through vendor features and staff sign-ups that nobody registered.
+</Answer>
+</Question>
+
+<Question>
+In the three lines model, who does what for Tidewell’s credit model?
+
+<Answer>
+First line: the credit team that builds and runs the model manages its risks and monitors performance. Second line: model validation, risk and compliance independently challenge it, review bias and approve it. Third line: internal audit checks that the validation and monitoring actually happen as described.
+</Answer>
+</Question>
+
+<Question>
+Tidewell buys the CV screener rather than building it. Which duties move to the vendor, and which stay with Tidewell?
+
+<Answer>
+As provider, the vendor carries the AI Act’s provider duties: risk management, technical documentation, conformity assessment and information for deployers. Tidewell, as deployer, must use it as instructed, assign human oversight, monitor it, keep logs, inform affected people where required, and carry out its own vendor review and bias assessment. In New York, the bias audit duty under [Local Law 144](https://www.nyc.gov/site/dca/about/automated-employment-decision-tools.page) falls on the employer.
+</Answer>
+</Question>
+
+<Question>
+Name two things banking’s model risk guidance offers AI governance and one thing it does not cover.
+
+<Answer>
+Offers: a model inventory, independent validation before and after deployment, documentation of limitations, and the idea of effective challenge. Does not cover: generative and agentic AI, which SR 26-2 (2026) leaves out of scope, so general-purpose models that change when the provider updates them and agents that take actions need extra controls.
+</Answer>
+</Question>

@@ -1,0 +1,125 @@
+import { FederalLeversViz } from '../../viz/us/FederalLeversViz'
+
+export const meta = {
+  title: 'Federal policy',
+  summary:
+    'The United States has no comprehensive federal AI law. Policy runs through executive orders that each president can reverse, agency guidance, government purchasing, laws that already exist, and export controls on chips. How those levers work, what the 2023 order did, and what the 2025 AI Action Plan changed.',
+  goals: [
+    'Explain what an executive order can and cannot do, and why US AI policy changes sharply between administrations',
+    'Describe EO 14110 (2023), its revocation in January 2025, and the aims of the July 2025 AI Action Plan',
+    'Describe the roles of NIST, CAISSI and OMB in federal AI policy',
+    'Give examples of existing federal laws that already apply to AI, and name the main federal AI statute so far',
+    'Rank federal levers by how binding they are, how far they reach and how easily they are undone',
+  ],
+  terms: [
+    ['Executive order (EO)', 'A written directive from the president to the federal government; it binds agencies but can only reach private parties through powers Congress already gave', 'EO 14110 (2023), revoked in January 2025'],
+    ['Statute', 'A law passed by both houses of Congress and signed by the president (or passed over a veto); only another statute can repeal it', 'The TAKE IT DOWN Act (2025)'],
+    ['Agency rule', 'A binding regulation an agency issues under authority from a statute, usually after public notice and comment', 'Commerce Department export-control rules on AI chips'],
+    ['OMB', 'The Office of Management and Budget, part of the White House, which sets rules for how federal agencies operate, including how they use and buy AI', 'Memos M-25-21 and M-25-22 (April 2025)'],
+    ['NIST', 'The National Institute of Standards and Technology, a Commerce Department agency that writes voluntary technical standards and guidance', 'The AI Risk Management Framework (2023)'],
+    ['CAISSI', 'The Center for Advancing Innovation and Standards for Super Intelligence at NIST, called the US AI Safety Institute until 2025 and then CAISI; tests frontier models with developers’ agreement', 'Evaluations of models’ cyber and biological capabilities'],
+    ['Defense Production Act', 'A 1950 law giving the president powers over industry for national defence, which EO 14110 used to require reports from AI developers', 'Reports on models trained above 10^26 operations'],
+  ],
+}
+
+If you come from the EU, the first surprise about US AI policy is that there is no AI Act. As of late 2026, Congress has passed no comprehensive AI law. Federal policy instead runs through a mix of presidential orders, agency guidance, the government’s own purchasing, laws written long before AI, and export controls on chips. The second surprise is how fast it changes: much of it can be reversed by the next president on their first day.
+
+## The idea in plain words
+
+The US federal government has three branches. **Congress** writes laws. The **president** runs the executive branch: the departments and agencies that carry out those laws. The **courts** decide what the laws mean and whether they are constitutional. An agency can only make binding rules for companies and citizens if a law from Congress gave it that power.
+
+An **executive order** is the president’s instruction to the executive branch. It can tell agencies what to prioritise, how to use the powers they already have, and how to run their own operations. It cannot create new duties for private companies out of nothing, cannot override a statute, and can be revoked by the next president with another order. So a policy built on executive orders is fast to make and fast to undo; a policy built on statute is slow to make and slow to undo. Most US AI policy so far is of the first kind.
+
+## From the 2023 order to the 2025 Action Plan
+
+[**EO 14110 (October 2023).**](https://www.federalregister.gov/documents/2023/11/01/2023-24283/safe-secure-and-trustworthy-development-and-use-of-artificial-intelligence) President Biden’s order on “safe, secure, and trustworthy” AI was the most ambitious federal AI action to date. Its best-known provision used the **Defense Production Act** to require developers of models trained with more than $10^{26}$ operations to report their training plans, security measures and red-teaming results to the government. It also asked NIST to develop testing guidance and set up the **US AI Safety Institute**, and told dozens of agencies to address AI in their own areas, from civil rights to healthcare. It followed [**voluntary commitments**](https://bidenwhitehouse.archives.gov/briefing-room/statements-releases/2023/07/21/fact-sheet-biden-harris-administration-secures-voluntary-commitments-from-leading-artificial-intelligence-companies-to-manage-the-risks-posed-by-ai/) made at the White House in July 2023 by seven, later fifteen, companies.
+
+**Revocation (January 2025).** On taking office, President Trump revoked EO 14110. His administration argued that the order burdened developers and slowed American innovation; [a new order](https://www.federalregister.gov/documents/2025/01/31/2025-02172/removing-barriers-to-american-leadership-in-artificial-intelligence) directed officials to write an action plan to sustain US “AI dominance”.
+
+[**America’s AI Action Plan (July 2025)**](https://www.whitehouse.gov/wp-content/uploads/2025/07/Americas-AI-Action-Plan.pdf) has three pillars: **accelerate innovation** (remove regulatory barriers, support open models, use AI in government), **build American AI infrastructure** (data centres, energy, chip manufacturing, a skilled workforce) and **lead in international diplomacy and security** (export the US AI stack to allies, tighten controls on adversaries, evaluate frontier models for national-security risks). It was released with orders on data-centre permitting, AI exports and the procurement of language models by federal agencies.
+
+The two administrations’ stated aims differ in emphasis. The 2023 order stressed managing risks, including to safety, civil rights and workers, while promoting innovation. The 2025 plan stresses winning a technology race, especially with China, and treats excessive regulation as the main risk to US leadership, while keeping national-security testing of frontier models. Both supported NIST’s technical work and controls on chip exports to China.
+
+[**EO 14409 (June 2026)**](https://www.federalregister.gov/documents/2026/06/05/2026-11415/promoting-advanced-artificial-intelligence-innovation-and-security) asked agencies to design a **voluntary** framework in which developers give the government access to their most cyber-capable models for up to 30 days before releasing them to other trusted partners. The order says that nothing in it authorises a licence or approval requirement. The text of the framework had not been made public by November 2026.
+
+[**EO 14434 (September 2026)**](https://www.federalregister.gov/documents/2026/10/02/2026-20321/inaugurating-the-era-of-super-intelligence) changed the words. It tells federal agencies to write “Super Intelligence” or “SI” instead of “artificial intelligence” or “AI” in their communications. The order defines the new term as the same technologies that the law calls artificial intelligence, so a federal document about “SI” is about ordinary AI too.
+
+## The agencies that matter
+
+| body | what it does for AI |
+| --- | --- |
+| **NIST** | voluntary standards; the [AI Risk Management Framework](https://doi.org/10.6028/NIST.AI.100-1) (2023) and its [Generative AI Profile](https://doi.org/10.6028/NIST.AI.600-1) (2024), with [a draft version 2.0](https://www.nist.gov/itl/si-risk-management-framework) from December 2026, covered in [risk-management standards](#/learn/frameworks/risk-management-standards) |
+| [**CAISSI**](https://www.nist.gov/caissi) | the Center for Advancing Innovation and Standards for Super Intelligence; it was the AI Safety Institute until 2025 and then the Center for AI Standards and Innovation (CAISI); tests frontier models before and after release under voluntary agreements, with a focus on cyber, biological and other national-security risks, and evaluates foreign models |
+| **OMB** | rules for federal agencies’ own use and purchase of AI: memos [M-25-21](https://www.whitehouse.gov/wp-content/uploads/2025/02/M-25-21-Accelerating-Federal-Use-of-AI-through-Innovation-Governance-and-Public-Trust.pdf) and [M-25-22](https://www.whitehouse.gov/wp-content/uploads/2025/02/M-25-22-Driving-Efficient-Acquisition-of-Artificial-Intelligence-in-Government.pdf) (April 2025) replaced the 2024 versions and require chief AI officers, AI inventories and minimum risk practices for “high-impact” uses |
+| **Commerce (BIS)** | export controls on advanced chips, chipmaking tools and, at times, model weights; see [compute and export controls](#/learn/global/compute-and-export-controls) |
+
+## Existing law still applies
+
+No AI law does not mean no law. Agencies have said repeatedly that there is no AI exemption from the laws they enforce:
+
+- **Consumer protection.** The Federal Trade Commission can act against unfair or deceptive practices, including false claims about what an AI product does. In 2023 it [banned Rite Aid](https://www.ftc.gov/news-events/news/press-releases/2023/12/rite-aid-banned-using-ai-facial-recognition-after-ftc-says-retailer-deployed-technology-without) from using facial recognition for surveillance for five years after the system falsely flagged customers as shoplifters.
+- **Civil rights.** Anti-discrimination law in employment, housing and credit applies whether a person or an algorithm makes the decision; lenders must still tell applicants the specific reasons for a denial.
+- **Product safety.** The Food and Drug Administration reviews AI-enabled medical devices like other devices and has authorised [more than a thousand](https://www.fda.gov/medical-devices/super-intelligence-enabled-medical-devices/list-super-intelligence-enabled-medical-devices); product-liability lawsuits apply to AI products too.
+
+The main federal statute aimed at an AI harm so far is the [**TAKE IT DOWN Act**](https://www.congress.gov/119/plaws/publ12/PLAW-119publ12.htm) (May 2025). It makes it a federal crime to knowingly publish non-consensual intimate images, explicitly including AI-generated “digital forgeries”, and requires platforms to remove such images within 48 hours of a valid request, with platform duties applying from May 2026. It passed with broad support from both parties.
+
+## Export controls: the hardest lever
+
+The strongest binding federal AI measure is not about how AI behaves but about who can build it. Since October 2022, [Commerce Department rules](https://www.federalregister.gov/documents/2022/10/13/2022-21658/implementation-of-additional-export-controls-certain-advanced-computing-and-semiconductor) restrict the export of advanced AI chips and chipmaking equipment to China and some other countries, with major updates in 2023 and 2024. A planned worldwide licensing system, the [AI Diffusion rule](https://www.federalregister.gov/documents/2025/01/15/2025-00636/framework-for-artificial-intelligence-diffusion), was dropped in May 2025, and in January 2026 sales of H200-class chips to China moved to [case-by-case licensing](https://www.federalregister.gov/documents/2026/01/15/2026-00789/revision-to-license-review-policy-for-advanced-computing-commodities). In November 2026 [a new rule](https://www.federalregister.gov/documents/2026/11/19/2026-23529/addressing-remote-access-to-advanced-semiconductors) reached overseas data centres that supply large amounts of compute to companies headquartered in China and some other countries, and in December 2026 Congress passed [a bill](https://www.govinfo.gov/app/details/BILLS-119s6088enr) that would write many of these controls into statute. It was not yet law on 29 December 2026. These rules bind companies worldwide and rest on a statute, so they are much harder to ignore than guidance.
+
+## See it
+
+<FederalLeversViz />
+
+<Callout type="try">
+1. Click **executive order**: binding, but mainly on the government itself. EO 14110 reached developers only because the Defense Production Act already gave the president that power.
+2. Switch the colour to **what undoes it**. Count the levers that the next president can reverse alone: most of them.
+3. Compare **voluntary standards** with **existing law**: one reaches almost everyone but binds no one; the other binds, but was written for older technology and is applied case by case.
+4. Find the only levers in the top-right corner. Why are they the ones that require Congress, or an agency acting on a statute?
+</Callout>
+
+<Callout type="plain">
+The US has no general AI law. Presidents set direction through executive orders, which bind federal agencies and can be reversed by the next president. Biden’s 2023 order focused on managing risks and required reports from the largest developers; Trump revoked it in 2025 and replaced it with an Action Plan focused on innovation, infrastructure and competing with China. Existing laws on consumer protection, discrimination and product safety still apply to AI, the TAKE IT DOWN Act targets AI-generated intimate images, and chip export controls are the strongest binding tool.
+</Callout>
+
+<Callout type="now">
+As of late December 2026: no comprehensive federal AI statute; the AI Action Plan guides federal policy; CAISSI (until autumn 2026 CAISI) tests frontier models under voluntary agreements; EO 14409 adds voluntary early access for the government; OMB’s April 2025 memos govern agencies’ own use of AI; the TAKE IT DOWN Act’s removal duties apply. The federal government is also challenging state AI laws and has asked Congress for a national framework that would override them, the subject of [state laws and preemption](#/learn/us/state-laws-and-preemption).
+</Callout>
+
+<Callout type="debate">
+Should the US rely on existing law and voluntary standards rather than a new AI statute? **For:** AI is a general-purpose technology already covered by sector laws and regulators who know their fields; a broad statute written now would freeze immature ideas, burden start-ups and could slow the US relative to China; voluntary standards can move as fast as the technology. **Against:** existing laws were not designed for risks like model misuse or loss of control, enforcement after harm is slow, voluntary commitments can be dropped when they become costly, and policy that changes with each administration gives companies and the public little certainty.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why could EO 14110 require AI developers to report on their models, while an executive order generally cannot impose new duties on private companies?
+
+<Answer>
+An executive order directs the executive branch; it can reach private parties only by using powers that Congress has already granted by statute. EO 14110 relied on the Defense Production Act, which gives the president powers over industry for national defence, to require the reports. Without such a statute it could only have asked.
+</Answer>
+</Question>
+
+<Question>
+Name three federal levers on AI and, for each, who can undo it.
+
+<Answer>
+For example: an executive order (the next president), OMB guidance for agencies (the next administration), an agency regulation such as export controls (the agency through new rulemaking, or a court), a statute such as the TAKE IT DOWN Act (only Congress), voluntary standards and commitments (the companies themselves, at any time).
+</Answer>
+</Question>
+
+<Question>
+A company advertises that its AI hiring tool is “bias-free”, and it screens out older applicants. Which existing federal laws could apply, even without an AI law?
+
+<Answer>
+Anti-discrimination law in employment (age and other protected traits) applies to the employer’s decisions whether or not a tool made them. The FTC Act prohibits deceptive claims, so an unsupported “bias-free” claim could be a deceptive practice by the vendor. State and local laws may add duties, such as New York City’s bias-audit law.
+</Answer>
+</Question>
+
+<Question>
+What is the main difference in emphasis between EO 14110 and the 2025 AI Action Plan, and what did they have in common?
+
+<Answer>
+EO 14110 emphasised managing risks across safety, security, civil rights and labour while promoting innovation, including mandatory reporting for the largest models. The Action Plan emphasises removing barriers to innovation, building infrastructure and leading internationally, and treats over-regulation as the main risk. Both supported NIST’s standards and evaluation work and export controls on advanced chips to China.
+</Answer>
+</Question>

@@ -1,0 +1,160 @@
+import { ServePlannerViz } from '../../viz/interview/ServePlannerViz'
+
+export const meta = {
+  title: 'Design: serve a 70B model',
+  summary: '“Design a service that serves a 70B chat model to many users.” A complete answer, step by step, from requirements to GPU count, cost and failure modes.',
+  goals: [
+    'Turn a vague serving prompt into concrete requirements: traffic, lengths, latency targets, budget',
+    'Size memory, choose a parallelism layout and estimate per-replica throughput by hand',
+    'Size a fleet from separate prefill and decode demand, and show how optimizations shrink it',
+    'Name the scheduling features, metrics and failure modes a production design must cover',
+  ],
+  notation: [
+    ['\\lambda', 'lambda', 'Arrival rate of requests per second'],
+    ['n_{\\text{in}},\\ n_{\\text{out}}', 'n in, n out', 'Average input and output tokens per request'],
+    ['T_{\\text{tp}}', 'T T P', 'Tensor-parallel degree: GPUs per replica'],
+    ['R', 'R', 'Number of replicas'],
+    ['L = \\lambda W', 'Little’s law', 'Concurrent requests equal arrival rate times time in the system'],
+  ],
+}
+
+This is a system design question about inference. It has no single right number. Show that you can turn requirements into memory, bandwidth and FLOPs, make defensible choices, and know which knobs move which number. Here is one complete walk-through, with every step linked to the lesson behind it.
+
+## 1. Pin down the requirements
+
+Ask before you compute. A good set of questions, with the answers we will assume:
+
+| question | assumption |
+| --- | --- |
+| Which model? | 70B dense, GQA with 8 KV heads ([counting parameters](#/learn/napkin-math/counting-parameters)) |
+| Traffic? | 20 requests/s at peak |
+| Lengths? | 3,000 input tokens, 500 output tokens on average; context capped at 4k |
+| Latency? | p99 time to first token under 1 s, time per output token under 50 ms ([latency metrics](#/learn/serving/latency-metrics)) |
+| Quality constraints? | FP8 is acceptable, INT4 needs evaluation |
+| Hardware? | H100 80 GB nodes, 8 GPUs per node with NVLink |
+
+Also ask what the traffic looks like: a chat product resends conversation history, so [prefix caching](#/learn/inference/prefix-caching) will matter.
+
+## 2. Memory: how many GPUs per replica?
+
+- **Weights**: $70.6 \times 10^9 \times 2$ bytes = 141 GB in BF16, 71 GB in FP8 ([counting memory](#/learn/napkin-math/counting-memory)).
+- **KV cache**: $2 \times 80 \times 8 \times 128 \times 2 = 328$ KB per token, so 1.34 GB for a 4k context ([KV cache](#/learn/inference/kv-cache)).
+- **Headroom**: keep about 10% for activations, CUDA graphs and fragmentation.
+
+BF16 weights do not fit on one 80 GB GPU, and two GPUs would leave room for only two 4k-token sequences. Four H100s give $4 \times 72 = 288$ GB usable: 141 GB of weights plus 147 GB of cache, enough for about 109 concurrent 4k-token sequences.
+
+## 3. Parallelism: how to split it
+
+Use **tensor parallelism across 4 GPUs inside one node** ([tensor parallelism](#/learn/distributed/tensor-parallelism)). Each GPU holds a quarter of every layer, and all four read their shards at once, so decode bandwidth adds up. TP needs two all-reduces per layer, which is fine on NVLink ([interconnects](#/learn/gpus/interconnects)) and painful across nodes. Avoid pipeline parallelism for latency-sensitive serving: it adds per-token hops without adding bandwidth per token. Scale out by adding **independent replicas** behind a router.
+
+## 4. Throughput of one replica
+
+Decode is memory-bound ([prefill and decode](#/learn/inference/prefill-and-decode)). Each step reads the weights plus the batch's KV cache. At a batch of 64 sequences with 4k contexts, the replica reads $141 + 64 \times 1.34 \approx 227$ GB per step, spread over 4 GPUs at 3.35 TB/s each. Assume 70% of peak bandwidth, which has been measured for a smaller model on one GPU:
+
+$$
+t_{\text{step}} \approx \frac{227 \text{ GB}}{4 \times 3.35 \text{ TB/s} \times 0.7} \approx 24 \text{ ms}
+$$
+
+That meets the 50 ms TPOT target. It is optimistic for a model split over several GPUs, where [one study](https://arxiv.org/abs/2602.18568) measured only 32%. At half of the assumed bandwidth the step would take 48 ms and the margin would be gone, so benchmark this number first. At 70% the replica gives $64 / 0.024 \approx 2{,}640$ output tokens/s per replica.
+
+Prefill is compute-bound. At 50% of peak, a replica prefills $4 \times 989 \times 10^{12} \times 0.5 / (2 \times 70.6 \times 10^9) \approx 14{,}000$ tokens/s. A 3,000-token prompt takes about 0.21 s, well inside the 1 s TTFT target.
+
+## 5. Fleet size
+
+Split demand into the two phases:
+
+- **Prefill**: $20 \times 3000 = 60{,}000$ tokens/s, or $60000 / 14000 \approx 4.3$ replicas' worth of compute.
+- **Decode**: $20 \times 500 = 10{,}000$ tokens/s, or $10000 / 2640 \approx 3.8$ replicas' worth.
+
+Together about 8 replicas fully busy. Add 30% headroom for bursts and p99 latency: **11 replicas, 44 H100s**. Now apply the optimizations and redo the math:
+
+| change | prefill replicas | decode replicas | total with headroom |
+| --- | --- | --- | --- |
+| BF16, no cache | 4.3 | 3.8 | 11 replicas = 44 GPUs |
+| FP8 weights and activations ([quantization](#/learn/compression/llm-quantization)) | 2.1 | 2.6 | 7 replicas = 28 GPUs |
+| + prefix cache covers 50% of input tokens | 1.1 | 2.6 | 5 replicas = 20 GPUs |
+
+The two cheapest changes more than halve the fleet. This table is the moment in the interview where you show judgment.
+
+**Sanity check with [Little's law](https://doi.org/10.1287/opre.9.3.383).** Prefill and decode share the GPUs, so tokens arrive more slowly than the decode step alone suggests. In the last row prefill takes $1.1/5 \approx 21\%$ of the time, which stretches 17 ms per token to about 21 ms. Each request then lives about $0.2 + 500 \times 0.021 \approx 10.7$ s, so about $20 \times 10.7 \approx 215$ requests are in flight. Across 5 replicas that is 43 each, below the 64-sequence batch we assumed, so the step time is conservative. In the BF16 fleet prefill takes $4.3/11 \approx 39\%$, and 24 ms becomes about 40 ms, much closer to the 50 ms target.
+
+## 6. Cost
+
+At \$2.50 per GPU-hour, 20 GPUs cost \$50 per hour. They produce $10{,}000 \times 3600 = 36$ M output tokens per hour at peak, about \$1.40 per million output tokens, before counting the input tokens they also process. Average load is below peak, so autoscaling down at night matters as much as any kernel ([cost per token](#/learn/serving/cost-per-token)).
+
+## Try your own numbers
+
+<ServePlannerViz />
+
+<Callout type="try">
+1. With BF16 on 4 H100s at 4k context and 64 sequences, TPOT is about 24 ms and the replica produces about 2,600 tokens/s for about \$1.05 per million.
+2. Set TP to 1. The weights alone overflow the GPU. Set TP to 2: the model fits, but the KV cache cannot hold 64 sequences.
+3. Back at TP 4, switch to FP8. Weights halve, maximum sequences rise to about 160, and TPOT falls to about 17 ms.
+4. Raise the context to 32k. About 20 users now fill the cache: long-context tiers need their own capacity plan.
+5. Switch to B200 at TP 2 with FP8. Fewer, bigger GPUs can match four H100s.
+</Callout>
+
+## 7. The serving stack
+
+Name the features and why each is there:
+
+- [Continuous batching](#/learn/inference/batching) with **chunked prefill**, so long prompts do not stall streams.
+- [Paged attention](#/learn/inference/paged-attention) to pack the KV cache.
+- [Prefix caching](#/learn/inference/prefix-caching) plus [prefix-aware routing](#/learn/serving/routing-and-autoscaling) to keep history hits on the same replica.
+- [Speculative decoding](#/learn/inference/speculative-decoding) for low-traffic hours when batches are small and latency matters most.
+- If prefill and decode interfere at scale, [disaggregate](#/learn/serving/disaggregated-serving) them into separate pools.
+
+## 8. Operations and failure modes
+
+- **Metrics**: p50/p99 TTFT and TPOT, queue depth, KV-cache utilization, preemptions, tokens/s per GPU, error rate.
+- **Overload**: admission control and load shedding at the router; reject or queue rather than let the KV cache thrash.
+- **Long prompts**: enforce context limits, or route them to a long-context pool.
+- **GPU or node failure**: a replica is one failure domain; health-check and drain it, and keep N+1 capacity.
+- **Cold starts**: getting a GPU, loading up to 141 GB of weights and warming up takes minutes, so keep warm spare replicas and scale on queue depth before it hurts ([routing and autoscaling](#/learn/serving/routing-and-autoscaling)).
+- **Rollouts**: canary new model versions on one replica and compare quality and latency before shifting traffic.
+
+<Callout type="plain">
+Find how many GPUs one copy of the model needs, how fast one copy can read and write tokens, how many copies the traffic needs, and then cut that number down with caching and smaller numbers. Everything else is making sure it degrades gracefully.
+</Callout>
+
+<Callout type="interview">
+Structure beats precision. Say your assumptions out loud, write the four core numbers on the board (weights, KV per token, step time, prefill rate), and keep a running table as you change one thing at a time. When challenged on a number, say which direction it would move the fleet size. Do not jump to "use vLLM on 8 GPUs" without the arithmetic, and do not stop before you reach operations.
+</Callout>
+
+<Callout type="prod">
+Real deployments run a benchmark sweep before trusting any of this: replay a recorded traffic trace at increasing rates and find the highest rate that still meets the p99 targets (the [goodput](https://arxiv.org/abs/2401.09670)). The napkin math tells you where to start the sweep and what to expect.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why not serve the BF16 model on 2 H100s per replica to halve the GPU count per replica?
+
+<Answer>
+Weights take 141 GB of the 144 GB usable on two GPUs, leaving about 3 GB of KV cache: two 4k-token sequences. Throughput per replica collapses, so you need many more replicas, and total GPUs go up, not down. Bandwidth per replica also halves, so TPOT rises.
+</Answer>
+</Question>
+
+<Question>
+Traffic doubles to 40 requests/s with the same lengths. In the FP8 + cache configuration, how many GPUs do you need?
+
+<Answer>
+Demand doubles in both phases: $2 \times (1.1 + 2.6) = 7.4$ replicas busy, about 10 with headroom, so 40 H100s. Batches also get fuller, which raises per-replica decode throughput a bit, so this is slightly pessimistic.
+</Answer>
+</Question>
+
+<Question>
+Average output length grows from 500 to 2,000 tokens. Which part of the fleet grows, and what else changes?
+
+<Answer>
+Decode demand quadruples to 40,000 tokens/s, about 10.4 replicas in FP8; prefill is unchanged. Requests also stay in the system 4× longer, so concurrency rises to roughly 700 sequences, and the KV cache (which now holds contexts up to 5k) becomes a constraint as well.
+</Answer>
+</Question>
+
+<Question>
+The p99 TTFT target is missed at peak even though average GPU utilization looks fine. What do you check first?
+
+<Answer>
+Queueing and interference, not raw capacity: queue depth at the router, whether long prompts are prefilled in one piece and block others (enable or shrink chunked prefill), whether the router balances by load and prefix rather than round-robin, and whether the KV cache is full so new requests wait for memory. Disaggregating prefill from decode is the structural fix if interference persists.
+</Answer>
+</Question>

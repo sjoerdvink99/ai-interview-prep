@@ -1,0 +1,163 @@
+import { AnswerScaleViz } from '../../viz/resources/AnswerScaleViz'
+import { QueryEnergyViz } from '../../viz/resources/QueryEnergyViz'
+import { Flow } from '@core/viz/Flow'
+
+export const meta = {
+  title: 'Energy per query',
+  summary: 'How much electricity one chatbot answer uses, worked out from the power of a server and the text it produces. Busy servers make answers cheap, and long answers are not.',
+  goals: [
+    'Work out the energy of one answer from server power, speed and PUE',
+    'Explain why serving many people at once lowers the energy of each answer',
+    'Say what a published figure counts and what it leaves out',
+    'Compare one answer with a lamp, a phone and a kettle',
+  ],
+  terms: [
+    ['Query', 'One question or request that you send to an AI model.', 'Asking a chatbot for a recipe'],
+    ['Token', 'A small piece of text, often a short word or a part of a word. A model reads and writes in tokens.', 'An answer of 500 tokens is a bit under one page'],
+    ['Joule (J)', 'A small unit of energy. One watt for one second. 3,600 joules make 1 Wh.', 'A 10 W lamp uses 10 J every second'],
+    ['Inference', 'Using a finished model to answer questions.', 'Every chatbot reply'],
+    ['Batch', 'A group of requests that a server handles together.', 'A bus with many passengers instead of one'],
+    ['Median', 'The middle value. Half of the cases are lower and half are higher.', 'Half of Gemini text prompts use less than 0.24 Wh'],
+  ],
+  notation: [
+    ['P', 'P', 'Power of the server in watts'],
+    ['\\text{PUE}', 'P U E', 'Total energy of the building divided by the energy of its computers'],
+    ['s', 's', 'Speed of the server in tokens per second, for all users together'],
+    ['n', 'n', 'Number of tokens in the answer'],
+    ['E = \\frac{P \\times \\text{PUE}}{s} \\times n', 'E equals P times PUE divided by s, times n', 'Energy of one answer in joules'],
+  ],
+}
+
+How much electricity does one question to a chatbot use? Published answers differ by a factor of a hundred. Most of that gap comes from people who count different things. In this lesson you build the number yourself, so you can see what drives it.
+
+## The idea in plain words
+
+Think of a city bus. The engine burns about the same fuel with one passenger or with fifty. To get the fuel per passenger, you divide by the number of people on board.
+
+An AI server works the same way. A question you send is a **query**. The model writes its answer in **tokens**, small pieces of text that are often a short word or a part of a word. The server writes answers for many people at once. Divide its power by the tokens it writes each second, and you know the energy of one token. Multiply by the length of the answer, and you know the energy of one query.
+
+One typical text answer is small next to things you do at home.
+
+<AnswerScaleViz />
+
+<Callout type="try">
+
+1. Start with the lamp. One hour of light equals about 42 text answers.
+2. Pick the phone. One full charge equals about 63 answers.
+3. Pick the kettle. Boiling one liter of water equals about 417 answers.
+
+</Callout>
+
+## From server power to one answer
+
+You know watts and watt-hours from [the basics](#/learn/basics/electricity-from-scratch). Here you also need a smaller unit. One **joule** (J) is one watt for one second, so 3,600 J make 1 Wh.
+
+The energy of one answer is the power of the server and its building, divided by the speed, times the length of the answer.
+
+$$
+E = \frac{P \times \text{PUE}}{s} \times n
+$$
+
+$P$ is the power of the server in watts. [PUE](#/learn/datacenters/pue-and-efficiency) adds the cooling and other overhead of the building. $s$ is the number of tokens per second for all users together, and $n$ is the number of tokens in your answer.
+
+<Callout type="example">
+
+A large model runs on a server with eight H100 GPUs. The speed and the PUE are assumptions for this example.
+
+- NVIDIA rates such a server at [10.2 kW at most](https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html). That is about five kettles.
+- With a PUE of 1.2, the building draws 10.2 × 1.2 ≈ 12.2 kW for it.
+- The server writes 10,000 tokens per second for all its users. One token costs 12,240 / 10,000 ≈ **1.2 J**.
+- An answer of 500 tokens costs 500 × 1.2 ≈ 612 J. That is 612 / 3,600 ≈ **0.17 Wh**.
+
+A 10 W lamp uses that much in one minute. Real servers often draw less than their rating, so this is a careful estimate on the high side.
+
+</Callout>
+
+<QueryEnergyViz />
+
+<Callout type="try">
+
+1. Leave everything as it is. Your answer costs 0.17 Wh, right next to one minute of lamp light.
+2. Lower the speed to 400 tokens per second, as if only a few people use the server. The answer now costs 4.3 Wh, which is 25 times more.
+3. Set the speed back to 10,000 and the answer to 10,000 tokens. It costs 3.4 Wh. Twenty times the length is twenty times the energy.
+4. Go back to 500 tokens. Set the power to 120 kW, a full rack of newer GPUs, and the speed to 40,000. The answer costs 0.50 Wh. A stronger machine only saves energy when its speed grows more than its power.
+
+</Callout>
+
+## Why busy servers are efficient
+
+Using a finished model to answer questions is called **inference**. During inference, the server handles requests in a group, called a **batch**. For every step it must read the whole model from memory once. Everyone in the batch shares that work.
+
+A server that helps one person at a time might write 40 tokens per second, at nearly the same power. Against 10,000 tokens per second, each token then costs up to 250 times more energy. The energy of an answer says more about how busy the server is than about the size of the chip.
+
+If you want the details, the AI systems course has an optional lesson on [batching](/courses/ai-systems/#/learn/inference/batching).
+
+## What a published number counts
+
+In August 2025 Google [published a measurement](https://arxiv.org/abs/2508.15734) of its Gemini assistant. In May 2025 the **median** text prompt, the one in the middle, used 0.24 Wh. It also caused 0.03 g of greenhouse gas and used 0.26 mL of water, about five drops. Click through to see where the energy goes.
+
+<Flow
+  nodes={[
+    { name: 'AI chips', value: '0.14 Wh', color: 'var(--c4)', detail: 'The chips that run the model. This is a bit more than half of the total.' },
+    { name: 'Rest of server', value: '0.06 Wh', color: 'var(--c1)', detail: 'The ordinary processor and the memory that feed the AI chips.' },
+    { name: 'Idle machines', value: '0.02 Wh', color: 'var(--c2)', detail: 'Machines that stay switched on and wait for busy moments.' },
+    { name: 'Building', value: '0.02 Wh', color: 'var(--c6)', detail: 'Cooling and power losses, the overhead that PUE measures.' },
+  ]}
+  caption="The parts of one median Gemini text prompt in May 2025. Together they make 0.24 Wh."
+/>
+
+A narrower count that looks only at busy AI chips and the servers around them gives 0.10 Wh, less than half. The figure leaves out the training of the model, the network between you and the data center, and your own device. Google measured this itself, and it did not say how many tokens the median prompt has.
+
+<Callout type="warn">
+
+**Using one number for every kind of request.** The 0.24 Wh is for a middle-sized text prompt. Half of the prompts use more. A long reasoning answer, a picture or a video can use many times more. Ask which kind of request a number describes.
+
+</Callout>
+
+<Callout type="field">
+
+Google reports that the energy of its median prompt fell 33 times between May 2024 and May 2025. Its share of the building is small because its data centers have an average PUE of 1.09. You can check vendors against open measurements, such as the [ML.ENERGY leaderboard](https://ml.energy/leaderboard/), which measures open models on known hardware.
+
+</Callout>
+
+One answer is small. The large totals in the news come from volume, from longer tasks, and from pictures and video. The [grid lesson](#/learn/resources/the-grid) goes from one answer to whole countries.
+
+<Callout type="plain">
+
+The energy of an answer is the power of the server divided by its speed, times the length of the answer. A typical text answer uses a fraction of a watt-hour. Busy servers and short answers keep it low.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A GPU draws 500 W for 3 minutes. How much energy is that in joules and in watt-hours?
+
+<Answer>
+500 × 180 = 90,000 J. Divide by 3,600 and you get 25 Wh.
+</Answer>
+</Question>
+
+<Question>
+A 120 kW rack in a building with a PUE of 1.1 writes 50,000 tokens per second. What does an answer of 1,000 tokens cost?
+
+<Answer>
+120,000 × 1.1 / 50,000 = 2.64 J per token. A thousand tokens cost 2,640 J, or about 0.73 Wh.
+</Answer>
+</Question>
+
+<Question>
+Two honest studies report energy per query that differs by ten times. How can that be?
+
+<Answer>
+They may count different things, such as only the chips or the whole building with idle machines. They may use different hardware, or a server with one user instead of many. They may also measure different questions, such as short text or long reasoning.
+</Answer>
+</Question>
+
+<Question>
+A service handles one billion prompts a day at 0.24 Wh each. What is its average power?
+
+<Answer>
+One billion times 0.24 Wh is 240 MWh a day. Divided by 24 hours, that is 10 MW, a modest data center.
+</Answer>
+</Question>

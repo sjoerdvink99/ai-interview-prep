@@ -1,0 +1,124 @@
+import { EffectiveComputeViz } from '../../viz/global/EffectiveComputeViz'
+
+export const meta = {
+  title: 'Compute and export controls',
+  summary:
+    'Why the chips and data centres that train AI are the most governable part of it, how the US has used export controls on chips and chipmaking tools since 2022, where they leak (smuggling, cloud access, policy reversals), and why compute thresholds in law slowly lose their bite as algorithms get more efficient.',
+  goals: [
+    'Explain the four properties that make compute governable',
+    'Outline the US export controls from 2022 to 2026, including the rescinded AI Diffusion rule, the H20 and H200 decisions and the rules on remote access',
+    'Name three ways controls leak, and the tools proposed to close them (cloud know-your-customer, hardware-enabled mechanisms)',
+    'Calculate how long it takes algorithmic efficiency gains to bring a capability below a fixed compute threshold',
+  ],
+  terms: [
+    ['Compute', 'The processing power used to train and run AI models, usually measured in operations (FLOP) and supplied by specialised chips', 'A training run of 10^25 FLOP on tens of thousands of GPUs'],
+    ['Export control', 'A government rule that requires a licence to sell certain goods or technology abroad, or forbids it', 'US licences for advanced AI chips sold to China'],
+    ['Entity List', 'A US list of foreign companies and organisations that need a licence for most US-origin exports', 'Chinese chipmakers added in 2024'],
+    ['Algorithmic efficiency', 'How much less compute a newer method needs to reach the same performance', 'Same benchmark score with a third of the compute a year later'],
+    ['Effective compute', 'Physical compute multiplied by the efficiency of the algorithms used: a measure of capability input', '10^24 FLOP with 2028 methods may equal 10^25 with 2025 methods'],
+    ['Know your customer (KYC)', 'Duties for a provider to verify who its customers are and what they do', 'A cloud provider checking who rents thousands of GPUs'],
+    ['Hardware-enabled mechanism', 'A feature built into a chip that supports governance, such as proving its location or enforcing a licence', 'A chip that stops working if it cannot confirm it is in an approved country'],
+  ],
+}
+
+Models are software and spread easily once trained. Data is everywhere. Algorithms are published in papers. But the **compute** that trains frontier models comes from very large clusters of specialised chips, made by a supply chain with only a few chokepoints. That makes compute the one input to AI that governments can see, count and control, and it is why both export controls and the training-compute thresholds in the [EU AI Act](#/learn/eu/general-purpose-models) and [US frontier laws](#/learn/us/frontier-model-laws) are built on it.
+
+## The idea in plain words
+
+You cannot easily stop people from knowing a recipe, but you can watch who buys industrial ovens. Compute governance watches the ovens. It works as long as dangerous capability needs a big oven. The catch is that cooks keep finding recipes that need less heat: **algorithmic progress** steadily lowers the compute needed for a given capability, so any fixed line drawn in compute slowly moves from the frontier into ordinary territory.
+
+## Why compute is governable
+
+A widely cited 2024 paper by Sastry, Heim and colleagues, [*Computing Power and the Governance of Artificial Intelligence*](https://arxiv.org/abs/2402.08797), names four properties:
+
+| property | meaning | example |
+| --- | --- | --- |
+| **detectable** | large training needs large, power-hungry data centres that are hard to hide | a frontier cluster draws as much power as a town |
+| **excludable** | physical chips can be withheld from some buyers | export licences |
+| **quantifiable** | chips, operations and training runs can be counted | thresholds such as 10^25 or 10^26 FLOP |
+| **concentrated supply chain** | a few firms control key steps | Nvidia for AI chip design, TSMC for leading-edge manufacturing, ASML as the only maker of EUV lithography machines |
+
+## US export controls, 2022–2026
+
+- **October 2022.** The US [restricts exports](https://www.federalregister.gov/documents/2022/10/13/2022-21658/implementation-of-additional-export-controls-certain-advanced-computing-and-semiconductor) to China of advanced AI chips and of tools for making advanced chips, and limits US persons from supporting Chinese advanced chip production. Compute becomes an instrument of foreign policy.
+- **October 2023.** The rules are [tightened](https://www.federalregister.gov/documents/2023/10/25/2023-23055/implementation-of-additional-export-controls-certain-advanced-computing-items-supercomputer-and) to close loopholes, catching chips designed to fall just below the original limits, and widened to more countries. The Netherlands and Japan had added their own controls on chipmaking equipment that year.
+- **December 2024.** [Controls on high-bandwidth memory](https://www.federalregister.gov/documents/2024/12/05/2024-28270/foreign-produced-direct-product-rule-additions-and-refinements-to-controls-for-advanced-computing) and more chipmaking tools, and over a hundred Chinese entities added to the Entity List.
+- **January–May 2025.** The [**AI Diffusion rule**](https://www.federalregister.gov/documents/2025/01/15/2025-00636/framework-for-artificial-intelligence-diffusion) would have set up a worldwide, tiered licensing system for AI chips, with caps for most countries. The government **dropped it in May 2025**, before companies had to comply, and formally rescinded it in November 2026, in favour of bilateral deals and targeted guidance.
+- **2025–2026: the H20 and H200.** In April 2025 the US required licences for Nvidia’s H20, a chip designed for the Chinese market under the earlier rules; licences resumed later that year. In **January 2026** sales of the more capable H200 to China moved from a presumption of denial to [**case-by-case licensing with volume caps**](https://www.federalregister.gov/documents/2026/01/15/2026-00789/revision-to-license-review-policy-for-advanced-computing-commodities).
+- **November 2026.** [A new rule](https://www.federalregister.gov/documents/2026/11/19/2026-23529/addressing-remote-access-to-advanced-semiconductors) requires a licence for advanced chips sent to data centres abroad that supply large amounts of compute to companies headquartered in China or another arms-embargoed country. It also adds licence requirements for five countries seen as diversion risks, including Malaysia and Singapore.
+- **December 2026.** Congress passed the [**Export Controls Modernization Act**](https://www.govinfo.gov/app/details/BILLS-119s6088enr) without a single opposing vote. It would bar sales of the most advanced chips to China, extend controls to remote access and tell the Commerce Department to require ways to verify that exported chips have not been diverted. As of 29 December 2026 it was not yet law. The president had said he would let it become law without his signature, which would happen around 1 January 2027. Check whether it has taken effect.
+
+The controls reflect a long-running disagreement. One view: keep China as far behind as possible on compute, the input it cannot yet make domestically at scale. The other: selling older chips keeps Chinese developers dependent on US technology and slows China’s own chip industry. Policy has moved between these views, and China has invested heavily in domestic alternatives.
+
+## Where controls leak
+
+- **Smuggling.** Chips are small and valuable. US prosecutors have brought cases about chips diverted through third countries, and the act passed in December 2026 would require a way to check where exported chips are, such as **location verification** or on-site audits.
+- **Cloud access.** Export controls were written for shipping chips, not renting them, so Chinese companies trained models on chips in data centres abroad. The November 2026 rule and the December bill aim to close this gap. [An earlier rule](https://www.federalregister.gov/documents/2024/01/29/2024-01580/taking-additional-steps-to-address-the-national-emergency-with-respect-to-significant-malicious) proposed by the Commerce Department in January 2024 would require US cloud providers to **know their customers** and report foreign customers’ large training runs.
+- **Efficiency.** [DeepSeek-V3](https://arxiv.org/abs/2412.19437) (December 2024) reported a final training run of about 2.8 million GPU hours on export-compliant H800 chips: roughly $6 \times 37 \times 10^9 \times 14.8 \times 10^{12} \approx 3 \times 10^{24}$ FLOP for its active parameters, below the EU threshold, for a model near the frontier of its time. The report notes this excludes earlier research and experiments.
+
+**Hardware-enabled mechanisms** ([Aarne, Fist and Withers, 2024](https://www.iaps.ai/research/secure-governable-chips)) are the most ambitious proposal: features in the chip itself that can attest where it is, log how it was used, or require a licence to run large workloads. They could make controls enforceable after a chip is sold, but they raise security, privacy and trust concerns, and no law requires them as of late 2026. The act passed in December 2026 asks for checks against diversion but does not order changes to the hardware.
+
+## Thresholds and efficiency
+
+Epoch AI ([Ho et al. 2024](https://arxiv.org/abs/2403.05812)) estimated that the compute needed to reach a given language-model performance **halved roughly every 8 months** between 2012 and 2023, with a 95% interval of about 5 to 14 months. That is a gain of roughly $g \approx 2.8\times$ per year. These are **rough estimates**: progress is uneven, differs by task, and is hard to separate from better data.
+
+If a model trained with compute $C_{\text{ref}}$ in 2025 can be matched $t$ years later with $C_{\text{ref}}/g^{t}$, then a model above a threshold $C_{\text{thr}}$ can be matched below it after
+
+$$
+t^* = \frac{\log (C_{\text{ref}} / C_{\text{thr}})}{\log g}.
+$$
+
+**Worked example.** A 2025 model at $3 \times 10^{25}$ FLOP, with $g = 2.8$: $t^* = \log_{10} 3 / \log_{10} 2.8 \approx 0.48 / 0.45 \approx 1.1$ years. Each further factor of 10 takes $1/\log_{10} 2.8 \approx 2.2$ years. At the slow end of the interval ($g \approx 1.8$) it is 3.9 years per factor of 10; at the fast end ($g \approx 5.3$) 1.4.
+
+## See it
+
+<EffectiveComputeViz />
+
+<Callout type="try">
+1. With the defaults, read when a model matching the blue dot falls below 10^25 FLOP, and the range from the shaded band.
+2. Switch the threshold to 10^26 and move the dot to 10^25.5. The model is never above the line: a higher threshold catches fewer models now and still loses ground over time.
+3. Turn on the frontier line. Frontier runs grow faster than the threshold erodes, so the *number* of models above a fixed threshold rises even as the *capability* it guarantees falls.
+4. Set the efficiency gain to 1.2× per year, then to 8×. The answer to “how long does a threshold stay meaningful?” depends almost entirely on a rate nobody knows precisely.
+</Callout>
+
+<Callout type="plain">
+Compute is governable because big training runs are visible, chips can be withheld, operations can be counted and only a few firms make the key parts. The US has restricted AI chip and chipmaking exports to China since 2022, tightened the rules in 2023 and 2024, dropped a global licensing plan in 2025, moved to case-by-case licences for some chips in early 2026 and moved to restrict remote access at the end of that year. Controls leak through smuggling, cloud rental and more efficient training, and efficiency gains mean any fixed compute threshold covers less capability every year.
+</Callout>
+
+<Callout type="debate">
+Are compute thresholds a good basis for regulation? **For:** compute can be measured before training ends, needs no judgement about capability, is hard to hide at scale and is cheap to check; laws can update the number. **Against:** efficiency gains move capability below the line, post-training and inference-time compute are not counted, and the threshold says nothing about what a model can actually do. Most laws hedge: the EU treats compute as a presumption and lets the Commission designate models on other criteria; frameworks at the labs trigger on capability evaluations instead.
+</Callout>
+
+## Check yourself
+
+<Question>
+Which of the four properties of compute does cloud rental weaken, and why?
+
+<Answer>
+Mainly excludability: chips stay in an allowed country, but a restricted customer can still use them remotely. Detectability and quantifiability can be restored partly through know-your-customer duties for cloud providers and reporting of large training runs.
+</Answer>
+</Question>
+
+<Question>
+A model trained with 10^26 FLOP in 2025. With efficiency gains of 3× per year, roughly when could a model below 10^25 match it?
+
+<Answer>
+It needs a 10× saving: $t^* = 1/\log_{10} 3 \approx 2.1$ years, so around early 2027.
+</Answer>
+</Question>
+
+<Question>
+What did the AI Diffusion rule try to do, and what happened to it?
+
+<Answer>
+It would have created a worldwide, tiered licensing system for advanced AI chips, with few limits for close allies and caps for most other countries. It was dropped in May 2025, before compliance was required, in favour of bilateral arrangements and targeted guidance, and formally rescinded in November 2026.
+</Answer>
+</Question>
+
+<Question>
+Why might frontier training compute rising quickly make a fixed threshold catch more models, while efficiency gains make it catch less capability?
+
+<Answer>
+More models: as runs grow, more developers exceed any fixed number. Less capability: the same capability needs less compute each year, so dangerous capabilities eventually appear in models below the line. The threshold drifts from a frontier marker into a measure of scale alone.
+</Answer>
+</Question>

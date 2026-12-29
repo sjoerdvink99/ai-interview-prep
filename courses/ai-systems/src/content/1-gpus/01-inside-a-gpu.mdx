@@ -1,0 +1,130 @@
+import { WarpViz } from '../../viz/gpus/WarpViz'
+
+export const meta = {
+  title: 'Inside a GPU',
+  summary: 'Thousands of simple lanes grouped into warps and SMs, and one big idea: hide slow memory behind lots of parallel work instead of big caches.',
+  goals: [
+    'Describe an H100 as SMs, warps, threads and tensor cores, with rough counts',
+    'Explain how a GPU hides memory latency, and how many warps it needs to do so',
+    'Define occupancy and name what limits it',
+    'Explain why tensor cores, not CUDA cores, set the headline FLOP/s',
+  ],
+  notation: [
+    ['\\text{SM}', 'streaming multiprocessor', 'The GPU’s building block: schedulers, registers, shared memory, ALUs and tensor cores'],
+    ['\\text{warp}', 'warp', '32 threads that execute the same instruction together'],
+    ['W', 'W', 'Number of warps resident on one scheduler'],
+    ['c,\\ s', 'c and s', 'Cycles a warp computes between memory loads, and cycles it waits for each load'],
+    ['U = \\min(1, Wc/(c+s))', 'U', 'Share of cycles the arithmetic units are busy'],
+    ['\\text{occupancy}', 'occupancy', 'Resident warps divided by the maximum the SM supports'],
+  ],
+}
+
+A CPU core is built to finish one thread as fast as possible: deep caches, branch prediction, out-of-order execution. A GPU makes the opposite bet. Each lane is simple and slow to get data, but there are so many of them that while some wait, others compute. Understanding that bet explains most of GPU performance.
+
+## The idea in plain words
+
+Imagine a kitchen with one stove and many cooks. Each cook spends a minute at the stove, then ten minutes waiting for ingredients from the cellar. With one cook, the stove is idle 90% of the time. With eleven cooks taking turns, there is always someone ready to use it. A GPU is that kitchen: the stove is the arithmetic unit, the cellar is memory, and the cooks are **warps**.
+
+## The hierarchy
+
+An H100 (SXM) is [organized in levels](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/):
+
+| level | count on an H100 | what it is |
+| --- | --- | --- |
+| GPU | 1 | 132 SMs, 50 MB of L2 cache, 80 GB of HBM |
+| SM (streaming multiprocessor) | 132 | 4 schedulers, 256 KB of registers, up to 228 KB of shared memory, 4 tensor cores |
+| warp | up to 64 per SM | 32 threads that run the same instruction in lockstep |
+| thread | up to 2,048 per SM | one lane: its own registers, its own data |
+
+Every clock cycle, each of an SM's four schedulers picks one warp that is ready and issues its next instruction for all 32 threads at once. This is **SIMT** (single instruction, multiple threads), introduced with NVIDIA's Tesla architecture ([Lindholm et al., 2008](https://doi.org/10.1109/MM.2008.31)). If threads in a warp take different branches, the warp runs both paths one after the other with some lanes masked off: **warp divergence**.
+
+## Tensor cores do the heavy lifting
+
+Each SM has 128 ordinary FP32 lanes ("CUDA cores") and 4 **tensor cores**, which multiply small matrix tiles in one instruction. The difference is enormous:
+
+- FP32 on CUDA cores: about 67 TFLOP/s.
+- BF16 on tensor cores: about 989 TFLOP/s, almost 15× more.
+
+So the headline numbers you use for napkin math only apply to matrix multiplications that are shaped for tensor cores. Everything else (softmax, normalization, activation functions, indexing) runs on the CUDA cores and is usually limited by memory anyway.
+
+## Hiding latency with parallelism
+
+A load from HBM takes several hundred cycles. A GPU does not try to make that faster; it keeps other warps busy meanwhile. If a warp computes for $c$ cycles and then waits $s$ cycles for memory, one scheduler with $W$ warps keeps its units busy a share
+
+<Breakdown
+  tex="U = \min\left(1,\ \frac{W\,c}{c + s}\right)"
+  parts={[
+    ['W\\,c', 'compute work available from all warps in one round'],
+    ['c + s', 'how long one warp takes to come back around'],
+    ['\\min(1, \\dots)', 'the units cannot be more than fully busy'],
+  ]}
+/>
+
+To hide the latency fully you need $W \ge (c+s)/c$ warps. With $c = 40$ and $s = 500$ that is 14 warps per scheduler, close to the H100 maximum of 16. With $c = 10$ you would need 51, which no GPU has: the kernel stays memory-bound no matter what. That is the [roofline](#/learn/gpus/roofline) again, seen from inside one SM.
+
+## See it
+
+<WarpViz />
+
+<Callout type="try">
+1. With 4 warps the top row is mostly empty: the arithmetic units wait on memory about 70% of the time.
+2. Raise the number of warps until the top row is solid. Compare with "warps to hide s".
+3. Lower the compute cycles to 10. Even 16 warps cannot fill the pipeline: there is not enough math per load.
+4. Raise the memory stall to 800. Each warp waits longer, so you need more of them to cover it.
+</Callout>
+
+## Occupancy
+
+**Occupancy** is the number of resident warps divided by the maximum (64 per SM on an H100). It is limited by whichever resource runs out first:
+
+- **Registers**: 65,536 per SM. A kernel using 128 registers per thread fits $65{,}536/128 = 512$ threads, or 16 warps: 25% occupancy.
+- **Shared memory**: a block that uses 100 KB of shared memory leaves room for only two blocks per SM.
+- **Block size and count**: a launch with fewer blocks than SMs leaves SMs idle entirely.
+
+High occupancy is a means, not a goal. Well-tuned matrix-multiply kernels often run at low occupancy on purpose: they keep large tiles in registers and shared memory so that $c$ is huge, and a few warps suffice.
+
+<Callout type="plain">
+A GPU is thousands of slow lanes. It stays busy by always having another group of 32 threads ready to compute while the others wait for memory. Most of its peak speed comes from tensor cores, which only matrix multiplications can use.
+</Callout>
+
+<Callout type="interview">
+"Why is a GPU faster than a CPU for deep learning?" A strong answer is not just "more cores". It names throughput over latency (many warps hide memory latency instead of caches and speculation), tensor cores for dense matrix math, and HBM bandwidth an order of magnitude above CPU DRAM. Then add the caveat: a workload without enough parallelism or arithmetic per byte will not see the speed-up.
+</Callout>
+
+<Callout type="prod">
+When a kernel underperforms, profilers report achieved occupancy, "stall reasons" (waiting on memory, on a barrier, on an instruction dependency) and tensor-core utilization. "Long scoreboard" stalls mean warps are waiting on global memory: the fix is more reuse, not more threads.
+</Callout>
+
+## Check yourself
+
+<Question>
+How many threads can be resident on a whole H100 at once?
+
+<Answer>
+$132$ SMs $\times\ 2{,}048$ threads $= 270{,}336$ threads, or 8,448 warps. A launch needs at least this much parallel work to fill the GPU, which is one reason tiny batches waste it.
+</Answer>
+</Question>
+
+<Question>
+A kernel computes for 20 cycles per memory load, and each load takes 600 cycles. How many warps per scheduler would fully hide the latency? Is that achievable on an H100?
+
+<Answer>
+$(20 + 600)/20 = 31$ warps. An H100 scheduler holds at most 16, so utilization is capped at $16 \times 20 / 620 \approx 52\%$. To do better, the kernel must do more work per load (more reuse), not launch more threads.
+</Answer>
+</Question>
+
+<Question>
+Half the threads in a warp take the `if` branch (50 cycles) and half take the `else` branch (30 cycles). How long does the warp take?
+
+<Answer>
+About 80 cycles. The warp executes both paths one after the other, masking off the inactive lanes each time. Without divergence it would take 50 or 30.
+</Answer>
+</Question>
+
+<Question>
+Why does the H100 quote about 989 TFLOP/s for BF16 but only about 67 for FP32?
+
+<Answer>
+The 989 comes from tensor cores, which perform small matrix multiplications in a single instruction. Plain FP32 arithmetic runs on the ordinary lanes, one multiply-add per lane per cycle. Only matrix multiplications in tensor-core formats get the large number.
+</Answer>
+</Question>

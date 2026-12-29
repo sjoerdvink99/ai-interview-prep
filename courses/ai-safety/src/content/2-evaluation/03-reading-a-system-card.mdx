@@ -1,0 +1,118 @@
+import { SystemCardViz } from '../../viz/evaluation/SystemCardViz'
+
+export const meta = {
+  title: 'Reading a system card',
+  summary:
+    'Developers publish system cards alongside major models: dozens or hundreds of pages on capabilities, dangerous-capability tests, safeguards, red teaming, alignment and sometimes model welfare. What these documents contain, who writes and who checks them, the questions a careful reader asks, and the legal duties that now require some of the same information.',
+  goals: [
+    'List the usual sections of a frontier-model system card and trace them back to model cards (Mitchell et al. 2019)',
+    'Explain what each section can and cannot establish',
+    'Ask the right questions: elicitation effort, tested snapshot, what is missing, who had outside access',
+    'Name the legal counterparts: EU model documentation and California SB 53 transparency reports',
+  ],
+  terms: [
+    ['Model card', 'A short structured document describing a trained model: intended use, evaluation results across groups, limitations', 'Proposed by Mitchell et al. in 2019'],
+    ['System card', 'A developer’s report on a model as deployed, including its safeguards and safety testing', 'Published on or near release day'],
+    ['Snapshot', 'A particular saved version of a model during development; the one tested may not be the one released', 'A checkpoint from two weeks before launch'],
+    ['Pre-deployment testing', 'Evaluation by an outside party before the model is released', 'Government AI institutes testing a model under agreement'],
+    ['Selective reporting', 'Choosing which results to publish so the model looks better than a full picture would', 'Dropping a benchmark on which the model regressed'],
+    ['Transparency report', 'Under California’s SB 53, information a frontier developer must publish when it deploys a new frontier model', 'Including summaries of catastrophic-risk assessments for large developers'],
+  ],
+}
+
+When a frontier model is released, the most detailed public evidence about its risks is usually a document written by the company that built it. These **system cards** (also called model cards) report the [dangerous-capability evaluations](#/learn/evaluation/dangerous-capability-evals), the safeguards applied, alignment testing and more. They are now the main way outsiders, journalists, researchers and regulators, learn what a developer found. Reading one well is a skill: knowing what each section can show, and noticing what it leaves out.
+
+## The idea in plain words
+
+A system card is like a company’s own inspection report for a new building, published on opening day. It is far better than nothing, and often contains real findings. But the company chose the inspectors, the tests and what to write down. A careful reader asks how hard the inspectors looked, whether they inspected the building that actually opened, what is missing from the report, and whether anyone independent saw it.
+
+## From model cards to system cards
+
+[Mitchell et al. (2019)](https://arxiv.org/abs/1810.03993) proposed **model cards**: short documents listing a model’s intended uses, the factors and metrics it was evaluated on, results broken down by group, ethical considerations, and caveats. The aim was to stop models being used outside the conditions they were tested in.
+
+Frontier system cards keep that idea and add sections for risks that did not exist in 2019. OpenAI’s [GPT-4 system card](https://cdn.openai.com/papers/gpt-4-system-card.pdf) (March 2023) was an early example; by 2025 some cards from the large developers ran to more than a hundred pages. A typical card contains:
+
+| section | what it usually reports |
+| --- | --- |
+| **overview and training** | intended uses, availability, training data in broad terms |
+| **capabilities** | benchmark scores, often against competitors |
+| **dangerous capabilities** | biology and chemistry, cyber, autonomy and AI research results against the developer’s [framework thresholds](#/learn/frameworks/frontier-safety-frameworks) |
+| **safeguards** | refusal training, classifiers, monitoring, access tiers, security level |
+| **red teaming** | internal and external testers, domains covered |
+| **alignment** | tests for deception, sycophancy, reward hacking, [scheming](#/learn/alignment/deception-and-scheming) in constructed scenarios |
+| **model welfare** | in some cards: the model’s self-reports and behaviour bearing on whether it has interests; Anthropic included such an assessment in the [Claude Opus 4 card](https://www.anthropic.com/claude-4-system-card) (May 2025) |
+| **third-party evaluation** | which outside organisations had access and, sometimes, what they found |
+
+## Who writes them and who checks them
+
+Cards are written by the developer, usually its safety and policy teams, and are not audited. Publishing them was a voluntary commitment: the [White House voluntary commitments](https://bidenwhitehouse.archives.gov/briefing-room/statements-releases/2023/07/21/fact-sheet-biden-harris-administration-secures-voluntary-commitments-from-leading-artificial-intelligence-companies-to-manage-the-risks-posed-by-ai/) of July 2023 included public reporting of capabilities and limitations, and the [Seoul Frontier AI Safety Commitments](https://www.gov.uk/government/publications/frontier-ai-safety-commitments-ai-seoul-summit-2024/frontier-ai-safety-commitments-ai-seoul-summit-2024) (May 2024) asked companies to publish safety frameworks. Some releases in 2025 shipped with no card at launch or a short one weeks later, and drew public criticism for it.
+
+Outside checks are partial. The UK AI Security Institute and the US AI Safety Institute (renamed CAISI in 2025 and CAISSI in autumn 2026) jointly tested some models before release, for example [OpenAI’s o1](https://www.aisi.gov.uk/blog/pre-deployment-evaluation-of-openais-o1-model) in late 2024. Independent organisations such as METR and Apollo Research evaluate models under agreements with developers and often publish their own reports. Their access is usually limited in time and scope, and they say so.
+
+## Questions to ask of any card
+
+1. **How hard did they try?** Every result is a lower bound. Look for the elicitation: tools, number of attempts, scaffolding, fine-tuning.
+2. **Which model was tested?** Results are often from a pre-release snapshot. What changed between it and the released model, and between this version and the last?
+3. **What is missing?** A domain not evaluated, a benchmark dropped since the last card, no numbers for how often attacks get through the safeguards.
+4. **Do the tests describe deployment?** High rates of [evaluation awareness](#/learn/alignment/deception-and-scheming) mean low misbehaviour rates may describe tests only.
+5. **Who else looked, for how long, and what did they say?** “External testers had access” is weak evidence if their findings are not published.
+
+## The legal versions
+
+As of late 2026, two laws require some of the same information, with different audiences:
+
+- [**EU AI Act.**](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) Every general-purpose model provider must keep technical documentation (Annex XI) for the AI Office and give downstream providers the information in Annex XII; the [Code of Practice](https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai) supplies a model documentation form for this. Providers of models with systemic risk also give the AI Office a model report on risk assessment and mitigation. These go to regulators and customers, not to the public. The public gets a summary of training content, and signatories of the Code publish summaries of their safety framework and model reports where needed. See [general-purpose models](#/learn/eu/general-purpose-models).
+- [**California SB 53**](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB53) (in force 1 January 2026). When deploying a new frontier model, developers must publish a **transparency report** with basic facts such as release date, modalities and intended uses; large frontier developers must add summaries of their catastrophic-risk assessments, the results and the role of third-party evaluators. Redactions for trade secrets and security are allowed if explained. See [frontier model laws](#/learn/us/frontier-model-laws).
+
+## See it
+
+<SystemCardViz />
+
+<Callout type="try">
+1. Open the dangerous-capability section. The cyber score nearly doubled, yet the card gives no elicitation details. What would you need to know before believing the model is below a cyber threshold?
+2. Turn off red flags and read the whole card as a journalist would on release day. Then turn them back on. Which flags would you have caught?
+3. Open the alignment section and connect it to evaluation awareness: what would a 13% awareness rate do to your trust in the 0.4% figure?
+4. Open third-party evaluation. Which of the five questions above does the card fail to answer?
+</Callout>
+
+<Callout type="plain">
+A system card is a developer’s own report on a new model: what it can do, what dangerous abilities it was tested for, how it is protected, how it behaved in safety tests, and who else tested it. Cards are valuable but self-written and unaudited. Read them by asking how hard the testers tried, which version they tested, what is missing and what outsiders found. EU law and California’s SB 53 now require some of this information, partly to regulators and partly to the public.
+</Callout>
+
+<Callout type="think">
+“A card reports that the model is below every dangerous-capability threshold. How much should that reassure you?” A strong answer separates the claim from the evidence: the result is a lower bound whose strength depends on elicitation effort; it may come from a different snapshot; thresholds and evaluations were chosen by the developer; evaluation awareness can bias alignment results; and the absence of published third-party findings means no independent check. It ends with what would raise confidence: stated elicitation, results on the released model, and outside evaluators publishing their own conclusions.
+</Callout>
+
+## Check yourself
+
+<Question>
+Which elements of Mitchell et al.’s 2019 model cards survive in today’s frontier system cards, and what was added?
+
+<Answer>
+Surviving: intended uses, evaluation results, limitations and caveats. Added: dangerous-capability evaluations against framework thresholds, safeguards and security, red teaming, alignment tests in constructed scenarios, in some cases model welfare, and reports of third-party pre-deployment testing.
+</Answer>
+</Question>
+
+<Question>
+A card reports bio evaluation results from a snapshot tested three weeks before launch. Why does this matter?
+
+<Answer>
+The released model may have had more training, different post-training or different safeguards, so its capabilities could differ. A careful reader asks what changed and whether key evaluations were re-run on the released version.
+</Answer>
+</Question>
+
+<Question>
+Who sees the EU’s Annex XI technical documentation, and how does that differ from an SB 53 transparency report?
+
+<Answer>
+Annex XI documentation goes to the AI Office and national authorities on request, not to the public. An SB 53 transparency report is published by the developer when it deploys a new frontier model, with summaries of catastrophic-risk assessments for large developers, though trade secrets can be redacted.
+</Answer>
+</Question>
+
+<Question>
+Name two things a system card cannot establish even if it is honest and thorough.
+
+<Answer>
+Examples: what the model can do with stronger elicitation than the evaluators used; how it behaves when it believes no one is checking; whether the safeguards fail together under a new attack; whether the model has morally relevant experiences. A card describes tests the developer chose, run on a model at one point in time.
+</Answer>
+</Question>

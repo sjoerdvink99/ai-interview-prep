@@ -1,0 +1,120 @@
+import { ProhibitedCasesViz } from '../../viz/eu/ProhibitedCasesViz'
+
+export const meta = {
+  title: 'Prohibited practices',
+  summary:
+    'The top of the AI Act’s pyramid: a short list of AI practices judged so harmful to fundamental rights that they are banned outright, in force since February 2025. What each ban covers, where its edges are, the narrow exceptions for police, and the ban on AI-generated sexual abuse imagery, which applies since December 2026.',
+  goals: [
+    'List the practices Article 5 bans and give an example of each',
+    'Explain the limits of each ban, such as emotion recognition being banned at work but not in customer service',
+    'Describe the exceptions for real-time remote biometric identification by police and the safeguards attached',
+    'State when the bans applied, what the Omnibus added, and the maximum fine',
+  ],
+  terms: [
+    ['Prohibited practice', 'An AI use the AI Act bans outright, whatever safeguards are added', 'Social scoring'],
+    ['Social scoring', 'Rating people on their social behaviour or personal traits and treating them worse because of it in unrelated or disproportionate ways', 'Housing priority based on social media posts'],
+    ['Emotion recognition', 'Using biometric data such as face or voice to infer a person’s emotions or intentions', 'Detecting anger from tone of voice'],
+    ['Biometric categorisation', 'Sorting people into categories based on biometric data', 'Inferring religion from a face photo'],
+    ['Remote biometric identification', 'Identifying people at a distance, without their active involvement, by comparing biometric data with a database', 'Live face recognition on CCTV'],
+    ['Real-time', 'Capture, comparison and identification happen without significant delay', 'As opposed to searching yesterday’s footage'],
+    ['Non-consensual intimate imagery (NCII)', 'Sexual images of a real person shared or created without their consent, including AI-generated ones', 'Output of a “nudify” app'],
+  ],
+}
+
+At the top of the [risk pyramid](#/learn/eu/how-the-act-works) is a short list of uses that the EU decided no safeguard could make acceptable. They were the first part of the Act to apply, on **2 February 2025**, and the fines for breaking them are the highest in the law. The list is short, but its edges are subtle: a system can be banned in an office and merely high-risk in a call centre.
+
+## The idea in plain words
+
+Most of the [AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) says “you may do this, if you do it carefully.” Article 5 says “you may not do this at all.” The banned practices share a theme: they let an organisation with power over people (a government, an employer, a school, the police) manipulate, rank or watch people in ways that are hard to see and hard to contest. Most bans apply to everyone in the chain, so selling such a system, putting it into service and using it are all forbidden. Live face recognition by police is the main exception, because there only the use is banned.
+
+## The list
+
+| practice | what is banned | what stays outside the ban |
+| --- | --- | --- |
+| **harmful manipulation** | subliminal, purposefully manipulative or deceptive techniques that materially distort behaviour and cause, or are likely to cause, significant harm | ordinary persuasion and advertising without significant harm |
+| **exploiting vulnerabilities** | exploiting vulnerabilities due to age, disability or a specific social or economic situation, with the same harm test | targeting groups without exploiting a vulnerability or causing significant harm |
+| **social scoring** | scoring people on social behaviour or personal traits, leading to unjustified or disproportionate detrimental treatment, or treatment in unrelated contexts; public and private actors | lawful scoring for a specific purpose, such as credit scoring (which is high-risk) |
+| **predicting crime from profiling** | assessing the risk that a person will commit a crime based solely on profiling or personality traits | supporting a human assessment based on objective facts; predicting places rather than people |
+| **untargeted face scraping** | building or expanding face recognition databases by untargeted scraping of the internet or CCTV | targeted searches for a specific person; databases built with consent |
+| **emotion recognition at work and school** | inferring emotions of workers or students | medical or safety reasons; customers and the public (high-risk) |
+| **sensitive biometric categorisation** | using biometric data to infer race, political opinions, trade union membership, religious or philosophical beliefs, sex life or sexual orientation | labelling or filtering lawfully acquired datasets; some law enforcement uses |
+| **real-time remote biometric identification by police** | live face recognition in publicly accessible spaces for law enforcement | three narrow exceptions, below; after-the-fact identification (high-risk) |
+
+The Commission published [**guidelines on prohibited practices**](https://digital-strategy.ec.europa.eu/en/library/commission-publishes-guidelines-prohibited-artificial-intelligence-ai-practices-defined-ai-act) in February 2025, with many worked examples. They are not binding; the Court of Justice of the EU has the final word on interpretation.
+
+## The police exception
+
+Real-time remote biometric identification by police in public spaces is allowed only when strictly necessary for one of three purposes:
+
+1. a targeted search for specific victims of abduction, trafficking or sexual exploitation, or for missing persons;
+2. preventing a specific, substantial and imminent threat to life, or a genuine threat of a terrorist attack;
+3. locating or identifying a suspect of one of a listed set of serious crimes punishable by at least four years in prison.
+
+Each use needs prior authorisation by a court or independent administrative authority (in an emergency, within 24 hours), a fundamental rights impact assessment and registration, and a member state may allow it only through its own national law. This was the most fought-over provision in the negotiations: the European Parliament wanted a full ban, member states wanted room for policing.
+
+## The Omnibus ban
+
+The [2026 Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) added a new prohibition, which has applied since **2 December 2026**: AI systems that generate **child sexual abuse material** or realistic **non-consensual intimate imagery** of identifiable people, the so-called “nudify” apps. It covers systems made for that purpose, and also systems where such output is reasonably foreseeable and reproducible and the provider has not put reasonable safeguards in place. That second part matters for general image generators: they are not banned, but a generator that can easily be used to undress real people without safeguards could be. Deployers are covered when they use a system for the purpose of making such material. The ban covers images, video and audio, and there is no grace period for systems already on the market.
+
+The US took a different route to the same harm: the federal [TAKE IT DOWN Act](https://www.congress.gov/119/plaws/publ12/PLAW-119publ12.htm) (2025) targets the **publication** of non-consensual intimate images, including AI-generated ones, and requires platforms to remove them, rather than banning the tools ([federal policy](#/learn/us/federal-policy)).
+
+## Enforcement
+
+The bans have applied since 2 February 2025, and the penalty rules since **2 August 2025**. National market surveillance authorities enforce them. Breaking a ban can cost up to **€35 million or 7% of worldwide annual turnover**, whichever is higher (Article 99). Many banned practices were already hard to square with [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), which is why the most famous enforcement case predates the Act: the Dutch data protection authority [fined Clearview AI **€30.5 million**](https://www.autoriteitpersoonsgegevens.nl/en/current/dutch-dpa-imposes-a-fine-on-clearview-because-of-illegal-data-collection-for-facial-recognition) in 2024 for its scraped face database.
+
+## See it
+
+<ProhibitedCasesViz />
+
+<Callout type="try">
+1. Do cases 3 and 4 back to back. The same software is banned for employees and only high-risk for customers: the ban is about the power relationship, not the technology.
+2. In case 5, note the word “solely”. Change the story in your head so the software only ranks cases an investigator already linked to evidence. It moves from banned to high-risk.
+3. Case 6 is the police exception at work. List what has to be true for it to be lawful: a specific victim, prior authorisation and a national law allowing it.
+4. Case 11: decide what the answer would have been in November 2026, before the Omnibus ban applied.
+</Callout>
+
+<Callout type="plain">
+The AI Act bans a short list of AI uses outright: manipulative or exploitative AI that causes significant harm, social scoring, predicting crime from profiling alone, scraping faces for recognition databases, emotion recognition at work and school, inferring sensitive traits from biometrics, and most live face recognition by police in public. Since December 2026 it also bans AI that generates child sexual abuse material or non-consensual intimate images. Fines go up to €35 million or 7% of turnover.
+</Callout>
+
+<Callout type="debate">
+Are the bans too narrow or too broad? **Too narrow,** say many civil society groups: the police exceptions keep the door open to live face recognition, “solely” and “significant harm” are loopholes, and bans on manipulation are hard to prove. **Too broad,** say some companies and researchers: lines such as emotions versus physical states like fatigue, or persuasion versus manipulation, are hard to draw, and vague terms create legal uncertainty that can chill legitimate products. The Commission’s guidelines try to draw the lines, but courts will settle them.
+</Callout>
+
+<Callout type="think">
+“Is an AI companion that uses persuasive design to keep lonely users subscribed a banned practice?” A strong answer checks each element of the vulnerability ban: is there a vulnerability due to age, disability or a social or economic situation; is the system exploiting it, by design or in effect; does it materially distort behaviour; and is significant harm caused or reasonably likely. It notes that ordinary engagement optimisation is not banned, that the answer turns on evidence, and that consumer protection law may apply even if the AI Act does not.
+</Callout>
+
+## Check yourself
+
+<Question>
+A school installs cameras that detect whether students look bored, to give teachers feedback. A supermarket uses the same system on shoppers. What does the AI Act say about each?
+
+<Answer>
+The school’s use is banned: emotion recognition in education is prohibited, except for medical or safety reasons. The supermarket’s use is not banned, but emotion recognition is a high-risk use, and the supermarket must tell shoppers it is being used.
+</Answer>
+</Question>
+
+<Question>
+Why is credit scoring high-risk rather than banned as social scoring?
+
+<Answer>
+Social scoring is banned when it judges people on social behaviour or personal traits and treats them worse in unrelated contexts or out of proportion. Credit scoring uses relevant financial data for a specific, legitimate purpose, so it is allowed, but because it controls access to an essential service it is listed as high-risk.
+</Answer>
+</Question>
+
+<Question>
+Name the three purposes for which police may use real-time remote biometric identification in public, and two safeguards.
+
+<Answer>
+Searching for specific victims of abduction, trafficking or sexual exploitation or for missing persons; preventing an imminent threat to life or a terrorist attack; finding suspects of listed serious crimes. Safeguards: prior authorisation by a court or independent authority, a fundamental rights impact assessment, registration, and a national law permitting it.
+</Answer>
+</Question>
+
+<Question>
+What does the Omnibus ban add, and why could it affect general-purpose image generators?
+
+<Answer>
+Since 2 December 2026, AI systems that generate child sexual abuse material or non-consensual intimate imagery are banned. It covers not only apps made for that purpose but also systems where such output is reasonably foreseeable and reproducible and reasonable safeguards are missing, so a general image generator without safeguards against undressing real people could fall under it.
+</Answer>
+</Question>

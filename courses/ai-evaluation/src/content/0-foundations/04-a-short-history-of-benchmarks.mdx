@@ -1,0 +1,136 @@
+import { HistoryViz } from '../../viz/foundations/HistoryViz'
+
+export const meta = {
+  title: 'A short history of benchmarks',
+  summary: 'Benchmarks are born hard, get solved, and are replaced. Knowing this cycle helps you read any new score.',
+  goals: [
+    'Describe the life cycle of a benchmark',
+    'Name three reasons why a benchmark stops being useful',
+    'Explain why beating the human score does not mean matching human skill',
+    'Judge whether a benchmark is still informative today',
+  ],
+  terms: [
+    ['Saturation', 'When top systems score so high that the test can no longer tell them apart.', 'Five models between 97% and 98%'],
+    ['Headroom', 'The room left between the best score and the highest possible score.', 'A best score of 10% leaves a lot of headroom'],
+    ['Contamination', 'When test questions, or close copies, were in the data the model learned from.', 'The benchmark and its answers are on a public website'],
+    ['Human baseline', 'The score people get on the same test, used as a reference point.', 'Experts score 65% on GPQA'],
+    ["Goodhart's law", 'When a measure becomes a target, it stops being a good measure.', 'Schools that only teach what is on the exam'],
+  ],
+}
+
+In 2019 researchers released a language test that was meant to stay hard. Within the same year, [a new model called T5](https://arxiv.org/abs/1910.10683) came within one point of the human score.
+
+The same story has repeated several times since. If you know how it goes, you will read new scores with a clearer eye.
+
+## The idea in plain words
+
+Think of the doorframe where you mark a child's height. It works well for years. Then the child grows past the top of the frame. The marks stop telling you anything, although the child is still growing.
+
+Benchmarks are doorframes. They go through four stages.
+
+1. **Birth.** Someone notices that current tests are too easy and writes a harder one. The best models do badly.
+2. **Race.** The benchmark becomes famous. Everyone works on it, and scores rise fast.
+3. **Saturation.** The best models are close to the top. The differences that remain are mostly noise and errors in the test.
+4. **Replacement.** Someone writes a harder test.
+
+## See it
+
+Each line joins the first strong score on a benchmark to a later one. The dashed line shows how people did on the selected test.
+
+<HistoryViz />
+
+<Callout type="try">
+
+1. Select **SuperGLUE**. It went from 69% to 88.9% within about five months.
+2. Select **MMLU**. It took about two and a half years to go from 43.9% to 86.4%.
+3. Select **GPQA**. Its questions were written to be hard even for people with a search engine. The reported score passed the experts within a year.
+4. Select **SWE-bench** and **HLE**. Both started below 10%. That is what a new benchmark should look like.
+
+</Callout>
+
+## Five benchmarks worth knowing
+
+| Benchmark | Year | What it asks | At release |
+| --- | --- | --- | --- |
+| [SuperGLUE](https://arxiv.org/abs/1905.00537) | 2019 | Short language puzzles. Made because models had passed people on its predecessor, [GLUE](https://arxiv.org/abs/1804.07461). | BERT 69%, people about 90% |
+| [MMLU](https://arxiv.org/abs/2009.03300) | 2020 | 15,908 exam questions in 57 subjects | GPT-3 43.9%, guessing 25% |
+| [SWE-bench](https://arxiv.org/abs/2310.06770) | 2023 | 2,294 real bugs and requests from 12 Python projects | Claude 2 1.96% |
+| [GPQA](https://arxiv.org/abs/2311.12022) | 2023 | Science questions written by experts, 448 in the main set and 546 in the extended set | GPT-4 39%, experts 65% |
+| [Humanity's Last Exam](https://arxiv.org/abs/2501.14249) | 2025 | Expert questions from dozens of fields | Every model tested below 10% |
+
+Look at how the tasks changed. The early tests ask for a short answer. SWE-bench asks for working code. As models improve, tests move toward real work. Real work is also harder to grade, and module 6 deals with that.
+
+## Three reasons a benchmark stops being useful
+
+**It saturates.** When the top models all score 97%, the test cannot tell you which one is better.
+
+**The questions leak.** Benchmarks are public, and models learn from public text. A model may have seen the answers. This is called **contamination**, and module 2 shows how to look for it.
+
+**It becomes a target.** Once a score brings attention and money, people work on the score. The score then rises faster than the skill. This is known as **Goodhart's law**, after a remark by the economist [Charles Goodhart](https://doi.org/10.1007/978-1-349-17295-5_4) about monetary policy.
+
+<Callout type="example">
+
+The questions themselves contain errors, and that matters most near the top. [Gema and colleagues](https://arxiv.org/abs/2406.04127) checked MMLU questions by hand. They estimate that 6.49% have a mistake, such as a wrong answer key or an unclear question. In the virology part, 57% of the questions they looked at had one.
+
+Suppose two models score 90% and 92%. The gap is 2 points. The share of faulty questions is more than three times as large. Before you call one model better, you need to know whether the gap comes from skill or from those faulty questions.
+
+</Callout>
+
+## What "above human" means
+
+A headline says that a model beat the human score. Ask three questions.
+
+- **Which humans?** On GPQA, experts in the field scored 65%. Skilled people from other fields scored 34%, even with web access and more than 30 minutes per question.
+- **On which questions?** In the figure, the later GPQA score comes from a smaller subset called Diamond. It keeps the questions that experts got right and most other people got wrong. The expert score covers the extended set of 546 questions. The two numbers are not strictly comparable.
+- **At what?** Beating experts on multiple-choice science questions does not make a scientist. That is the step from score to claim in the [previous lesson](#/learn/foundations/from-score-to-claim).
+
+<Callout type="warn">
+
+**Reading a saturated benchmark as a solved skill.** SuperGLUE was nearly solved in 2019. Nobody would say that computers understood language in 2019. The test ran out, not the problem.
+
+</Callout>
+
+<Callout type="research">
+
+Before you use a benchmark, check four things.
+
+1. How much headroom is left for the best models?
+2. When were the questions published, and could your model have learned from them?
+3. Has anyone checked the answer key?
+4. Do people still report it because it is informative, or out of habit?
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What are the four stages in the life of a benchmark?
+
+<Answer>
+Birth, race, saturation and replacement. A test starts out too hard, gets popular, runs out of room at the top, and is replaced by a harder one.
+</Answer>
+</Question>
+
+<Question>
+Why is a new benchmark on which every model scores below 10% useful?
+
+<Answer>
+It has a lot of headroom, so it can show progress for a while. You should still check that the questions are fair, because a broken test also gives low scores.
+</Answer>
+</Question>
+
+<Question>
+Two models score 97.1% and 97.6% on an old, public benchmark. Give two reasons not to conclude that the second is better.
+
+<Answer>
+The benchmark is saturated, so such a small gap can come from chance or from errors in the answer key. The questions are also public, so either model may have seen them during training.
+</Answer>
+</Question>
+
+<Question>
+What does Goodhart's law predict for a famous benchmark?
+
+<Answer>
+Once people aim for the score itself, it stops being a good measure of the skill. Scores go up faster than real ability.
+</Answer>
+</Question>

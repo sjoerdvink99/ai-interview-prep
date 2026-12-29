@@ -1,0 +1,142 @@
+import { LeafSpineViz } from '../../viz/equipment/LeafSpineViz'
+import { OversubscriptionViz } from '../../viz/equipment/OversubscriptionViz'
+import { TwoNetworksViz } from '../../viz/equipment/TwoNetworksViz'
+
+export const meta = {
+  title: 'The network',
+  summary: 'Every rack has a switch, and those switches meet in a second layer. Many equal paths keep the data moving when something breaks. AI clusters add a second network for the GPUs.',
+  goals: [
+    'Explain what a switch does and what sits at the top of a rack',
+    'Follow a message through a leaf and spine network and around a broken switch',
+    'Work out the oversubscription of a rack and say what it means for one server',
+    'Explain why an AI cluster has a second network',
+  ],
+  terms: [
+    ['Switch', 'A box that receives data on one cable and sends it out on the right other cable.', 'The box in an office where all network cables meet'],
+    ['Gigabit per second (Gb/s)', 'A speed for data. One billion bits every second. Eight bits make a byte.', '25 Gb/s moves about 3 GB per second'],
+    ['Leaf switch', 'The switch that connects the servers of a rack. Also called top-of-rack switch.', 'One per rack, joined to every spine'],
+    ['Spine switch', 'A switch that connects all leaf switches with each other.', 'Four spines give four paths between any two racks'],
+    ['Oversubscription', 'The servers together can send more than the cables out of the rack can carry.', '2.5 to 1'],
+    ['Front network', 'The ordinary network for users, storage and management.', 'Loading training data'],
+    ['Back network', 'A separate network only for traffic between GPUs.', 'Swapping results after every training step'],
+  ],
+}
+
+A search for "cheap flights" is not answered by one server. Hundreds of them each do a small part and send their piece back within a fraction of a second. Most data in a large data center never leaves the building. It travels from server to server, and this lesson follows it.
+
+## The idea in plain words
+
+Think of a city with neighborhoods. Every neighborhood has a small road that connects all its houses. To reach another neighborhood, you take one of several highways. If one highway is closed, you take the next one. You arrive a little later or not even that.
+
+In a data center the houses are servers and a neighborhood is a rack. The junctions are **switches**. A switch is a box with many cable sockets. It reads the address on every piece of data and sends it out through the right cable.
+
+## Leaves and spines
+
+Each rack has its own switch, usually at the top. It is called the **top-of-rack switch** or **leaf switch**. All servers in the rack plug into it.
+
+The leaf switches are not connected to each other. Each one has a cable to every **spine switch**, a second layer of switches in the middle. So any two racks are always two steps apart, up to a spine and down again. The idea goes back to telephone networks and [Clos (1953)](https://doi.org/10.1002/j.1538-7305.1953.tb01433.x). [Al-Fares et al. (2008)](https://doi.org/10.1145/1402958.1402967) showed how to build a data center this way from many cheap switches.
+
+<LeafSpineViz />
+
+<Callout type="try">
+
+1. Break spine 1. The message moves to spine 2 at once. Three paths are left, with 75% of the speed.
+2. Break spines 2 and 3 as well. The racks can still talk, at 25% of the speed.
+3. Repair the spines and break leaf 1. Now rack 1 is cut off, because all its servers hang on that one switch.
+
+</Callout>
+
+The network uses all paths at the same time. A broken spine makes it slower but does not stop it. Growing is easy too. If you need more speed between racks, you add a spine.
+
+The last step shows the weak spot. Important servers are therefore often plugged into two leaf switches.
+
+## Oversubscription
+
+Network speed is counted in **gigabits per second** (Gb/s). One gigabit is a billion bits, and eight bits make a byte.
+
+Say 40 servers can each send 25 Gb/s. Together that is 1,000 Gb/s. But the leaf switch may have only 400 Gb/s of cable toward the spines. This is called **oversubscription**, and here it is 1,000 to 400, or 2.5 to 1.
+
+It sounds like a mistake, but it is a choice. A phone company does not build a line for every customer to call at the same second. Most servers are quiet most of the time, and cables and switches cost money.
+
+<OversubscriptionViz />
+
+<Callout type="try">
+
+1. Start with 40 servers and 4 cables. The ratio is 2.5 to 1. If all servers send to other racks at once, each gets 10 Gb/s.
+2. Raise the cables to 10. The ratio is 1.0 to 1 and every server gets its full 25 Gb/s.
+3. Go to 2 cables. Now it is 5 to 1, and each server is down to 5 Gb/s.
+
+</Callout>
+
+<Callout type="example">
+
+A server copies 500 GB to a server in another rack. That is 500 × 8 = 4,000 gigabits.
+
+- **The rack is quiet:** the server gets its full 25 Gb/s, and the copy takes 4,000 / 25 = **160 seconds**.
+- **All 40 servers copy at once:** with 2.5 to 1, each gets 10 Gb/s, and the copy takes 4,000 / 10 = **400 seconds**.
+
+Nothing is broken in the second case. The road is just busy.
+
+</Callout>
+
+## Why AI clusters need a second network
+
+Training a large model breaks the rule that most servers are quiet. Thousands of GPUs work on the same model. After every small step they all swap results at the same moment, and none can continue until the last one is done. A busy road now makes thousands of expensive chips wait.
+
+So AI servers get two networks. The **front network** is the ordinary one, for storage and users. The **back network** connects only the GPUs. Each GPU has its own cable to it, and it is built with little or no oversubscription.
+
+<TwoNetworksViz />
+
+There is even a third kind of link. Inside a server, or inside one NVL72 rack, GPUs talk over a much faster connection called NVLink. The AI systems course covers it in [Interconnects](/courses/ai-systems/#/learn/gpus/interconnects).
+
+<Callout type="warn">
+
+**Reading Gb/s as GB/s.** Network makers count bits, with a small b. Files are counted in bytes, with a capital B. A 400 Gb/s cable moves at most 50 GB per second. Mix them up and you are wrong by a factor of eight.
+
+</Callout>
+
+<Callout type="field">
+
+Meta [described its AI clusters in 2024](https://engineering.fb.com/2024/08/05/data-center-engineering/roce-network-distributed-ai-training-at-scale/). Each training rack connects to two independent networks, one for loading data and saving, and one only for GPUs. In [the paper](https://engineering.fb.com/wp-content/uploads/2024/08/sigcomm24-final246.pdf) the team reports that training traffic collided even without oversubscription. At first they built twice the capacity toward the spines. Later, better control of the paths let them cut the extra to 12.5%, which they kept so that up to two links can fail.
+
+</Callout>
+
+<Callout type="plain">
+
+Servers plug into a leaf switch in their rack, and every leaf connects to every spine. That gives many equal paths, so a broken spine slows the network but does not stop it. AI clusters add a second network, because all GPUs talk at the same moment.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A network has 8 spine switches and one breaks. How much speed is left between two racks?
+
+<Answer>
+Seven of the eight paths still work, so 87.5% is left.
+</Answer>
+</Question>
+
+<Question>
+A rack has 32 servers with 100 Gb/s each. The leaf switch has 8 cables of 200 Gb/s to the spines. What is the oversubscription?
+
+<Answer>
+The servers can send 32 × 100 = 3,200 Gb/s. The cables carry 8 × 200 = 1,600 Gb/s. The oversubscription is 2 to 1.
+</Answer>
+</Question>
+
+<Question>
+Why is oversubscription fine for a website but bad for training a model?
+
+<Answer>
+The servers of a website are rarely all busy at the same moment. In training, all GPUs send at the same moment, and everyone waits for the slowest. Any traffic jam stops the whole job.
+</Answer>
+</Question>
+
+<Question>
+What happens to a rack when its only leaf switch breaks?
+
+<Answer>
+The servers keep running, but nobody can reach them. That is why important servers connect to two leaf switches, or why the software keeps a copy of the service in another rack.
+</Answer>
+</Question>

@@ -1,0 +1,107 @@
+import { RefineViz } from '../../viz/answers/RefineViz'
+
+export const meta = {
+  title: 'Fixing your own draft',
+  summary: 'The simplest form of self-improvement is a second draft. One model writes, criticizes and rewrites.',
+  goals: [
+    'Describe the three roles in Self-Refine',
+    'Tell useful feedback from useless feedback',
+    'Say for which tasks a second draft helps, and for which it hardly does',
+  ],
+  terms: [
+    ['Test time', 'The moment when a trained model is used. Its weights no longer change.', 'You ask a question and get an answer'],
+    ['Self-Refine', 'One model writes a draft, gives feedback on it and rewrites it.', 'An email in three drafts'],
+  ],
+  papers: ['madaan-2023'],
+}
+
+You write an email and read it again before you press send. You see that the most important sentence is missing. You did not learn anything new in between. Why did you not see it the first time?
+
+## The idea in plain words
+
+Writing and reading are different jobs. While you write, you think about the next sentence. When you read, you see the whole. So the same person can find mistakes in their own text.
+
+A language model writes one word at a time and cannot go back. If you give it its own text and ask what is wrong, it can look at the whole for the first time.
+
+## Self-Refine
+
+[Madaan et al. (2023)](https://arxiv.org/abs/2303.17651) turned this into a loop called **Self-Refine**. One model plays three roles.
+
+<RefineViz />
+
+<Callout type="try">
+
+1. Step through the example. Look at the feedback in step 2. Each point names a place and a problem.
+2. In step 4, the feedback finds something new. It was hidden behind the larger problems.
+3. Imagine the feedback had been "make it better". What would the model have changed?
+
+</Callout>
+
+Nothing about the model changes. All of this happens at **test time**, which is the moment when a finished model is used. Tomorrow it will write the same first draft again.
+
+## Where it helps
+
+The paper tested seven tasks. On average, results improved by about 20 percentage points. The average hides a large difference between tasks. These are the results for GPT-4.
+
+| Task | First draft | After Self-Refine |
+| --- | --- | --- |
+| Reply in a dialogue | 25.4 | 74.6 |
+| Text that must contain 20 to 30 given words | 15.0 | 45.0 |
+| Faster code | 27.3 | 36.0 |
+| Math problems | 92.9 | 93.1 |
+
+The scores of different tasks measure different things, so compare only within a row. Dialogue improves a lot. Math does not improve.
+
+The authors explain why. In a dialogue, it is easy to see that a reply is dull. In math, a wrong solution looks just as neat as a correct one, so the model says that everything is fine.
+
+<Callout type="example">
+
+A model writes a sentence that must contain the words *dog*, *river* and *red*. The draft is "The dog ran along the river."
+
+To give feedback, the model only has to look for three words. It sees that *red* is missing and writes "The dog with the red collar ran along the river." Checking was much easier than writing. That is when a second draft works.
+
+</Callout>
+
+<Callout type="warn">
+
+**Looking only at the average.** "Improves results by 20 points" sounds as if it holds for every task. Always ask on which tasks a method was tested and which of them look like yours.
+
+</Callout>
+
+<Callout type="research">
+
+The feedback in Self-Refine is free text. You could also ask for feedback in a fixed structure, with a place, a problem and a proposed fix. Then a program can check that every point was handled. Does structure make the feedback better, or only easier to check?
+
+</Callout>
+
+<Callout type="plain">
+
+A model can improve its own draft when finding the problem is easier than avoiding it. That holds for style and for requirements you can check. It does not hold for reasoning, where a wrong answer looks right.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does Self-Refine hardly help with math?
+
+<Answer>
+The model does not see its own errors there. A wrong solution looks neat, so the feedback says that nothing is wrong.
+</Answer>
+</Question>
+
+<Question>
+What makes "The second paragraph repeats the first, remove it" better feedback than "Too long"?
+
+<Answer>
+It names the place and the action. The model knows what to change, and you can check that it was done.
+</Answer>
+</Question>
+
+<Question>
+Did the model become better at writing emails after Self-Refine?
+
+<Answer>
+No. Only this one email improved. The weights and the instructions are the same as before.
+</Answer>
+</Question>

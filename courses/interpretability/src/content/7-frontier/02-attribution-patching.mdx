@@ -1,0 +1,160 @@
+import { AttributionPatchingViz } from '../../viz/AttributionPatchingViz'
+
+export const meta = {
+  title: 'Attribution patching',
+  summary: 'Activation patching needs one run per component. A straight-line approximation estimates every patch at once from a single backward pass. Learn how it works and when it fails.',
+  goals: [
+    'Derive the attribution-patching estimate from a first-order Taylor approximation',
+    'Compute the estimate by hand for a small example',
+    'Compare its cost with activation patching',
+    'Explain why saturation makes the estimate wrong, and how integrating along a path fixes it',
+  ],
+  notation: [
+    ['\\Delta m_c', 'delta m sub c', 'The true change in the metric when component c is patched'],
+    ['\\widehat{\\Delta m}_c', 'delta m hat sub c', 'The attribution-patching estimate of that change (the hat means "estimate")'],
+    ['\\mathbf{a}_c^{\\text{clean}},\\ \\mathbf{a}_c^{\\text{corr}}', 'a c clean, a c corrupted', 'Component c’s activation on the clean and the corrupted input'],
+    ['\\nabla_{\\mathbf{a}_c} m', 'gradient of m with respect to a c', 'How fast m changes as you nudge each entry of a c'],
+    ['O(n)\\ \\text{vs}\\ O(1)', 'order n vs order one', 'Cost grows with the number of components vs stays constant'],
+    ['\\int_0^1 \\nabla m\\big(\\mathbf{a}(t)\\big)\\,dt', 'integral of the gradient from 0 to 1', 'The average gradient along the straight path between the two activations'],
+  ],
+}
+
+**What you need.** This lesson builds on four earlier ones:
+
+- [Activation patching](#/learn/frontier/activation-patching) measures a component's effect by copying its activation between a clean and a corrupted run.
+- The [Taylor approximation](#/learn/calculus/taylor-approximation) replaces a curve with its tangent line near one point.
+- The [dot product](#/learn/linear-algebra/dot-product) multiplies matching entries and adds them up.
+- [Integrals](#/learn/calculus/integrals) add up many small pieces along a path.
+
+## Why this matters
+
+Activation patching is precise but slow. It needs one extra forward pass for every component you test. A modern model has thousands of attention heads, millions of neurons, and even more [SAE features](#/learn/steering/sparse-autoencoders). Testing them one by one is out of reach.
+
+Attribution patching estimates **all** of the patching effects at once, at the cost of about three passes through the model.
+
+## The idea in one picture
+
+Imagine you want to know how much higher you would be after walking from one spot on a hill to another. The exact way is to walk there and measure. The quick way is to measure the slope where you stand and multiply by the distance you plan to walk.
+
+On gentle, even ground the quick way is accurate. If the ground suddenly rises steeply halfway along, the quick way is badly wrong.
+
+Attribution patching is the quick way:
+
+- The **slope** is the gradient of the metric, measured on the corrupted run.
+- The **distance** is how much the component's activation differs between the clean and corrupted runs.
+
+## The formula
+
+Start from the [first-order Taylor approximation](#/learn/calculus/taylor-approximation) around the corrupted activation. "First order" means you keep only the straight-line part:
+
+$$
+m(\mathbf{a}^{\text{clean}}) \approx m(\mathbf{a}^{\text{corr}}) + \nabla m \cdot \big(\mathbf{a}^{\text{clean}} - \mathbf{a}^{\text{corr}}\big)
+$$
+
+Move $m(\mathbf{a}^{\text{corr}})$ to the left side. The change in the metric is approximately a dot product:
+
+<Breakdown
+  tex="\widehat{\Delta m}_c = \nabla_{\mathbf{a}_c} m \cdot \big(\mathbf{a}_c^{\text{clean}} - \mathbf{a}_c^{\text{corr}}\big)"
+  parts={[
+    ['\\widehat{\\Delta m}_c', 'the estimated effect of patching component c'],
+    ['\\nabla_{\\mathbf{a}_c} m', 'the slope: how much m changes per unit change in each entry of c’s activation, measured on the corrupted run'],
+    ['\\mathbf{a}_c^{\\text{clean}} - \\mathbf{a}_c^{\\text{corr}}', 'the step: how much c’s activation differs between the two runs'],
+    ['\\cdot', 'dot product: multiply slope and step entry by entry, then add'],
+  ]}
+/>
+
+**Worked example.** A component has a two-number activation. On the corrupted run it is $(1, 0)$, on the clean run $(3, 1)$, so the step is $(2, 1)$. The gradient on the corrupted run is $(0.5, -0.2)$. The estimate is
+
+$$
+\widehat{\Delta m} = 0.5 \cdot 2 + (-0.2) \cdot 1 = 1 - 0.2 = 0.8
+$$
+
+Patching this component is predicted to raise the metric by $0.8$.
+
+## Why it is cheap
+
+1. Run the clean input once and save every activation: **1 forward pass**.
+2. Run the corrupted input once and save every activation: **1 forward pass**.
+3. Compute the gradient of $m$ with respect to every activation on the corrupted run. [Backpropagation](/courses/ai-foundations/#/learn/neural-networks/backpropagation) gives all of them together: **1 backward pass**.
+
+That makes three passes however many components there are. Activation patching needs one pass per component. [Nanda (2023)](https://www.neelnanda.io/mechanistic-interpretability/attribution-patching) popularized the method, and [Kramár et al. (2024)](https://arxiv.org/abs/2403.00745) studied where it breaks at scale, with an improved version called **AtP\***.
+
+## When the straight line misses the curve
+
+The estimate is the tangent line at the corrupted point. If the metric curves a lot between the corrupted and the clean value, the line misses.
+
+The worst case is **saturation**: the corrupted point sits on a flat part of a curve, such as the bottom of a sigmoid. There the slope is almost zero, so the estimate says "almost no effect", even if the real patch would change everything.
+
+<AttributionPatchingViz />
+
+<Callout type="try">
+1. The figure starts with component $c_6$ selected and sharpness $k = 9$. The true effect is about $0.93$, but the estimate is only about $0.18$: roughly 19% of the truth. The corrupted point sits on the flat bottom of the curve.
+2. Lower $k$ to $3$. The curve becomes gentler and the estimate climbs to about 79% of the truth.
+3. Set $k$ back to $9$ and click the $c_5$ bars. Its activation barely changes between runs, so the tangent line stays close to the curve and the estimate is about 80% right.
+</Callout>
+
+<Callout type="plain">
+Attribution patching multiplies "how sensitive is the output here?" by "how much does this part change?". That works for small changes on smooth ground. It underestimates parts that sit on a flat stretch, even when they matter a lot.
+</Callout>
+
+<Callout type="warn">
+Use attribution patching to **shortlist** candidates, not to reach a verdict. Its mistakes are mostly false negatives on saturated components, and those are often the important ones. Confirm the top candidates with real activation patching.
+</Callout>
+
+## The fix: average the slope along the path
+
+Instead of taking the slope at one end, average it along the whole straight path from the corrupted to the clean activation:
+
+<Breakdown
+  tex="\Delta m_c = \int_0^1 \nabla m\big(\mathbf{a}(t)\big)\cdot\big(\mathbf{a}^{\text{clean}} - \mathbf{a}^{\text{corr}}\big)\,dt"
+  parts={[
+    ['\\mathbf{a}(t)', 'the point a fraction t of the way along: a(t) = a_corr + t (a_clean − a_corr)'],
+    ['t', 'goes from 0 (corrupted) to 1 (clean)'],
+    ['\\nabla m(\\mathbf{a}(t))', 'the slope at that point on the path'],
+    ['\\int_0^1 \\dots\\,dt', 'add up the slope times the step over the whole path'],
+  ]}
+/>
+
+For one component this is **exact**, not an estimate: it is the fundamental theorem of calculus along a straight line. In practice you approximate the integral with a handful of points along the path, which costs a few more backward passes but fixes the saturation problem. This is the same idea as **integrated gradients** ([Sundararajan et al. 2017](https://arxiv.org/abs/1703.01365)), from the lesson on [attribution in vision models](#/learn/beyond-language/attribution-and-feature-visualization).
+
+<Callout>
+Every gradient-based attribution method bets that the network is close to a straight line somewhere. Attribution patching uses the slope at one point. Integrated gradients averages the slope along a path. Attribution graphs, in the [circuit tracing](#/learn/frontier/circuit-tracing) lesson, make the network exactly linear by freezing its nonlinear parts.
+</Callout>
+
+<Callout type="steer">
+Attribution patching also helps you **choose what to steer with**. The slope-times-step score ranks thousands of SAE features by how much each would move a behavior, all in one pass. [Marks et al. (2024)](https://arxiv.org/abs/2403.19647) use such scores to find circuits made of SAE features. Before you clamp or add the top feature, check that it is not saturated, or the ranking may have hidden a better one.
+</Callout>
+
+## Check yourself
+
+<Question>
+The gradient is $(2, 0, -1)$ and the step from corrupted to clean is $(0.5, 3, 1)$. What is the attribution-patching estimate?
+
+<Answer>
+$2 \cdot 0.5 + 0 \cdot 3 + (-1) \cdot 1 = 1 + 0 - 1 = 0$. The estimate says no effect. The second entry changes a lot, but the metric has zero slope in that direction at the corrupted point.
+</Answer>
+</Question>
+
+<Question>
+A model has $10{,}000$ SAE features at one layer. How many passes does activation patching need to score all of them? How many does attribution patching need?
+
+<Answer>
+Activation patching needs about $10{,}000$ patched forward passes, plus the two baseline runs. Attribution patching needs two forward passes and one backward pass in total.
+</Answer>
+</Question>
+
+<Question>
+On the corrupted run, a softmax probability is $0.001$, deep in saturation. A component would raise it to $0.9$ if patched. What will attribution patching probably report?
+
+<Answer>
+A tiny effect. The slope of a saturated softmax is close to zero, so slope times step comes out small. This is a false negative.
+</Answer>
+</Question>
+
+<Question>
+Why is the path integral exactly equal to $m(\mathbf{a}^{\text{clean}}) - m(\mathbf{a}^{\text{corr}})$?
+
+<Answer>
+Define $g(t) = m(\mathbf{a}(t))$, the metric along the path. By the chain rule, $g'(t) = \nabla m(\mathbf{a}(t))\cdot(\mathbf{a}^{\text{clean}} - \mathbf{a}^{\text{corr}})$, which is what the integral adds up. The fundamental theorem of calculus says $\int_0^1 g'(t)\,dt = g(1) - g(0)$.
+</Answer>
+</Question>

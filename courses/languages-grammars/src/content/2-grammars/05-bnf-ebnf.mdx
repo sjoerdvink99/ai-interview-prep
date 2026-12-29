@@ -1,0 +1,126 @@
+import { EbnfViz } from '../../viz/EbnfViz'
+
+export const meta = {
+  title: 'BNF, EBNF and railroad diagrams',
+  summary: 'The notations real language specifications are written in, and a picture of a grammar you can follow with your finger.',
+  plain: 'Grammars written for real languages use a few standard spellings. BNF is the same rule-based notation you already know with different punctuation, and EBNF adds shortcuts for "repeat this" and "this part is optional". A railroad diagram draws the same rules as a track map: every route you can follow from left to right spells a valid phrase.',
+  terms: [
+    ['BNF', 'Backus–Naur Form: a standard text notation for context-free grammars, using ::= for the arrow and angle brackets around nonterminals.'],
+    ['EBNF', 'Extended BNF: BNF plus shortcuts for repetition, optional parts and grouping.'],
+    ['repetition', 'An EBNF construct, written with curly braces, meaning the enclosed part may occur zero or more times.'],
+    ['option', 'An EBNF construct, written with square brackets, meaning the enclosed part may occur once or not at all.'],
+    ['desugaring', 'Rewriting a convenient shorthand into the plainer notation it abbreviates, without changing its meaning.'],
+    ['helper nonterminal', 'A fresh nonterminal introduced only to express a repetition or option in plain BNF.'],
+    ['railroad diagram', 'A drawing of a grammar rule as tracks, where each left-to-right path spells a valid phrase.'],
+  ],
+  goals: [
+    'Read BNF (::=, |, ⟨angle brackets⟩) and translate it to A → α notation',
+    'Read EBNF repetition { }, option [ ] and grouping ( )',
+    'Desugar EBNF into plain BNF by introducing helper nonterminals',
+    'Read a railroad diagram and trace a valid phrase through it',
+  ],
+  notation: [
+    ['\\langle \\text{expr} \\rangle ::= \\ldots', 'expr is defined as', 'A BNF rule'],
+    ['\\{ x \\}', 'zero or more x', 'EBNF repetition, also written x*'],
+    ['[ x ]', 'optional x', 'EBNF option, also written x?'],
+    ['( x \\mid y )', 'x or y, grouped', 'EBNF grouping'],
+    ['\\texttt{"if"}', 'the literal if', 'A quoted terminal'],
+  ],
+}
+
+Textbooks write rules as $A \to \alpha$. Real language specifications, from the [Go specification](https://go.dev/ref/spec) to the [JSON standard](https://www.rfc-editor.org/rfc/rfc8259), use **BNF** (Backus–Naur Form, proposed by [John Backus in 1959](https://www.softwarepreservation.org/projects/ALGOL/paper/Backus-Syntax_and_Semantics_of_Proposed_IAL.pdf) and made famous by the [ALGOL 60 report of 1960](https://doi.org/10.1145/367236.367262)) or an extended form such as **EBNF**. These are different spellings for the same context-free grammars of lesson 2.1, not a more powerful idea.
+
+## BNF: the same rules, different punctuation
+
+Here is the layered expression grammar of lesson 2.4 in BNF:
+
+```
+<expr>   ::= <expr> "+" <term> | <term>
+<term>   ::= <term> "*" <factor> | <factor>
+<factor> ::= "(" <expr> ")" | <number>
+```
+
+Three conventions are all you need:
+
+- `::=` means $\to$, "is defined as".
+- Angle brackets mark nonterminals: `<expr>` is the nonterminal $E$.
+- Quotes mark terminals: `"+"` is the literal plus sign.
+
+## EBNF: shortcuts for repeating and skipping
+
+Lists are everywhere in languages: arguments separated by commas, terms separated by `+`. In BNF every list needs a recursive rule. EBNF, in the style proposed by [Wirth (1977)](https://doi.org/10.1145/359863.359883), lets a right-hand side use the operators of regular expressions directly:
+
+- `{ x }` means "zero or more $x$", the same as `x*` in a regex.
+- `[ x ]` means "an optional $x$", the same as `x?`.
+- `( … )` groups, so that `( "+" | "-" )` means "a plus or a minus".
+
+The same expression grammar becomes:
+
+```
+expr   = term { ("+" | "-") term } ;
+term   = factor { ("*" | "/") factor } ;
+factor = number | "(" expr ")" ;
+```
+
+Read the first line aloud: "an expression is a term, followed by zero or more repetitions of a plus or minus and another term".
+
+## EBNF adds convenience, not power
+
+Every EBNF shortcut can be rewritten into plain BNF by inventing a fresh **helper nonterminal**. This rewriting is called **desugaring**: removing the "syntactic sugar". For repetition, the helper $H$ is either one more $x$ followed by $H$ again, or nothing:
+
+$$
+\{\, x \,\} \quad\leadsto\quad H \to x\,H \mid \varepsilon
+$$
+
+For an option it is simply "the thing, or nothing": $[\,x\,] \leadsto H \to x \mid \varepsilon$. So EBNF describes exactly the same class of languages as BNF. The figure performs this translation for you.
+
+## Railroad diagrams
+
+A **railroad diagram** draws each rule as a set of train tracks. Start on the left and follow any track to the right; the boxes you pass spell a valid phrase.
+
+- Rounded boxes are terminals: you "say" them as you pass.
+- Square boxes are nonterminals: you jump into that rule's own diagram, like a subroutine, and come back when you reach its end.
+- A loop that runs back to the left is repetition, `{ }`.
+- A track that bypasses a box is an option, `[ ]`.
+
+<EbnfViz />
+
+What to watch:
+
+- In the arithmetic preset, find the loop in `expr` and trace `1 + 2 - 3` with your finger. Then look at the BNF below the diagram and find the helper nonterminal that the loop became.
+- The JSON preset is essentially the diagram on [json.org](https://www.json.org/json-en.html): an object is `{`, then optionally a list of pairs separated by commas, then `}`.
+- The command preset adds a repeated `and` clause to the filter: one loop in the diagram, one helper rule in the BNF.
+
+<Callout type="note">
+Variants differ in small details. [ISO EBNF](https://www.iso.org/standard/26153.html) writes `,` between items in a sequence; ABNF ([RFC 5234](https://www.rfc-editor.org/rfc/rfc5234), used in internet standards) writes repetition as `*x`; W3C specifications such as [XML](https://www.w3.org/TR/xml/) use `x*` and `x?`; parser tools such as ANTLR and Lark use regex-like postfix operators. Once you can read one, the rest are a matter of spelling.
+</Callout>
+
+<Callout type="lens">
+Railroad diagrams are among the few grammar representations that **non-specialists can read**. That matters when the people affected by a formalism did not design it: domain experts, users of a command language, or reviewers checking what an AI is allowed to output. A grammar shown as a diagram is a formal specification that people can actually review and argue about.
+</Callout>
+
+## Check yourself
+
+<Question>
+Translate the BNF rule `<list> ::= "[" "]" | "[" <items> "]"` into the arrow notation of lesson 2.1.
+
+<Answer>
+$\text{List} \to [\ ] \mid [\ \text{Items}\ ]$: the `::=` becomes $\to$, the angle brackets disappear (List and Items are nonterminals), and the quoted brackets are terminals.
+</Answer>
+</Question>
+
+<Question>
+Why do EBNF grammars rarely need left recursion for lists?
+
+<Answer>
+Repetition `{ }` expresses "items separated by operators" directly, without a recursive rule. That also suits top-down parsers, which cannot handle left recursion (lesson 3.3).
+</Answer>
+</Question>
+
+<Question>
+Desugar `list = "[" [ item { "," item } ] "]" ;` into BNF.
+
+<Answer>
+$\text{list} \to [\ H_1\ ]$, with $H_1 \to \text{item}\ H_2 \mid \varepsilon$ for the option and $H_2 \to ,\ \text{item}\ H_2 \mid \varepsilon$ for the repetition. Type it into the figure to check.
+</Answer>
+</Question>

@@ -1,0 +1,148 @@
+import { EvidenceViz } from '../../viz/validity/EvidenceViz'
+
+export const meta = {
+  title: 'Types of validity',
+  summary: 'Validity is about evidence for a claim. Five questions help you find the evidence that is missing.',
+  goals: [
+    'Name five kinds of evidence for validity and the question each one asks',
+    'Recognize the two basic ways a test can miss its target',
+    'Use related and unrelated tests to check what a score measures',
+    'Find the weakest link in a claim you read',
+  ],
+  terms: [
+    ['Content validity', 'The test covers the whole skill.', 'A driving test that includes parking and highways'],
+    ['Criterion validity', 'The score agrees with something you already trust.', 'High scorers also do well at the job'],
+    ['Construct validity', 'The score behaves the way the skill should.', 'It rises with practice and matches similar tests'],
+    ['External validity', 'The result holds in other settings.', 'It works in another hospital or language'],
+    ['Consequential validity', 'Using the score has acceptable effects.', 'Schools do not drop art to raise math scores'],
+  ],
+}
+
+A model solves 92% of 500 coding puzzles. Your manager asks, "So it can do the work of our engineers?"
+
+You feel that something is wrong with that step. This lesson gives you the words to say what.
+
+## The idea in plain words
+
+Think about a driving test. You pass, and you get a license. When is that fair?
+
+- The test should include the things drivers do, such as turning, parking and joining a highway.
+- People who pass should have fewer accidents than people who fail.
+- It should measure driving, and not how well you know the examiner.
+- It should also mean something in another city.
+- And it should not make driving schools teach only the exam route.
+
+Each line is a different reason to trust the test. A test can be strong on one and weak on another. The lesson [From score to claim](#/learn/foundations/from-score-to-claim) introduced validity as "how well the evidence supports the claim". Now you split that evidence into parts.
+
+## See it
+
+Someone uses the coding puzzles to claim that the model will be a good software engineer. Click each kind of evidence.
+
+<EvidenceViz />
+
+<Callout type="try">
+
+1. Click **Content**. What does an engineer do in a week that no puzzle asks for?
+2. Click **Criterion**. This check needs data from outside the test.
+3. Click **Construct**. Here the worry is that the score is really about something else.
+4. Go through all five and decide which problem would worry you most as a manager.
+
+</Callout>
+
+You can remember them as five short questions. [Salaudeen and colleagues](https://arxiv.org/abs/2505.10573) apply the same five kinds to AI evaluation.
+
+| Kind          | Question                                    |
+| ------------- | ------------------------------------------- |
+| Content       | Does it cover the skill?                    |
+| Criterion     | Does it agree with something I trust?       |
+| Construct     | Does it measure this skill and not another? |
+| External      | Does it hold elsewhere?                     |
+| Consequential | What happens when people use it?            |
+
+This way of splitting evidence comes from psychology and education. The [Stanford textbook on AI measurement](https://aimsbook.org/src/chap1.html) applies the same five kinds to AI.
+
+## Two ways to miss the target
+
+Most problems with a test are one of these two, as [Messick (1995)](https://doi.org/10.1037/0003-066X.50.9.741) described.
+
+**It covers too little.** Part of the skill is not in the test. A coding test without bug fixing is an example. The technical name is _construct underrepresentation_.
+
+**It measures too much.** Something else also moves the score. A math test in difficult English also measures English. The technical name is _construct-irrelevant variance_.
+
+A test can have both problems at once. The puzzles leave out bug fixing, and they also reward remembering known puzzles.
+
+## Checking what a score measures
+
+You cannot see a skill directly. You can check whether the score keeps the right company. The idea comes from [Campbell and Fiske (1959)](https://doi.org/10.1037/h0046016).
+
+- It should agree with **other tests of the same skill**. This is called convergent evidence.
+- It should agree much less with **tests of a different skill**. This is called discriminant evidence.
+
+<Callout type="example">
+
+You build a new test for logical reasoning. You run 30 models on it and on two older tests. A correlation near 1 means that models with a high score on one test also have a high score on the other. A correlation near 0 means that one score tells you almost nothing about the other. These numbers are invented.
+
+| Your test compared with | Correlation |
+| ----------------------- | ----------- |
+| Another logic test      | 0.55        |
+| A vocabulary test       | 0.90        |
+
+Your test agrees more with vocabulary than with logic. Perhaps your questions use rare words, and models with a large vocabulary win. The name says "logic", and the evidence says "vocabulary".
+
+One warning about AI models. Large models tend to be better at everything, so most tests agree with each other to some degree. Look at which agreement is **stronger**, and not only at whether it is high.
+
+</Callout>
+
+## A real example of the gap
+
+Medical questions show why the external kind matters. In [a study with 1,298 people](https://arxiv.org/abs/2504.18919), language models alone named a relevant condition in 94.9% of the cases. When ordinary people used the same models for help, they did so in fewer than 34.5% of the cases. That was no better than a group without the models.
+
+The first number was correct. It did not carry over to people using the model. [Benchmark versus usefulness](#/learn/real-world/benchmark-versus-usefulness) looks at this study in more detail.
+
+<Callout type="warn">
+
+**Saying "this benchmark is valid".** Validity belongs to a claim. The coding puzzles can be good evidence for "it can write short Python functions" and poor evidence for "it can do an engineer's job". Always finish the sentence with "valid for what?"
+
+</Callout>
+
+<Callout type="research">
+
+Reviewers often write "the evaluation does not support the claim". The five questions tell you which part they mean. Before you submit, make a table with your main claim and one line per kind of evidence. Write "none" where you have none, and discuss those rows in your limitations.
+
+You are in good company if a row is empty. In the review by [Bean and colleagues](https://arxiv.org/abs/2511.04703), 53% of 445 benchmarks gave a justification for why their test measures what it should.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A reading test contains only news articles. Which kind of evidence is weak if you claim "reads well"?
+
+<Answer>
+Content. People also read stories, manuals and contracts. The test covers one part of reading.
+</Answer>
+</Question>
+
+<Question>
+Which check needs data from outside the test?
+
+<Answer>
+Criterion. You compare the score with something you already trust, such as results at work.
+</Answer>
+</Question>
+
+<Question>
+Your new creativity test has a correlation of 0.95 with a spelling test. What do you conclude?
+
+<Answer>
+It probably measures something that spelling also measures, such as general language skill. You have little evidence that it captures creativity in particular.
+</Answer>
+</Question>
+
+<Question>
+What is the difference between covering too little and measuring too much?
+
+<Answer>
+Covering too little means part of the skill is missing from the test. Measuring too much means something other than the skill also changes the score.
+</Answer>
+</Question>

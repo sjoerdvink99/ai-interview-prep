@@ -1,0 +1,156 @@
+import { LabelViz } from '../../viz/building/LabelViz'
+import { RulesViz } from '../../viz/building/RulesViz'
+
+export const meta = {
+  title: 'Laws and reporting',
+  summary: 'Europe makes data centers show their numbers. Some US states make them pay for the grid. This is where the rules stand at the end of 2026.',
+  goals: [
+    'Tell a reporting rule from a performance rule and a payment rule',
+    'Say what data centers in the EU must report and from what size',
+    'Compare the German, Dutch, Texan and New Jersey approaches',
+    'Check if a rule is in force, decided or only proposed',
+  ],
+  terms: [
+    ['Directive', 'An EU law that sets a goal. Each country turns it into its own law.', 'The Energy Efficiency Directive of 2023'],
+    ['Regulation', 'An EU law that applies directly in every member country.', 'The reporting rules of March 2024'],
+    ['In force', 'The rule applies today.', 'A law can be signed first and come into force later'],
+    ['PUE', 'Power usage effectiveness. All the energy of the site divided by the energy of the computers. Lower is better.', '1.2 means 20% extra for cooling and losses'],
+    ['WUE', 'Water usage effectiveness. Liters of water on site for each kWh of the computers.', '0.4 means less than half a liter per kWh'],
+    ['Curtailment', 'Being told to use less power for a while, to protect the grid.', 'Switching to backup power during a heat wave'],
+  ],
+}
+
+A fridge in a European shop has a label from A to G. You can see at once if it wastes power. A data center uses as much as a city, and until recently nobody outside could see anything. That is changing, but in a different way in each place.
+
+This lesson describes the rules as of December 29, 2026. Rules change, so check the date before you rely on one.
+
+## The idea in plain words
+
+Think of the rules for cars. Some make you **show** something, such as the fuel use on the sticker. Some make you **perform**, such as a limit on exhaust gas. Some make you **pay**, such as road tax.
+
+Data center laws come in the same three kinds. Europe started with showing and is moving to performing. US states have mostly turned to paying.
+
+## Europe wants to see your numbers
+
+The EU's [Energy Efficiency Directive](https://eur-lex.europa.eu/eli/dir/2023/1791/oj) dates from September 2023. A **directive** sets a goal that each country puts into its own law. Its Article 12 covers data centers with at least 500 kW of installed computers. That is as much power as 250 kettles. They must publish figures on their energy, water and waste heat. Sites for defense are exempt.
+
+A [**regulation** of March 2024](https://eur-lex.europa.eu/eli/reg_del/2024/1364/oj) says what to send to a European database, and when. The first deadline was September 15, 2024. Now it is May 15 each year.
+
+Not everybody did. The [Commission counted 770 data centers](https://data.consilium.europa.eu/doc/document/ST-13443-2026-INIT/en/pdf) in the first round, about 36% of those it thinks should report. They had an average **PUE** of 1.36 and an average **WUE** of 0.58 liters per kWh. The first is [energy overhead](#/learn/datacenters/pue-and-efficiency), the second is water.
+
+The next step is the fridge label. The Commission [adopted it on September 21, 2026](https://data.consilium.europa.eu/doc/document/ST-13444-2026-INIT/en/pdf). Parliament and the member countries can object [until January 21, 2027](https://www.freshfields.com/en/our-thinking/blogs/sustainability/from-reporting-to-rating-the-eus-next-steps-for-data-centres-102o345), and we found no official publication yet. If it passes, the first labels are due by August 15, 2027. The [class limits](https://data.consilium.europa.eu/doc/document/ST-13444-2026-ADD-1/en/pdf) are already written down, so you can try them.
+
+<LabelViz />
+
+<Callout type="try">
+
+1. The sliders start at the European averages of the first round. That site gets a D for energy and a D for water.
+2. Lower the PUE to 1.35. One hundredth less gives class C. Expect many sites to end up just inside a line.
+3. Set the PUE to 1.15 and the water to 1.80. That is an A for energy and a G for water. Cooling with water often makes this trade.
+
+</Callout>
+
+## Germany sets limits
+
+Germany goes further. Its [Energy Efficiency Act](https://www.gesetze-im-internet.de/enefg/__11.html) sets limits for data centers with a connection of 300 kW or more:
+
+- Sites that opened before July 1, 2026 need a PUE of 1.5 by July 2027 and 1.3 by July 2030.
+- Newer sites need a PUE of 1.2 within two years. They must also reuse at least 10% of their energy, for example as [heat for homes](#/learn/cooling/reusing-the-heat). That share is higher for sites that open from July 2027. There are exceptions.
+- Half of the power must be renewable now, and all of it from January 1, 2027.
+
+This is about to get softer. Parliament passed [a change on December 10, 2026](https://dserver.bundestag.de/brd/2026/0733-26.pdf), and the chamber of the states [let it through on December 18](https://www.bundesrat.de/SharedDocs/beratungsvorgaenge/2026/0701-0800/0733-26.html). It takes effect the day after it is officially published. We could not find that publication at the time of writing.
+
+The change raises the limits for older sites to 1.6 and 1.4. New sites below 10 MW get a limit of 1.3, and all new sites get four years to reach theirs. The date for fully renewable power moves to 2028 for large sites and 2030 for smaller ones. Sites with less than 500 kW of computers drop out.
+
+## The Netherlands limits the places
+
+The Dutch rule is about land. Since [January 1, 2024](https://zoek.officielebekendmakingen.nl/stb-2023-492.pdf), a hyperscale data center may only be built at set locations in two municipalities in the north, Het Hogeland and Hollands Kroon.
+
+The rule counts a site as hyperscale if it has **both** more than 10 hectares of building and a connection of 70 MW or more. Ten hectares is about 14 soccer fields. A tall building can stay under that. A site with three towers in Amsterdam [is not covered](https://zoek.officielebekendmakingen.nl/ah-tk-20252026-1519.pdf), because it takes only 2.2 hectares. Parliament has asked for a stricter rule. The government [promised a national plan for the autumn of 2026](https://www.tweedekamer.nl/downloads/document?id=2026D40025). We found no changed rule yet.
+
+## US states make you pay your share
+
+The United States has no national law like the European one. States act on their own, and many worry about who pays for the grid.
+
+**Texas** passed [Senate Bill 6](https://capitol.texas.gov/tlodocs/89R/billtext/html/SB00006F.HTM) in June 2025. It covers new loads of 75 MW or more at one site. They must pay for a study of at least \$100,000 and say if they asked for power elsewhere too. They must also accept **curtailment** in an emergency. The state regulator [adopted the detailed rules](https://utilitydive.com/news/texas-puc-adopts-data-center-interconnection-rules/830899) in September 2026.
+
+**New Jersey** signed [its law on July 7, 2026](https://www.nj.gov/governor/news/2026/approved/20260707a.shtml). New large data centers must [guarantee to pay for at least 85%](https://pub.njleg.gov/Bills/2026/AL26/32_.HTM) of the power they ask for, for 10 years unless the regulator sets another period. If they leave early, other customers do not get the bill. The regulator has 12 months to write the standards. It also sets the size at which they start, at 50 MW or lower.
+
+**California** signed [seven bills on September 21, 2026](https://www.gov.ca.gov/2026/09/21/governor-newsom-signs-most-comprehensive-data-center-laws-in-the-nation-providing-communities-more-control-on-water-electricity-and-land-use/), on topics such as reporting, water and electricity rates.
+
+Now pick a place and a size and see which of these rules apply.
+
+<RulesViz />
+
+<Callout type="try">
+
+1. Start in Germany at 20 MW. Two rules are in force and two are decided but wait for their start.
+2. Slide the size down to 200 kW. Both duties fall away.
+3. Go to the Netherlands and slide from 50 to 70 MW. The hyperscale rule switches on, provided the building is large enough.
+4. Choose Texas at 70 MW and then 75 MW. A few megawatts decide if the state law applies. Developers know these lines very well.
+
+</Callout>
+
+<Callout type="example">
+
+A new German site opened in September 2026. It has 5 MW of computers and uses 6.25 MW in total, so its PUE is 6.25 / 5 = **1.25**.
+
+- **Under the act as it stands**, it needs 1.2 within two years. It must get better.
+- **Under the change**, the limit for a site below 10 MW is 1.3. It passes already.
+- **On the planned EU label**, a PUE of 1.25 is class B.
+
+The same building fails one test, passes another and gets a good grade on the third. The site is invented. The limits are real.
+
+</Callout>
+
+<Callout type="warn">
+
+**Treating a proposal as a law.** News stories mix up proposed, passed, signed and in force. Between 2025 and October 2026, US states dealt with [486 measures on data centers and 42 became law](https://www.quorum.us/policy-pulse/quorum-tracked-486-data-center-measures-in-2025-2026-only-42-became-law/). Look for the word "effective" and a date.
+
+</Callout>
+
+<Callout type="field">
+
+Texas shows why states act. In August 2026 its governor [paused new grid connections](https://utilitydive.com/news/texas-puc-adopts-data-center-interconnection-rules/830899) during a check of the waiting list. That list had reached 474 GW, about 90% of it for data centers. In December 2026 the grid operator finished the check. It then [took up requests to switch on again](https://www.ercot.com/services/comm/mkt_notices/M-E121826-01), but only from projects that passed and need no further study. Lists like this are longer than what will be built, because [some requests are speculative or duplicates](https://iea.blob.core.windows.net/assets/de9dea13-b07d-42c5-a398-d1b3ae17d866/EnergyandAI.pdf). One project can ask in several places at once, and that is why the law makes companies say so.
+
+</Callout>
+
+<Callout type="plain">
+
+Rules make data centers show, perform or pay. The EU asks for yearly numbers and plans a label, Germany sets limits, the Netherlands limits the places, and some US states make large users pay for the grid. Always check if a rule is in force today.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A data center in Spain has 800 kW of computers. Does it have to report to the EU?
+
+<Answer>
+Yes. The duty starts at 500 kW of installed computers. The figures are due by May 15 each year.
+</Answer>
+</Question>
+
+<Question>
+What is the difference between the EU reporting rule and the German act?
+
+<Answer>
+The EU rule makes you show your numbers. The German act also sets limits that your numbers must meet.
+</Answer>
+</Question>
+
+<Question>
+A company plans a 100 MW data center near Amsterdam in a building of 4 hectares. Does the national hyperscale rule stop it?
+
+<Answer>
+No. The rule needs both 70 MW or more and more than 10 hectares. The site has the power but not the area. Local rules and the full grid can still stop it.
+</Answer>
+</Question>
+
+<Question>
+Why does New Jersey want a promise for 10 years?
+
+<Answer>
+The power company builds lines and stations for the data center. If the data center leaves after two years, someone has to pay for them. The promise makes sure it is not the other customers.
+</Answer>
+</Question>

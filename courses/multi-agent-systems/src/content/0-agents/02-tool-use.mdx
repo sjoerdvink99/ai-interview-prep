@@ -1,0 +1,140 @@
+import { ToolRoundTripViz } from '../../viz/agents/ToolRoundTripViz'
+
+export const meta = {
+  title: 'Tool use and MCP',
+  summary: 'How a model that only writes text gets to call functions. It covers JSON schemas, function calling, constrained decoding, and the protocol that lets any tool plug into any agent.',
+  goals: [
+    'Walk through one tool call end to end and say what each party sends',
+    'Write a tool definition with a name, description and JSON Schema',
+    'Explain how constrained decoding guarantees well-formed calls, and what it cannot guarantee',
+    'Describe MCP with its hosts, clients, servers, and what a server exposes',
+    'Estimate the token cost of offering many tools and name ways to cut it',
+  ],
+  notation: [
+    ['\\mathcal{T}', 'script T', 'The set of tools offered to the model on a request'],
+    ['|\\mathcal{T}|', 'size of T', 'How many tools are offered'],
+    ['s_{\\text{def}}', 's def', 'Tokens one tool definition takes in the context'],
+    ['|\\mathcal{T}| \\cdot s_{\\text{def}}', 'size of T times s def', 'Tokens every request spends describing tools'],
+    ['m_t', 'm t', 'The mask of tokens allowed by the grammar at decoding step t'],
+  ],
+}
+
+The [agent loop](#/learn/agents/the-agent-loop) assumed the model can "call a tool". A language model can only produce tokens, so a tool call is an agreement. The model writes a structured request in a known format, and your code recognises it, runs it, and reports back.
+
+## What a tool is, to the model
+
+A tool is described by three things:
+
+```json
+{
+  "name": "get_weather",
+  "description": "Current weather and 3-hour rain forecast for a city. Use for any question about weather right now.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "city": { "type": "string" },
+      "unit": { "type": "string", "enum": ["C", "F"] }
+    },
+    "required": ["city"]
+  }
+}
+```
+
+- The **name** is how the model refers to it.
+- The **description** is the main documentation the model gets. It decides *when* the model uses the tool, so write it like a docstring for a new colleague. Say what it does, when to use it, what it returns.
+- The **input schema** is a [JSON Schema](https://json-schema.org/specification) for the arguments. It decides *how* the model calls it, and each argument can have its own description.
+
+The API inserts these definitions into the context, in a format the model was trained on. [Toolformer](https://arxiv.org/abs/2302.04761) (2023) is an early example of a language model that learned to call tools. When the model wants a tool, it stops generating text and emits a tool call with the tool name, a call id, and arguments that should match the schema. The response says why generation stopped (for example a stop reason of "tool use" rather than "end of turn").
+
+## One round trip
+
+<ToolRoundTripViz />
+
+<Callout type="try">
+1. Step through 1 to 6. The model speaks twice (steps 2 and 6). Everything in between is your code.
+2. At step 3 the application validates the arguments and checks permissions. This is the place to stop a dangerous call. The model cannot be relied on to.
+3. Drag the tools slider to 100. The figure assumes 150 tokens per definition, so offering 100 tools costs 15,000 tokens on *every* request, before the user has said anything.
+</Callout>
+
+A model can also request several independent calls in one turn (parallel tool calls), and the API usually lets you force or forbid tool use (a *tool choice* setting). Each call has an id so the results can be matched to the requests.
+
+## Making calls well-formed: constrained decoding
+
+A model trained on tool calls usually emits valid JSON. "Usually" is not enough inside a loop. Suppose 98% of the calls are valid. Then a run with 50 calls has only $0.98^{50} \approx 36\%$ chance of no malformed call at all.
+
+**Constrained decoding** ([Willard and Louf, 2023](https://arxiv.org/abs/2307.09702)) removes the problem. The JSON Schema is compiled into a grammar, a state machine over tokens. At every decoding step $t$ the engine computes the set of tokens that keep the output valid and masks out the rest of the logits before sampling:
+
+$$
+p'(x_t) \propto p(x_t)\cdot m_t(x_t), \qquad m_t(x) \in \{0, 1\}
+$$
+
+The output is then valid by construction, as long as the model gets to finish. A token limit or a refusal can still end it early, so [check the stop reason](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) before you parse. Serving engines and model APIs offer this as "structured outputs" or "strict" tool schemas.
+
+<Callout type="warn">
+Constrained decoding guarantees *syntax*, not *meaning*. The arguments will parse and match the schema, but the city can still be wrong, and a forced format [can make the model invent values](https://developers.openai.com/api/docs/guides/structured-outputs) when the input does not fit the schema. Validate values in your code, and return clear error messages the model can act on.
+</Callout>
+
+## MCP: one plug for every tool
+
+Without a standard, every agent framework needs its own adapter for every tool. The [**Model Context Protocol**](https://modelcontextprotocol.io/specification/2026-07-28) (MCP) is an open protocol that separates the two:
+
+- A **host** is the application the user runs (a chat app, an IDE, a coding agent).
+- Inside it, the host creates one MCP **client** for each **server** it talks to.
+- A **server** wraps some capability (a database, a file system, a ticketing system) and exposes it in a standard way.
+
+Messages are [JSON-RPC](https://www.jsonrpc.org/specification). A server can offer **tools** (functions the model may call), **resources** (data the application can read into context) and **prompts** (reusable templates). The client discovers tools with a `tools/list` request and runs one with `tools/call`. Servers run locally over standard input and output, or remotely over HTTP. Since the [version of July 2026](https://modelcontextprotocol.io/specification/2026-07-28/changelog) the protocol is stateless. Every request carries all it needs, and there is no session to open first.
+
+The model itself never speaks MCP. The host lists the server's tools to the model as ordinary tool definitions, and translates the model's tool calls into `tools/call` requests. MCP standardises the right half of the figure above, not the model's side.
+
+## Designing tools
+
+- **Few, well-named, distinct tools.** Two tools with overlapping descriptions make the model guess.
+- **Return what the model needs, not everything.** A tool that returns 20,000 tokens of raw JSON fills the context for every later turn. Paginate, truncate, and summarise.
+- **Errors are prompts.** "city not found; did you mean 'Utrecht, NL'?" lets the model recover. A stack trace does not.
+- **Make side effects explicit** in the name and description (`delete_file`, not `manage_file`), so the harness can require approval.
+
+<Callout type="plain">
+The model writes a request in a schema you defined; your code checks it and runs it; the result goes back as a message. Constrained decoding makes the request well-formed, MCP makes the tool reusable across agents, and good descriptions make the model pick the right one.
+</Callout>
+
+<Callout type="interview">
+"How does function calling work?" Say that the model is fine-tuned to emit structured calls given schemas in its context, that the application executes them, and that constrained decoding can enforce the schema with logit masking. Then add the two caveats that separate a strong answer. Valid syntax is not correct arguments, and tool definitions cost context on every call.
+</Callout>
+
+<Callout type="prod">
+Real definitions are often longer than the 150 tokens in the figure. Anthropic counted [about 55,000 tokens for 58 tools](https://www.anthropic.com/engineering/advanced-tool-use) from five MCP servers, which is more than 900 per tool. Common fixes are to load tools on demand through a search tool, [merge related tools into one](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools), and give each sub-agent only the tools its job needs.
+</Callout>
+
+## Check yourself
+
+<Question>
+An agent connects to 6 MCP servers with 12 tools each, at about 200 tokens per definition. A run has 30 model calls. How many input tokens go to tool definitions?
+
+<Answer>
+$6 \times 12 = 72$ tools, $72 \times 200 = 14{,}400$ tokens per call, $\times 30 = 432{,}000$ tokens per run. Prompt caching makes repeated prefixes cheaper, but they still take up context the model must attend over.
+</Answer>
+</Question>
+
+<Question>
+With strict schemas on, the model calls `transfer(amount=1000, to="acct_123")` when the user asked to move 100. Did constrained decoding fail?
+
+<Answer>
+No. The call matches the schema, which is all constrained decoding promises. The error is in meaning, so it must be caught by your own checks, such as value limits, confirmation for irreversible actions, or a human approval step.
+</Answer>
+</Question>
+
+<Question>
+Where in an MCP setup does the model's tool call turn into a `tools/call` request, and why does that matter for security?
+
+<Answer>
+In the host's MCP client. The model only emits a tool call in the API's format; the host decides whether to forward it to the server. That is where to enforce permissions, approvals and argument checks, since the model and the server cannot be relied on to do it for you.
+</Answer>
+</Question>
+
+<Question>
+Why does the description matter more than the name for whether a tool gets used correctly?
+
+<Answer>
+The description is the main documentation the model sees. It tells the model when the tool applies and what comes back. The schema only adds what the arguments mean. A clear name helps, but two tools with vague descriptions will be confused regardless of their names.
+</Answer>
+</Question>

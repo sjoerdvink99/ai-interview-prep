@@ -1,0 +1,109 @@
+import { SamenessViz } from '../../viz/effects/SamenessViz'
+
+export const meta = {
+  title: 'Better ideas that look alike',
+  summary: 'With ideas from an AI, single stories get better and all stories together become more alike.',
+  goals: [
+    'Explain how each person can win while the group loses variety',
+    'Describe the experiment with short stories',
+    'Say what happens to creativity after the AI is gone',
+    'Name designs that protect variety',
+  ],
+  terms: [
+    ['Collective diversity', 'How different the ideas of a whole group are.', 'Ten bands with ten sounds'],
+    ['Divergent thinking', 'Finding many different ideas.', '20 uses for a brick'],
+    ['Anchoring', 'Staying close to the first idea you saw.', '"Something like that one"'],
+  ],
+  papers: ['doshi-hauser-2024', 'kumar-2025'],
+}
+
+A teacher grades thirty stories. Each one is good, better than last year. After the tenth, the teacher notices something. There is a wise old lighthouse keeper in most of them.
+
+## The idea in plain words
+
+Imagine that everyone in a city asks the same friend for a restaurant. The friend has good taste, so everyone eats better. Soon all the people sit in the same three places, and the others close.
+
+Nobody made a mistake. Each person made a good choice. The loss exists only at the level of the city, and no single person can see it.
+
+## The experiment
+
+[Doshi and Hauser (2024)](https://doi.org/10.1126/sciadv.adn5290) asked people to write very short stories. Some could get one idea from an AI, some could get up to five, and some got none. Other people then rated the stories.
+
+- Stories with AI ideas were rated as more creative, better written and more enjoyable. Writers who were less creative to begin with gained most.
+- The stories with AI ideas were **more similar to each other** than the stories by people alone.
+
+<SamenessViz />
+
+<Callout type="try">
+
+1. Raise the share of writers with AI to **0.5** and then to **1**. The average grade goes up all the way.
+2. Watch the variety. With everyone using it, it is half of what it was.
+3. Put yourself in the place of one writer. Would you stop using it? Your story gets better, and your part in the loss is tiny. This is why the problem does not solve itself.
+
+</Callout>
+
+## When the AI is gone
+
+[Kumar et al. (2025)](https://arxiv.org/abs/2410.03703) asked what stays. In two experiments with 1,100 people, some practiced creative tasks with help from a language model. One version gave answers, and another worked like a coach. Then everyone did the same task alone.
+
+During practice, direct answers helped with word puzzles. Afterwards, nobody who had used AI did better than those who had practiced alone. Those who had the coach did worse. So asking questions instead of giving answers is not a safe cure by itself.
+
+## Designs that protect variety
+
+- **Think first.** Write down your own ideas before you see any from the AI. This is the same trick as in [making people think](#/learn/trust/making-people-think).
+- **Give different people different things.** The same prompt leads many people to the same place. A tool can spread its suggestions on purpose.
+- **Show the space.** Tools that show the dimensions of an idea, as in [the gulf of envisioning](#/learn/language-models/the-gulf-of-envisioning), invite people to go to an empty corner.
+- **Use it as a critic.** "What is the weak spot of my story?" leaves the idea with you.
+
+<Callout type="example">
+
+A team of ten looks for the name of a new product.
+
+- **All ask the AI first.** They get 60 names, and 40 are variations on the same five.
+- **Each writes ten names alone. Then the AI finds gaps.** "Nobody tried a name based on a sound." They get 100 names with more variety, and one good direction that nobody had.
+
+</Callout>
+
+<Callout type="warn">
+
+**Rating ideas one by one.** If you only look at the grade of each idea, AI always wins. Also compare the ideas with each other. Count how many are really different.
+
+</Callout>
+
+<Callout type="research">
+
+To measure variety, you can turn each text into a vector and compute how close the texts are, as these studies do. Such a measure catches the topic better than the style. Use human judgment on a part of the data as well.
+
+</Callout>
+
+<Callout type="plain">
+
+AI can lift every single idea and still make the whole poorer. No one notices from the inside. Let people think first, spread the suggestions, and measure variety as well as quality.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+How can every story get better while the collection gets worse?
+
+<Answer>
+The stories move toward the same ideas. Each one improves, but together they cover less.
+</Answer>
+</Question>
+
+<Question>
+Why will single writers not solve this problem on their own?
+
+<Answer>
+Each writer gains from using the AI and adds only a tiny bit to the loss of variety.
+</Answer>
+</Question>
+
+<Question>
+You compare two tools for finding ideas. What two things do you measure?
+
+<Answer>
+The quality of the single ideas and how different the ideas are from each other.
+</Answer>
+</Question>

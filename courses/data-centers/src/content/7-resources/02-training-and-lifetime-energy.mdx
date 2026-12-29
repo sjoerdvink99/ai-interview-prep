@@ -1,0 +1,159 @@
+import { LifetimeEnergyViz } from '../../viz/resources/LifetimeEnergyViz'
+import { TrainingHomesViz } from '../../viz/resources/TrainingHomesViz'
+import { Flow } from '@core/viz/Flow'
+
+export const meta = {
+  title: 'Training and lifetime energy',
+  summary: 'Training a large model takes as much electricity as thousands of homes use in a year, and it is paid once. Using the model is paid every day, and for a popular model it soon costs more.',
+  goals: [
+    'Work out the energy of a training run from the number of GPUs, the hours and the power',
+    'Say what a published training figure leaves out',
+    'Work out when the use of a model has cost as much energy as its training',
+    'Explain why popular models spend most of their energy on answers',
+  ],
+  terms: [
+    ['Training', 'Building a model by letting it practice on huge amounts of text. It happens before anyone uses the model.', 'Months of work for thousands of GPUs'],
+    ['GPU-hour', 'One GPU working for one hour.', '1,000 GPUs for 10 hours is 10,000 GPU-hours'],
+    ['Rated power', 'The most power a chip is designed to draw. Data sheets call it thermal design power (TDP).', '700 W for an H100 GPU'],
+    ['Parameter', 'One of the numbers inside a model that training adjusts.', 'Llama 3.1 405B has 405 billion'],
+    ['Model card', 'A page on which the maker describes a model and how it was trained.', 'The Llama 3.1 card lists GPU-hours and emissions'],
+    ['Break-even point', 'The moment when all the answers together have used as much energy as the training.', '1,000 days in the example'],
+  ],
+  notation: [
+    ['t = \\frac{E_{\\text{train}}}{q \\times E}', 't equals E train divided by q times E', 'Days until use has cost as much energy as training'],
+    ['E_{\\text{train}}', 'E train', 'Energy of the training run'],
+    ['q', 'q', 'Number of answers per day'],
+    ['E', 'E', 'Energy of one answer'],
+  ],
+}
+
+News stories about AI and energy often lead with the cost of training a model. It is one dramatic number. It is also only half of the story, because every answer the model gives later costs energy too.
+
+## The idea in plain words
+
+Think of a bridge. Building it is a large job that you do once, before anyone crosses. Then the traffic starts. Each car uses little fuel, but cars keep coming for years.
+
+**Training** is building the bridge. A model practices on huge amounts of text until it is good at predicting it. [Inference](#/learn/resources/energy-per-query), the use of the finished model, is the traffic. Which of the two costs more depends on how many people cross.
+
+## The energy of a training run
+
+People count training in **GPU-hours**. One GPU-hour is one GPU working for one hour. Multiply the GPU-hours by the power of one GPU, and you have the energy of the GPUs.
+
+<TrainingHomesViz />
+
+<Callout type="try">
+
+1. The start position is close to one real model, Llama 3.1 405B. The run takes 30.0 million GPU-hours and 21.0 GWh, as much as about 2,000 US homes use in a year.
+2. Halve the days to 39. Half of the houses go dark.
+3. Go back to 78 days and count the whole site. The same run now takes 44.9 GWh. The servers, the network and the cooling more than double it.
+
+</Callout>
+
+<Callout type="example">
+
+Meta's [model card](https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md) for Llama 3.1 reports 39.3 million GPU-hours for the whole family. A **model card** is a page on which the maker describes a model. The largest model, 405B, took 30.84 million of them. Each GPU has a **rated power** of 700 W, the most it is designed to draw.
+
+- **The whole family.** 39.3 million hours × 0.7 kW ≈ 27.5 million kWh, or **27.5 GWh**.
+- **In homes.** A US home uses about 10,500 kWh a year. That makes about 2,600 homes for a year.
+- **The largest model.** 30.84 million × 0.7 ≈ **21.6 GWh**.
+
+You can check this in a second way. A model of this size has 405 billion **parameters**, the numbers that training adjusts. It read [15.6 trillion tokens](https://arxiv.org/abs/2407.21783). Training takes about [6 calculations per parameter per token](https://arxiv.org/abs/2001.08361), so about 3.8 × 10²⁵ in total. An H100 that reaches 40% of its top speed does about 5.7 × 10¹¹ calculations per joule. Divide the two and you get about 18.6 GWh. Two different routes land within 15% of each other.
+
+</Callout>
+
+The number of calculations comes from an optional lesson on [counting them](/courses/ai-systems/#/learn/napkin-math/counting-flops) in the AI systems course.
+
+## What the headline leaves out
+
+A model card usually counts only the last, successful run and only the GPUs. Click through the parts.
+
+<Flow
+  nodes={[
+    { name: 'Experiments', value: 'not counted', detail: 'Small tests, failed runs and trials with other settings come first. They can add a large share, and makers almost never report them.' },
+    { name: 'Final run', value: 'counted', color: 'var(--c3)', detail: 'The GPU-hours of the run that produced the model, at the rated power of the GPU.' },
+    { name: 'Rest of server', value: 'not counted', detail: 'Eight H100 GPUs are rated at 5.6 kW together, but their server is rated at 10.2 kW. Processors, network cards and fans take the rest.' },
+    { name: 'Building', value: 'often left out', detail: 'Cooling and power losses add more on top. This is the PUE again.' },
+    { name: 'Later training', value: 'often left out', detail: 'After the main run, a model gets extra training to follow instructions and to reason. This part grows with every generation.' },
+    { name: 'Hardware', value: 'not counted', detail: 'Making the chips and the building also costs energy. The carbon lesson covers it.' },
+  ]}
+  caption="What a typical published training figure counts."
+/>
+
+GPUs rarely run at their full rating, so some of these errors cancel. Still, the energy of the whole site can be up to about twice the figure for the GPUs alone.
+
+Training also grows over time. [Patterson and colleagues](https://arxiv.org/abs/2104.10350) estimated 1,287 MWh for GPT-3, a model from 2020. The Llama 3.1 family took about twenty times as much four years later.
+
+<Callout type="warn">
+
+**Comparing one training run with one answer.** The training run is always millions of times larger, so this says nothing. Compare the training with all the answers the model will ever give.
+
+</Callout>
+
+## When use overtakes training
+
+Every day, the answers add up. At some point they have used as much energy as the training. Call it the **break-even point**. To find it, divide the training energy by the energy of one day of answers.
+
+$$
+t = \frac{E_{\text{train}}}{q \times E}
+$$
+
+Take a training run of 30 GWh and 100 million answers a day at 0.3 Wh each. One day of answers costs 30 MWh. Then 30,000 MWh / 30 MWh gives 1,000 days. These are round numbers for the example.
+
+<LifetimeEnergyViz />
+
+<Callout type="try">
+
+1. Look at the start position. The lines cross after 1,000 days, a little under three years.
+2. Pick 1B, a billion answers a day. They now cross after 100 days. After 18 months, use is 85% of the total.
+3. Pick 10M and set the energy per answer to 5 Wh, like an assistant that calls the model many times for one task. The lines cross after 600 days, with far fewer requests.
+4. Pick 1M and set the energy back to 0.3 Wh. It takes 274 years. For a model that few people use, training is almost the whole cost.
+
+</Callout>
+
+<Callout type="field">
+
+[Google researchers looked back](https://arxiv.org/abs/2204.05149) at all machine learning at the company from 2019 to 2021. About three fifths of the energy went to inference and two fifths to training. That was before chat assistants became popular.
+
+In the EU, the [AI Act](https://artificialintelligenceact.eu/annex/11/) asks makers of general AI models to document the known or estimated energy use of the model. The lesson on [laws and reporting](#/learn/building/laws-and-reporting) says more.
+
+</Callout>
+
+<Callout type="plain">
+
+Training energy is GPU-hours times power, plus the overhead of the building. It is paid once, and today it is tens of GWh for a large model. Answers are small but never stop, so a popular model soon spends more on answers than on training.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A run uses 2,048 GPUs for 30 days at an average of 600 W per GPU, in a building with a PUE of 1.2. How much energy is that?
+
+<Answer>
+2,048 × 720 hours ≈ 1.47 million GPU-hours. Times 0.6 kW gives about 885 MWh for the GPUs. Times 1.2 gives about 1.06 GWh.
+</Answer>
+</Question>
+
+<Question>
+Why can the real energy of a model be far above the number on its model card?
+
+<Answer>
+The card often counts only the GPUs in the final run. It leaves out the rest of the servers, the building, the experiments before the run and the extra training after it. The rated power is a bit too high for the GPUs alone, but that does not make up for all the missing parts.
+</Answer>
+</Question>
+
+<Question>
+A model took 20 GWh to train. It gives 50 million answers a day at 0.4 Wh each. When does use overtake training?
+
+<Answer>
+One day of answers costs 50 million × 0.4 Wh = 20 MWh. Then 20,000 / 20 = 1,000 days, or about 2.7 years.
+</Answer>
+</Question>
+
+<Question>
+A new chip does twice as many calculations per joule. What happens to the energy of training?
+
+<Answer>
+For the same model and the same text, it halves. In practice, companies often use the saving to train a larger model, so the total keeps rising. The [last lesson of this module](#/learn/resources/efficiency-and-rebound) explains why.
+</Answer>
+</Question>

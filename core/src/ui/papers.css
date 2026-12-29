@@ -1,0 +1,49 @@
+.papers-section {
+  margin-top: 56px;
+}
+
+.papers-section h2 {
+  margin-bottom: 14px;
+  font-size: 22px;
+}
+
+.papers {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--line);
+}
+
+.papers li {
+  padding: 14px 18px;
+  background: var(--surface);
+}
+
+.papers a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.papers small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.papers p {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.papers-filter {
+  display: flex;
+  margin-top: 14px;
+}

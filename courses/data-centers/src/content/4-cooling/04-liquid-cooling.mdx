@@ -1,0 +1,138 @@
+import { LeakViz } from '../../viz/cooling/LeakViz'
+import { TwoLoopsViz } from '../../viz/cooling/TwoLoopsViz'
+import { WaysViz } from '../../viz/cooling/WaysViz'
+
+export const meta = {
+  title: 'Liquid cooling',
+  summary: 'Two loops of liquid carry the heat from an AI chip to the outside air. Flow and temperature trade against each other, and the liquid must stay very clean.',
+  goals: [
+    'Explain why there are two separate loops and what the CDU does between them',
+    'Show how a rack can take warmer coolant if more of it flows',
+    'Say what the coolant is made of and why it must be clean',
+    'Compare cold plates with the two kinds of immersion',
+    'Work out how much heat still goes into the air',
+  ],
+  terms: [
+    ['Cold plate', 'A metal plate with tiny channels that sits on a chip. Liquid flows through it.', 'A copper plate on each GPU'],
+    ['CDU', 'Coolant distribution unit. It pumps the coolant to the racks and passes the heat on to the water of the building.', 'A cabinet at the end of a row'],
+    ['Heat exchanger', 'Thin metal walls with one liquid on each side. Heat passes through and the liquids do not mix.', 'The heart of a CDU'],
+    ['PG25', 'Water with 25% propylene glycol, a liquid that slows microbes and lowers the freezing point.', 'The coolant that touches the cold plates'],
+    ['Immersion cooling', 'Hanging whole servers in a tank of liquid that does not conduct electricity.', 'A chest freezer full of servers and oil'],
+    ['Two-phase cooling', 'Cooling with a liquid that boils on the chip.', 'A fluid that boils at 50 °C'],
+  ],
+}
+
+Water and electronics do not go together. Everyone who has dropped a phone in a sink knows that. Yet the most expensive computers in the world have water running a few millimeters above their chips. How is that done safely?
+
+## The idea in plain words
+
+Think of the central heating in a house, but in reverse. In a house, one closed loop of water carries heat from the boiler to the radiators. In an AI hall, a closed loop carries heat from the chips to the outside.
+
+The [cooling tour](#/learn/datacenters/cooling) explained why racks of 100 kW and more need liquid. This lesson opens the pipes and looks inside.
+
+On each chip sits a **cold plate**, a metal plate with channels as thin as a hair. Coolant flows through and takes the heat along. Then come two loops instead of one. Between them stands the **CDU**, the coolant distribution unit. It holds pumps, filters and a **heat exchanger**, a stack of thin metal walls. The heat passes through the walls. The liquids do not.
+
+## Two loops, two jobs
+
+The loop at the chips is small, clean and gentle. The loop of the building is long, and its water may be rougher. Keeping them apart protects the tiny channels. It also limits a leak, because only the small loop can spill near the computers.
+
+<TwoLoopsViz />
+
+<Callout type="try">
+
+1. Start at 25 °C and 60 liters per minute. The coolant returns at 55 °C, and the chip is at 80 °C.
+2. Raise the coolant to 45 °C and leave the flow alone. The chip passes 100 °C on paper. A real one would slow down long before that.
+3. Now raise the flow to 177 liters per minute. The chip is back at 80 °C, with coolant that is hotter than a hot bath.
+4. Compare the last readout. At 25 °C you need a chiller as soon as it is warmer than 13 °C outside. At 45 °C the outside air may be 33 °C.
+
+</Callout>
+
+This trade is real. Lenovo publishes [the flow its GB300 NVL72 rack needs](https://lenovopress.lenovo.com/lp2357.pdf). It is 59 liters per minute with coolant of 25 °C and 177 liters with coolant of 45 °C. Three times the flow buys 20 °C. Pumps use more power that way, but the chiller can stay off, and that saves far more.
+
+## The liquid is a product of its own
+
+The coolant at the chips is often **PG25**. That is water with 25% propylene glycol, a syrupy liquid that is also used in food. The Open Compute Project, a group of companies that share data center designs, [explains why](https://www.opencompute.org/wp-content/uploads/2026/10/OCP-PG25-Guidelines-V1.0.0.pdf) in a guide of September 2026.
+
+- Glycol keeps microbes from growing. Slime would block the channels.
+- It keeps the liquid from freezing until about −10 °C, which helps during transport and storage.
+- Added chemicals protect the metals against corrosion. They get used up, so somebody must test the liquid regularly.
+- Before filling, the liquid passes a filter of 50 microns or finer. A human hair is about 70 microns thick.
+
+A dirty loop does not fail with a bang. A few channels clog, one chip runs hotter than its neighbors, and it slows down.
+
+## What if it leaks?
+
+It happens, so the design assumes that it will.
+
+<LeakViz />
+
+## Cold plates are not the only way
+
+In **immersion cooling**, the whole server hangs in a tank. The liquid is an oil or a special fluid that does not conduct electricity. In **two-phase cooling**, the liquid also boils. Boiling takes in a lot of heat at a steady temperature, just as a pan of water stays at 100 °C.
+
+<WaysViz />
+
+Tanks cool everything at once, but they are heavy, and a technician must lift a dripping server out to repair it. The boiling fluids have another problem. Microsoft ran servers in [a boiling bath made by 3M](https://www.route-fifty.com/infrastructure/2021/04/microsoft-cools-data-center-servers-in-liquid-filled-tanks/315293/) in 2021. A year later, 3M [announced](https://news.3m.com/2022-12-20-3M-to-Exit-PFAS-Manufacturing-by-the-End-of-2025) that it would stop making such fluids by the end of 2025. They belong to PFAS, a group of chemicals that hardly break down in nature.
+
+<Callout type="example">
+
+How much heat still goes into the air? In many racks the memory cards, network parts or power supplies have no cold plate.
+
+- A GB300 NVL72 rack uses 135 kW, and [Lenovo counts](https://lenovopress.lenovo.com/lp2357.pdf) about 10% of the heat for the air. That is **13.5 kW**, as much as seven electric heaters.
+- Its successor, the Vera Rubin NVL72, gives off about 227 kW, with [about 4% to the air](https://lenovopress.lenovo.com/lp2527.pdf). That is about **9 kW**. Its computers and network switches are fully liquid-cooled, so this heat comes from the other parts of the rack.
+
+Even a "liquid-cooled" rack can give the air as much heat as a full rack of ordinary servers. The hall still needs fans.
+
+</Callout>
+
+<Callout type="warn">
+
+**Thinking that liquid cooling uses a lot of water.** Both loops are closed. The same liquid goes around for years. Water is only used up if the heat leaves through a cooling tower at the very end. With a [dry cooler](#/learn/cooling/chillers-and-heat-rejection) the use is close to zero.
+
+</Callout>
+
+<Callout type="field">
+
+ASHRAE sorts liquid-cooled equipment by the warmest water it accepts. [Class W45](https://www.ashrae.org/file%20library/technical%20resources/bookstore/supplemental%20files/therm-gdlns-5th-r-e-refcard.pdf) takes water of 45 °C and typically runs without chillers. Both Lenovo racks above are in this class.
+
+</Callout>
+
+<Callout type="plain">
+
+A small clean loop takes heat from the chips, and a CDU passes it to the loop of the building. Warm coolant works if enough of it flows, and then no chiller is needed. A small part of the heat still goes into the air.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why not send the water of the building straight through the cold plates?
+
+<Answer>
+The channels are very thin, and dirt or slime would block them. A separate loop can be kept clean, at a gentle pressure and with the right chemicals. It also limits how much can leak near the computers.
+</Answer>
+</Question>
+
+<Question>
+The coolant gets 10 °C warmer than planned. What can the operator do to keep the chips at the same temperature?
+
+<Answer>
+Raise the flow. More liquid takes the same heat with a smaller rise in temperature, so the chips do not get hotter. This works until the pumps or the pipes reach their limit.
+</Answer>
+</Question>
+
+<Question>
+A rack uses 200 kW, and 95% of the heat goes into the liquid. How much goes into the air?
+
+<Answer>
+10 kW. That is 5% of 200 kW, about as much as five electric heaters.
+</Answer>
+</Question>
+
+<Question>
+What is the difference between immersion and two-phase cooling?
+
+<Answer>
+Immersion means the server hangs in the liquid. Two-phase means the liquid boils and turns back into liquid. A tank can do both at once, but there is also immersion without boiling.
+</Answer>
+</Question>

@@ -1,0 +1,111 @@
+import { GuidelinesViz } from '../../viz/design/GuidelinesViz'
+
+export const meta = {
+  title: 'Eighteen guidelines',
+  summary: 'Researchers tested 18 rules for AI products with 49 designers. Two thirds of the rules are about what happens when things go wrong or change over time.',
+  goals: [
+    'Name the four moments at which the guidelines apply',
+    'Use the guidelines to find problems in a product',
+    'Explain why the guidelines about errors matter so much',
+    'Say what guidelines cannot do',
+  ],
+  terms: [
+    ['Heuristic evaluation', 'Experts go through a product with a list of rules and note where it breaks them.', 'Checking an app against 18 guidelines'],
+    ['Global control', 'A setting that changes what the system does everywhere.', 'Turning off personal recommendations'],
+    ['Granular feedback', 'Feedback on one small part of the output.', 'Marking a single sentence as wrong'],
+  ],
+  papers: ['amershi-2019'],
+}
+
+You play one children's song for your niece, and for weeks your music app thinks you are four years old. Nothing crashed. The model did what it was built to do. Still, someone forgot to design for this moment.
+
+## The idea in plain words
+
+Pilots use a checklist before every flight. The checklist does not make them good pilots. It keeps them from forgetting something that everybody already knows is important.
+
+[The 18 guidelines for human-AI interaction](https://doi.org/10.1145/3290605.3300233) are a checklist like that. The authors collected more than 150 recommendations from products and papers and reduced them to 18. Then 49 designers used them to judge 20 popular products. Unclear rules were rewritten.
+
+## Four moments
+
+The guidelines are ordered by time, and that is what makes them easy to use.
+
+<GuidelinesViz />
+
+<Callout type="try">
+
+1. Go through the four moments. Count the guidelines in each one. There are 2, 4, 5 and 7.
+2. Open **Wrong**. Five rules are about failure. An AI product will fail in normal use, so this is part of the design.
+3. Think of the children's song. Which guidelines would have helped? Look at 9, 15 and 17.
+
+</Callout>
+
+## Why most rules are about later
+
+Ordinary software mostly needs a good start. Once you know how it works, it stays the same. AI is different in two ways. It makes mistakes even when it works as intended, and it changes while you use it. That is why 12 of the 18 rules are about errors and about time.
+
+Look at guideline 14, which asks you to adapt carefully. A model that learns from you can get better and still annoy you, because the thing you clicked yesterday is no longer in the same place.
+
+<Callout type="example">
+
+Check an email app that suggests short replies.
+
+| Moment | Question | Finding |
+| --- | --- | --- |
+| Start | Do I know what it does? | Yes, three buttons under the message say it all |
+| During | Does it fit the context? | No, it offers "Sounds great!" under news of a death |
+| Wrong | Can I ignore it? | Yes, I just type my own reply |
+| Over time | Can I turn it off? | Only on the third page of the settings |
+
+Ten minutes of work gave two problems worth fixing.
+
+</Callout>
+
+## What the guidelines cannot do
+
+They say *what* and not *how*. "Make clear how well the system can do" does not tell you if a percentage, a word or an example works best. For that you need the research in the module on [trust](#/learn/trust/showing-uncertainty).
+
+They can also conflict. More explanation can mean more interruption. A product should break some rules on purpose, and the team should be able to say why.
+
+<Callout type="warn">
+
+**Using the list only at the end.** At the end you can move a button. You can no longer add an undo or a way to correct one word, because the model was never built to accept it. Read the list when you choose the model and the data.
+
+</Callout>
+
+<Callout type="research">
+
+A list of guidelines is a kind of theory. It claims that following a rule helps. You can test that claim by building two versions, one that follows the rule and one that breaks it, and measuring what people do. Many papers in this course are such a test for one rule.
+
+</Callout>
+
+<Callout type="plain">
+
+Design for four moments. Say what the system can do, fit in while it is used, make mistakes easy to repair, and let people stay in control as it changes. Most of the work sits in the last two.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A photo app puts a wrong name under your friend's face, and you can change it with one tap. Which guideline is this?
+
+<Answer>
+Guideline 9, support efficient correction.
+</Answer>
+</Question>
+
+<Question>
+Why does AI need more rules about change over time than a calculator does?
+
+<Answer>
+A calculator behaves the same every day. An AI system learns from people and gets updates, so it can behave differently tomorrow.
+</Answer>
+</Question>
+
+<Question>
+A product follows all 18 guidelines. Is it a good product?
+
+<Answer>
+Not necessarily. The guidelines prevent known problems. They do not tell you if the product solves something that people need.
+</Answer>
+</Question>

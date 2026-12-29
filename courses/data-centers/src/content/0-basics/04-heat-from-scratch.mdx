@@ -1,0 +1,166 @@
+import { CupBathViz } from '../../viz/basics/CupBathViz'
+import { DownhillViz } from '../../viz/basics/DownhillViz'
+import { FlowHeatViz } from '../../viz/basics/FlowHeatViz'
+import { HeatMovesViz } from '../../viz/basics/HeatMovesViz'
+
+export const meta = {
+  title: 'Heat from scratch',
+  summary: 'All the electricity that goes into a computer comes out as heat. Learn how heat moves, how water carries it, and why it only goes to colder places by itself.',
+  goals: [
+    'Tell heat from temperature',
+    'Name the three ways heat moves',
+    'Work out how much heat a flow of water carries away',
+    'Explain why evaporating water cools so well',
+    'Explain why warm cooling water can save electricity',
+  ],
+  terms: [
+    ['Temperature', 'How hot something is. Measured in degrees Celsius (°C).', 'A cup of tea at 80 °C'],
+    ['Heat', 'Energy that moves from a hot thing to a colder one.', 'What a radiator gives to a room'],
+    ['Joule (J)', 'The unit of energy. One watt is one joule every second.', 'A 2,000 watt kettle gives 2,000 joules a second'],
+    ['Conduction', 'Heat that moves through things that touch.', 'A metal spoon in hot soup'],
+    ['Convection', 'Heat that is carried away by moving air or water.', 'Blowing on your tea'],
+    ['Radiation', 'Heat that travels as light, mostly invisible.', 'Warmth from the sun'],
+    ['Evaporation', 'A liquid that turns into vapor and takes heat with it.', 'Sweat that dries on your skin'],
+    ['Chiller', 'A large refrigerator that makes cold water for a building.', 'It uses electricity to push heat uphill'],
+  ],
+  notation: [
+    ['Q = 4.18 \\times F \\times \\Delta T', 'Q equals 4.18 times F times delta T', 'Heat in kilowatts carried by a flow of water'],
+    ['F', 'F', 'Flow of water in liters per second'],
+    ['\\Delta T', 'delta T', 'How many degrees warmer the water leaves than it enters'],
+  ],
+}
+
+A kettle turns electricity into heat, and you get tea. A computer turns just as much electricity into heat, and you get an answer. The heat is still there afterwards. A rack for AI makes as much of it as 60 kettles that never switch off. Where does all that heat go?
+
+## The idea in plain words
+
+First keep two words apart. **Temperature** says how hot something is. **Heat** is energy that moves from a hot thing to a colder one.
+
+Think of water in a bucket. The temperature is how high the water stands. The heat is how much water you pour in. The same jug fills a glass to the top and hardly changes a swimming pool.
+
+<CupBathViz />
+
+<Callout type="try">
+
+1. Go to 42 seconds. The cup boils. The kettle is at about 33 °C. The bath has not even warmed by one degree.
+2. Go to 252 seconds. Now the kettle boils too.
+3. Go to 300 seconds. The bath got the same heat as the others, and it is only 1 °C warmer.
+
+</Callout>
+
+Energy is measured in **joules** (J). A watt is one joule every second. So a computer that uses 1,000 watts gives off 1,000 joules of heat each second, for as long as it runs. A kilojoule (kJ) is a thousand joules.
+
+## Three ways heat moves
+
+A chip is as small as a stamp and gets very hot. Its heat must get away. There are only three ways.
+
+<HeatMovesViz />
+
+In a data center the first two do nearly all the work. **Conduction** brings the heat from the chip into a piece of metal. **Convection** lets air or water carry it from the metal to somewhere else. The third way, **radiation**, matters more for the sun on the roof.
+
+## How much heat can water carry?
+
+Water that flows past something hot takes heat along. Two things decide how much. How much water flows, and how much warmer it gets. Multiply them and you have the heat:
+
+$$
+Q = 4.18 \times F \times \Delta T
+$$
+
+$Q$ is the heat in kilowatts. $F$ is the flow in liters per second. $\Delta T$ is the number of degrees that the water warms up. The number 4.18 belongs to water. It takes 4.18 kilojoules to warm one liter by one degree.
+
+<FlowHeatViz />
+
+<Callout type="try">
+
+1. Set 60 liters per minute and 10 degrees. The water carries about 42 kW, or 21 kettles.
+2. Double the degrees to 20. The same water now carries about 84 kW.
+3. Set 172 liters per minute and 10 degrees. That is enough for an AI rack of 120 kW.
+
+</Callout>
+
+Air works the same way, but it is far lighter. A liter of water carries about 3,500 times more heat than a liter of air for the same warming. [The cooling lesson](#/learn/datacenters/cooling) shows what that means for AI racks.
+
+## Water that disappears
+
+Water has a second trick. When it dries up and turns into vapor, it takes a lot of heat with it. This is **evaporation**. It is why sweat cools you and why you feel cold when you step out of the shower.
+
+Warming one liter of water by 10 °C takes about 42 kJ. Letting the same liter evaporate takes about 2,440 kJ, which is 58 times more. So evaporation needs little water flow and little electricity. The price is that the water is gone. It leaves as vapor, and new water must replace it.
+
+<Callout type="example">
+
+A rack makes 120 kW of heat. That is 120 kJ every second.
+
+- **With flowing water that warms by 10 °C.** The flow is 120 / (4.18 × 10) ≈ **2.9 liters per second**, or 172 liters per minute. That fills a bathtub every minute. The same water goes around again and again.
+- **With evaporating water.** You need 120 / 2,440 ≈ 0.049 liters per second. That is about **177 liters per hour**, a bit more than one bathtub every hour. This water does not come back.
+
+</Callout>
+
+## Heat only rolls downhill
+
+Hot tea cools down in a cold room. It never gets hotter by itself. Heat always goes from the hotter place to the colder place, like a ball that rolls down a hill.
+
+For a data center the last step is the air outside. If the cooling water is warmer than the outside air, the heat leaves by itself. Fans and pumps are enough. If the water is colder than the outside air, a machine must push the heat uphill. That machine is a **chiller**, a very large refrigerator. It uses a lot of electricity.
+
+<DownhillViz />
+
+<Callout type="try">
+
+1. Start with water at 45 °C and air at 30 °C. The heat rolls outside by itself.
+2. Cool the water to 20 °C. Now the ball must go uphill, and that costs electricity.
+3. Keep 20 °C and lower the outside air to 5 °C. In winter the same building gets its cooling almost for free.
+
+</Callout>
+
+This explains something odd. Warm cooling water is often better than cold water, as long as the chips stay cool enough. In practice the water must be several degrees warmer than the air, or the heat moves too slowly.
+
+<Callout type="warn">
+
+**Saying that cooling destroys heat.** Heat never disappears. Cooling only moves it to another place. A refrigerator with its door open makes the kitchen warmer, because it takes heat from the front and gives it off at the back, together with the heat of its own motor.
+
+</Callout>
+
+<Callout type="field">
+
+Google has a data center in Hamina, Finland, a town that used to live from paper mills. The site is [cooled with seawater](https://www.datacenters.google/locations/hamina-finland) from the Bay of Finland. The sea there is much colder than the computers, so the heat rolls downhill. Some of the heat is now used again to warm homes and businesses nearby. [Reusing the heat](#/learn/cooling/reusing-the-heat) shows how that works.
+
+</Callout>
+
+<Callout type="plain">
+
+Everything a computer uses becomes heat, and cooling only moves that heat outside. Water carries more when more of it flows, when it warms up more, or when it evaporates. Heat goes to a colder place by itself, and any other direction costs electricity.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A cup of boiling water and a bath of lukewarm water stand side by side. Which has the higher temperature, and which can give more heat to a cold room?
+
+<Answer>
+The cup has the higher temperature. The bath can give more heat, because it holds hundreds of times more water.
+</Answer>
+</Question>
+
+<Question>
+Water flows past a server at 0.5 liters per second and warms up by 8 °C. How much heat does it carry?
+
+<Answer>
+4.18 × 0.5 × 8 ≈ 16.7 kW, about 8 kettles.
+</Answer>
+</Question>
+
+<Question>
+Why does evaporation cool so well, and what is the price?
+
+<Answer>
+Turning water into vapor takes about 58 times more heat than warming it by 10 °C. The price is that the water leaves as vapor and must be replaced.
+</Answer>
+</Question>
+
+<Question>
+The cooling water of a building is 18 °C. Why does it need a chiller in summer but not in winter?
+
+<Answer>
+On a summer day of 30 °C the outside air is warmer than the water, so heat will not go outside by itself. A chiller must push it. On a winter day of 5 °C the air is colder than the water, and the heat leaves by itself.
+</Answer>
+</Question>

@@ -1,0 +1,110 @@
+import { LogitLensViz } from '../../viz/LogitLensViz'
+
+export const meta = {
+  title: 'The logit lens',
+  summary: 'A model reads its answer from the last layer. Apply the same readout to an earlier layer and you can watch the answer take shape.',
+  goals: [
+    'Explain a logit difference as a single direction in the residual stream',
+    'Apply the logit lens to a small example by hand',
+    'Explain what the logit lens shows and why it fails in early layers',
+    'Say what ablating a block means and what it can tell you',
+  ],
+  notation: [
+    ['\\mathbf{h}_\\ell', 'h sub ell', 'The residual stream at layer ℓ, for one token position'],
+    ['\\mathbf{h}_L', 'h L', 'The residual stream after the last layer L'],
+    ['W_U', 'W U', 'The unembedding matrix, with one readout direction per token as its rows'],
+    ['\\mathbf{u}_t', 'u sub t', 'The readout direction of token t'],
+    ['\\mathbf{u}_t\\cdot\\mathbf{h}_L', 'u t dot h L', 'The logit of token t'],
+    ['(\\mathbf{u}_a - \\mathbf{u}_b)\\cdot\\mathbf{h}_L', 'u a minus u b, dot h L', 'The logit difference: how much the model prefers a over b'],
+  ],
+}
+
+Interpretability starts with a simple wish. We want to see what a model is "thinking" halfway through its computation. The logit lens is the simplest tool that grants part of that wish.
+
+You need two facts about transformers. The [residual stream](/courses/ai-foundations/#/learn/transformers/residual-stream) is one vector per token that every layer adds to. The [unembedding](/courses/ai-foundations/#/learn/transformers/unembedding) turns the final vector into a score for every token, with one dot product per token.
+
+## The idea in plain words
+
+Imagine a student working through a long problem who only shows the final answer. You could learn a lot by stopping the student halfway and asking for a best guess right now.
+
+The logit lens asks a model that question. Take the stream at an early layer, skip all remaining layers, and apply the final readout directly.
+
+<Breakdown
+  tex="p_\ell = \mathrm{softmax}(W_U\,\mathbf{h}_\ell)"
+  parts={[
+    ['\\mathbf{h}_\\ell', 'the residual stream at layer ℓ, before the model is finished'],
+    ['W_U', 'the same unembedding matrix the model uses at the very end'],
+    ['p_\\ell', 'the prediction the model would make if it stopped at layer ℓ'],
+  ]}
+/>
+
+In practice the final LayerNorm is applied to $\mathbf{h}_\ell$ first, just as at the last layer. The method was introduced by [nostalgebraist in 2020](https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens).
+
+## See it
+
+<LogitLensViz />
+
+<Callout type="try">
+1. Set the layer to 0. The three bars are close together, so the model has no clear guess yet.
+2. Move to layer 2. *France* leads. The stream mostly holds the word that was just mentioned.
+3. Move to layers 4 and 5. *Paris* takes over. The answer was worked out in the later layers.
+</Callout>
+
+## Logit differences
+
+Often you care about one choice against another, such as *Paris* against *France*. Subtract the two logits:
+
+$$
+\mathbf{u}_a\cdot\mathbf{h}_L - \mathbf{u}_b\cdot\mathbf{h}_L = (\mathbf{u}_a - \mathbf{u}_b)\cdot\mathbf{h}_L
+$$
+
+So the preference between $a$ and $b$ depends on a **single direction**, $\mathbf{u}_a - \mathbf{u}_b$. Moving the stream along that direction shifts the preference. Moving it at a right angle leaves the preference exactly as it was.
+
+**Worked example.** Let $\mathbf{h} = (2, 1)$, $\mathbf{u}_a = (1, 0)$ and $\mathbf{u}_b = (0, 1)$.
+
+1. The logits are $2$ and $1$, so the difference is $1$.
+2. The direction is $(1, 0) - (0, 1) = (1, -1)$, and $(1, -1)\cdot(2, 1) = 1$. Both ways agree.
+
+## Switching a block off
+
+The logit lens shows *when* an answer appears. To find out *which block* produced it, delete a block's contribution to the stream and check whether the answer changes. This is called an **ablation**. If the logit difference collapses, the block mattered for this answer. [Activation patching](#/learn/frontier/activation-patching) is a more careful version of the same experiment.
+
+<Callout type="warn">
+The logit lens assumes that early layers use the same "language" as the last layer. That is roughly true in the middle and late layers of many models. It is often false in early layers, where the readout can look like noise while the layer does useful work. The **tuned lens** ([Belrose et al., 2023](https://arxiv.org/abs/2303.08112)) learns a small correction for each layer to fix this.
+
+An ablation has its own trap. If nothing changes, the block may still matter, because other blocks can make up for a missing one ([McGrath et al., 2023](https://arxiv.org/abs/2307.15771)).
+</Callout>
+
+<Callout type="plain">
+The model's last step is a readout. You can use that readout early, at any layer, to see what the answer looks like so far.
+</Callout>
+
+<Callout type="steer">
+The same trick tells you what a steering vector $\mathbf{v}$ means. Compute $W_U\mathbf{v}$ and look at which tokens it promotes most. [Geva et al. (2022)](https://arxiv.org/abs/2203.14680) read the vectors that MLP layers write in the same way.
+</Callout>
+
+## Check yourself
+
+<Question>
+At layer 10 the stream is $(1, 2)$. The readout directions are $\mathbf{u}_{\text{yes}} = (0, 1)$ and $\mathbf{u}_{\text{no}} = (1, 0)$. Which answer does the logit lens show?
+
+<Answer>
+*Yes*. Its logit is $0\cdot 1 + 1\cdot 2 = 2$, and the logit of *no* is $1$.
+</Answer>
+</Question>
+
+<Question>
+You add a vector to $\mathbf{h}_L$ that is at a right angle to $\mathbf{u}_a - \mathbf{u}_b$. What happens to the preference between $a$ and $b$?
+
+<Answer>
+Nothing. The logit difference changes by $(\mathbf{u}_a - \mathbf{u}_b)\cdot\mathbf{v} = 0$. The logits of other tokens can still move.
+</Answer>
+</Question>
+
+<Question>
+At layer 1 the logit lens shows nonsense words. Can you conclude that layer 1 does nothing useful?
+
+<Answer>
+No. Layer 1 may store information in a form that the final readout cannot read. The lens only shows what is already written in the language of the last layer.
+</Answer>
+</Question>

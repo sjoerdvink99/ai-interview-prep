@@ -1,0 +1,127 @@
+import { DecisionViz } from '../../viz/foundations/DecisionViz'
+
+export const meta = {
+  title: 'What evaluation is for',
+  summary: 'An evaluation is a test that helps someone decide something. Start with the decision, then pick the test.',
+  goals: [
+    'Explain what an evaluation is in one sentence',
+    'Name four kinds of decisions that evaluations support',
+    'Show with an example why the best model depends on the decision',
+    'Write down the decision behind an evaluation before you build it',
+  ],
+  terms: [
+    ['Evaluation', 'A test of an AI system that produces evidence for a decision or a claim. Often shortened to eval.', 'Asking a model 500 tax questions before you put it in a tax app'],
+    ['Benchmark', 'A fixed set of tasks with fixed scoring, shared so that people can compare systems.', 'MMLU, a set of 15,908 exam questions'],
+    ['Capability', 'Something a system is able to do under good conditions.', 'Translating a contract from Dutch to English'],
+    ['Aggregate score', 'One number that combines many results.', 'The average over 57 school subjects'],
+  ],
+}
+
+You read that a new model scores 92 on some benchmark. Is that good? Should you switch to it?
+
+You cannot answer yet. You do not know what was tested, and you have not said what you need the model for.
+
+## The idea in plain words
+
+An **evaluation** is a test that gives you evidence for a decision.
+
+Think of a driving test. It exists because someone must decide who may drive alone. That decision shapes the test. It covers parking, traffic lights and other cars. It skips the history of the engine, because that would not help anyone decide.
+
+AI evaluations work the same way. A good one starts with a decision and then asks what evidence would help. A weak one starts with whatever data is easy to find and hopes the number turns out to be useful.
+
+## Four kinds of decisions
+
+| Decision | Who decides | What they need to know |
+| --- | --- | --- |
+| **Choose** | A team picking a model | Which model works best for our task, at our budget? |
+| **Improve** | The people building the model | Did yesterday's change help? What still fails? |
+| **Release** | The people responsible for harm | Is it safe enough to put in front of users? |
+| **Understand** | A researcher | What can this kind of system do, and why? |
+
+These need different tests. To improve a model you want many small tests that run fast. To release one you want to find the worst failures, even when they are rare. To understand one you want a test where only one explanation fits the result.
+
+## See it
+
+The figure has three invented models. Their scores stay the same the whole time. You only change what the model is for.
+
+<DecisionViz />
+
+<Callout type="try">
+
+1. Start with **Plain average**. Swift wins.
+2. Switch to **Research code**. Hard tasks now count most, and Titan wins.
+3. Switch to **Clinic notes**. Avoiding bad mistakes counts most, and Steady wins.
+4. Look at the table each time. No score changed.
+
+</Callout>
+
+All three models can be "the best". The word means nothing until you say what it is best for.
+
+<Callout type="example">
+
+Take **Clinic notes**. Everyday tasks count for 30%, avoiding bad mistakes for 60%, and hard tasks for 10%.
+
+- Titan gets 0.3 × 90 + 0.6 × 70 + 0.1 × 92 = **78**
+- Swift gets 0.3 × 88 + 0.6 × 60 + 0.1 × 55 = **68**
+- Steady gets 0.3 × 85 + 0.6 × 95 + 0.1 × 70 = **90**
+
+With a plain average the same models get 60, 78 and 73. The order flips because the weights changed.
+
+</Callout>
+
+## An average is also a decision
+
+A plain average looks neutral. It is not. It says that every measure matters equally, and that a gain in speed can make up for a dangerous mistake.
+
+Somebody chose those weights, even if nobody noticed. [Ethayarajh and Jurafsky (2020)](https://arxiv.org/abs/2009.13888) show how a leaderboard can hide costs, such as a slow model, that matter to the people who use it. When you see one overall score, ask what went into it and how much each part counted.
+
+<Callout type="warn">
+
+**Starting from the benchmark.** People often pick a famous benchmark first and look for a reason to use it afterward. The result is a number that is easy to report and does not help anyone decide. Write the decision down first. If no possible score would change what you do, you do not need the test.
+
+</Callout>
+
+<Callout type="research">
+
+As a researcher your decision is usually whether to believe a claim. Before you run anything, finish these two sentences.
+
+1. "I want to know whether ..."
+2. "I would change my mind if I saw ..."
+
+If you cannot finish the second one, the evaluation cannot teach you anything yet.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What is an evaluation, in one sentence?
+
+<Answer>
+A test of an AI system that gives you evidence for a decision or a claim. Without the decision, you cannot tell whether the test was a good one.
+</Answer>
+</Question>
+
+<Question>
+Two teams test the same three models and pick different winners. Both did careful work. How can that be?
+
+<Answer>
+They are deciding different things. Each team cares about different measures, so the same scores lead to different winners.
+</Answer>
+</Question>
+
+<Question>
+Why is a plain average of five scores not neutral?
+
+<Answer>
+It gives every measure the same weight. That is a choice, and it lets a strong result on one measure hide a serious failure on another.
+</Answer>
+</Question>
+
+<Question>
+A company wants to know if its support bot ever promises refunds it should not. It measures the average customer rating. What is wrong?
+
+<Answer>
+The test does not match the decision. A rare but costly mistake barely moves an average rating. The company should test many conversations where a wrong refund is likely and count how often it happens.
+</Answer>
+</Question>

@@ -1,0 +1,115 @@
+import { ConvViz } from '../../viz/ConvViz'
+
+export const meta = {
+  title: 'Convolutions for images',
+  summary: 'A convolution slides one small grid of weights across an image and takes a dot product at every position. For years, almost every vision system was built from these.',
+  goals: [
+    'Compute one output of a convolution by hand as a dot product between kernel and patch',
+    'Explain weight sharing and why it suits images',
+    'Define feature map, channel and receptive field',
+  ],
+  notation: [
+    ['x_{ij}', 'x i j', 'The pixel (or activation) in row i, column j'],
+    ['w_{uv}', 'w u v', 'The kernel weight in row u, column v'],
+    ['y_{ij} = \\sum_{u,v} w_{uv}\\,x_{i+u,\\,j+v}', 'y i j equals the sum over u, v of w u v times x i plus u, j plus v', 'One output: a dot product of kernel and patch'],
+    ['w \\ast x', 'w convolved with x', 'Convolution of kernel w with input x'],
+    ['k \\times k', 'k by k', 'Spatial size of the kernel, often 3×3'],
+    ['H \\times W \\times C', 'H by W by C', 'An image or activation: height, width, channels'],
+    ['C_{\\text{in}},\\ C_{\\text{out}}', 'C in, C out', 'Number of input and output channels'],
+    ['W \\in \\mathbb{R}^{C_{\\text{out}} \\times C_{\\text{in}} \\times k \\times k}', 'W in R C-out by C-in by k by k', 'Shape of a conv layer\'s weight tensor'],
+    ['\\text{RF}', 'receptive field', 'The region of the input that can influence one unit'],
+  ],
+}
+
+An [MLP](#/learn/neural-networks/mlps) could read an image, but it would be a poor choice. A black and white photo of 1000 by 1000 pixels has a million inputs, so a single neuron would need a million weights. It would also have to learn what an edge looks like again and again, once for every place an edge can appear. A **convolution** solves both problems. [LeCun et al. (1998)](https://doi.org/10.1109/5.726791) used it to read handwritten digits.
+
+## The idea
+
+A **convolutional layer** is a pattern detector that you slide over an image. The pattern is a small grid of weights called the **kernel**, often just 3×3. At every position, the layer checks how well the patch of image under the kernel matches the pattern and writes that score down. The grid of scores is called a **feature map**: a picture of *where* the pattern appears.
+
+<Callout type="plain">
+Slide a small stencil across the picture. At each spot, multiply the stencil by the pixels under it and add everything up. A big number means "the pattern is here".
+</Callout>
+
+## A dot product that slides
+
+"Multiply and add up" is a [dot product](/courses/interpretability/#/learn/linear-algebra/dot-product) between the kernel and the patch. Written with indices:
+
+<Breakdown
+  tex="y_{ij} = \sum_{u=0}^{k-1}\sum_{v=0}^{k-1} w_{uv}\; x_{i+u,\,j+v}"
+  parts={[
+    ['x_{i+u,\\,j+v}', 'the pixel u rows down and v columns right of position (i, j)'],
+    ['w_{uv}', 'the kernel weight at the same spot in the 3×3 stencil'],
+    ['\\sum_{u}\\sum_{v}', 'add up over all k × k cells of the kernel'],
+    ['y_{ij}', 'one cell of the feature map: how well the patch at (i, j) matches the kernel'],
+  ]}
+/>
+
+**Worked example.** A vertical-edge kernel and a 3×3 patch where the right two columns are lit:
+
+$$
+w = \begin{bmatrix}-1 & 0 & 1\\ -1 & 0 & 1\\ -1 & 0 & 1\end{bmatrix}, \qquad \text{patch} = \begin{bmatrix}0 & 1 & 1\\ 0 & 1 & 1\\ 0 & 1 & 1\end{bmatrix}
+$$
+
+Multiply cell by cell and add. The left column contributes $(-1)(0)\times 3 = 0$, the middle column $0 \times 1 \times 3 = 0$, and the right column $1 \times 1 \times 3 = 3$. So $y = 3$: a strong "dark on the left, bright on the right" edge. Flip the patch (left columns lit, right column dark) and you get $-3$: an edge the other way round. A uniform patch gives $0$: no edge.
+
+<ConvViz />
+
+<Callout type="try">
+1. Hover cells of the feature map. The aqua outline on the input shows which 3×3 patch that cell looks at, and the panel adds up the kernel weights that sit on lit pixels.
+2. With **vertical edge**, the left edge of the shape lights up blue and the right edge orange. The flat interior is gray: no change, no edge.
+3. Switch to **horizontal edge**. Now the top and bottom edges light up, and the vertical sides go quiet.
+4. Click pixels to draw a diagonal line, and compare the two edge kernels on it.
+</Callout>
+
+<Callout type="note">
+What deep-learning libraries call "convolution" is technically **cross-correlation**: the kernel is not flipped first. For learning it makes no difference, because the network learns whichever orientation works.
+</Callout>
+
+## Weight sharing, channels and receptive fields
+
+- **Weight sharing.** The same kernel is used at every position. A 3×3 kernel has 9 weights no matter how large the image is. An edge looks the same anywhere in a photo, so this is exactly the right assumption, and it saves an enormous number of weights.
+- **Channels.** A real layer has many kernels, each producing its own feature map. These maps are stacked as **channels**, so an activation has shape $H \times W \times C$ (height × width × channels). A kernel in the next layer spans **all** input channels, which lets it combine features: "edge here **and** red there".
+- **Receptive field.** One unit in layer 1 sees a 3×3 patch of pixels. A unit in layer 2 sees a 3×3 patch of layer-1 units, which together cover 5×5 pixels. Deeper units see larger regions and respond to larger, more abstract patterns: edges, then curves, then textures, then parts, then whole objects ([Zeiler and Fergus, 2013](https://arxiv.org/abs/1311.2901)).
+
+<Callout>
+A conv layer is a matrix multiplication with structure. Most weights are forced to be zero (each output only looks at a small patch) and the rest are forced to be equal (the same kernel everywhere). Everything you learned about [matrices](/courses/interpretability/#/learn/linear-algebra/matrices-as-maps) and [neurons](#/learn/neural-networks/the-neuron) still applies.
+</Callout>
+
+<Callout type="real">
+Convolutional networks started the deep learning boom. In 2012 **AlexNet** ([Krizhevsky et al., 2012](https://doi.org/10.1145/3065386)) won the [ImageNet](https://arxiv.org/abs/1409.0575) image recognition contest by a wide margin. In 2015 **ResNet** ([He et al., 2015](https://arxiv.org/abs/1512.03385)) reached 152 layers with [skip connections](#/learn/training/going-deeper). They are still common today, especially on phones and other small devices. [Vision transformers](#/learn/beyond-text/images-as-tokens) now compete with them.
+</Callout>
+
+## Check yourself
+
+<Question>
+Compute the vertical-edge kernel's output on a patch whose **left** column is lit and the rest dark.
+
+<Answer>
+Only the left column contributes: $(-1)(1) \times 3 = -3$. A strong edge in the opposite direction, bright on the left and dark on the right.
+</Answer>
+</Question>
+
+<Question>
+A 3×3 kernel is all zeros except a 1 in the center. What does the convolution output?
+
+<Answer>
+A copy of the input (slightly cropped at the borders). Each output is just the center pixel of its patch. This is the identity kernel.
+</Answer>
+</Question>
+
+<Question>
+How many weights does a conv layer with $C_{\text{in}} = 64$, $C_{\text{out}} = 128$ and 3×3 kernels have, ignoring biases?
+
+<Answer>
+$128 \times 64 \times 3 \times 3 = 73{,}728$. Each of the 128 output channels has one 3×3 kernel for each of the 64 input channels. The count does not depend on the image size, because of weight sharing.
+</Answer>
+</Question>
+
+<Question>
+Two stacked 3×3 conv layers: how large is the receptive field of a unit in the second layer?
+
+<Answer>
+5×5 pixels. Each second-layer unit sees 3×3 first-layer units, and each of those sees its own 3×3 pixels. Neighboring patches overlap, and together they cover 5×5.
+</Answer>
+</Question>

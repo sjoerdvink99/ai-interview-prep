@@ -1,0 +1,112 @@
+import { MemoryViz } from '../../viz/MemoryViz'
+
+export const meta = {
+  title: 'Recurrent networks for sequences',
+  summary: 'Read one word at a time and keep a running memory. The memory fades, and that weakness led to gates and then to attention.',
+  goals: [
+    'Explain how a recurrent network reads a sequence of any length',
+    'Trace two steps of a small recurrent network by hand',
+    'Explain why it forgets early words',
+    'Say what a gate does, and name the two problems that attention later solved',
+  ],
+  notation: [
+    ['\\mathbf{x}_t', 'x sub t', 'The input at step t, for example the t-th word as a vector'],
+    ['\\mathbf{h}_t', 'h sub t', 'The memory after step t, also called the hidden state'],
+    ['W', 'W', 'Weights that act on the old memory'],
+    ['U', 'U', 'Weights that act on the new input'],
+    ['\\tanh', 'tanch', 'An activation function that keeps every number between −1 and 1'],
+  ],
+}
+
+Text, speech and measurements over time have an order, and their length varies. An [MLP](#/learn/neural-networks/mlps) needs a fixed number of inputs, so it cannot read a sentence of any length. A **recurrent neural network**, or RNN, can ([Elman, 1990](https://doi.org/10.1207/s15516709cog1402_1)). It was the main tool for language until about 2017.
+
+## The idea in plain words
+
+Imagine reading a book with a single sticky note next to you. After each word you rewrite the note, so that it sums up everything so far. At the end you only have the note.
+
+An RNN works like that. The note is a vector called the **hidden state**. The network uses the **same** weights to update it at every word, so it can read a text of any length.
+
+<Breakdown
+  tex="\mathbf{h}_t = \tanh(W\mathbf{h}_{t-1} + U\mathbf{x}_t)"
+  parts={[
+    ['\\mathbf{h}_{t-1}', 'the old note'],
+    ['\\mathbf{x}_t', 'the new word, as a vector'],
+    ['W,\\ U', 'learned weights, the same at every step'],
+    ['\\tanh', 'keeps the numbers between −1 and 1'],
+    ['\\mathbf{h}_t', 'the new note'],
+  ]}
+/>
+
+<Callout type="example">
+Take single numbers, with $W = 0.5$, $U = 1$, an empty note $h_0 = 0$, and inputs $1, 0$. Leave out the tanh to keep it simple.
+
+1. After the first input, $h_1 = 0.5 \cdot 0 + 1 \cdot 1 = 1$.
+2. After the second input, $h_2 = 0.5 \cdot 1 + 1 \cdot 0 = 0.5$.
+
+Half of the first input is left after one more step. After ten more steps, less than a thousandth would be left.
+</Callout>
+
+## The note fades
+
+Read this sentence. "The **keys** to the old cabinet in the hall ___ on the table." The missing word is *are*, because of *keys*. By the time the network gets there it has read seven other words, and each one rewrote the note.
+
+<MemoryViz />
+
+<Callout type="try">
+1. With *simple* and $w = 0.7$, slide **words read** from 2 to 9. The orange bar for *keys* shrinks at every word.
+2. Raise $w$ above 1. Now the oldest words drown out everything else. There is hardly a value that works.
+3. Switch to *gated*. The note holds on to *keys* and lets the unimportant words fade.
+</Callout>
+
+Training makes it worse. The learning signal has to travel back through every word, and it fades just like in [a deep network](#/learn/training/going-deeper) ([Bengio et al., 1994](https://doi.org/10.1109/72.279181)). A text of 100 words behaves like a network of 100 layers.
+
+## Gates
+
+The **LSTM** ([Hochreiter and Schmidhuber, 1997](https://doi.org/10.1162/neco.1997.9.8.1735)) adds a separate memory line and **gates** that control it. A gate is a small layer that outputs numbers between 0 and 1.
+
+- The **forget gate** decides how much of the old memory to keep. It was added a few years later ([Gers et al., 2000](https://doi.org/10.1162/089976600300015015)).
+- The **input gate** decides how much of the new word to write down.
+- The **output gate** decides how much of the memory to show right now.
+
+A forget gate of 1 passes the memory on unchanged, much like a skip connection. That is how an LSTM can carry information over many more steps. The **GRU** ([Cho et al., 2014](https://arxiv.org/abs/1406.1078)) is a simpler version with two gates.
+
+## Two problems that stayed
+
+1. **One note for everything.** The whole text must fit into one vector of fixed size. [Bahdanau et al. (2014)](https://arxiv.org/abs/1409.0473) introduced attention to remove this limit.
+2. **One word at a time.** Step 100 has to wait for step 99. A graphics chip can do thousands of things at once, but here it cannot.
+
+[Attention](#/learn/transformers/attention) solves both. It keeps a vector for every word and lets the model look back at any of them directly.
+
+<Callout type="real">
+The idea is not dead. Newer designs called **state space models**, such as Mamba ([Gu and Dao, 2023](https://arxiv.org/abs/2312.00752)), also carry a running memory. They are built so that training can process all steps at once, and some large models mix them with attention ([Lieber et al., 2024](https://arxiv.org/abs/2403.19887)).
+</Callout>
+
+<Callout type="plain">
+An RNN reads left to right and rewrites one small note. Gates protect what matters on the note. Attention throws away the note and keeps the whole page.
+</Callout>
+
+## Check yourself
+
+<Question>
+In the worked example, what is $h_3$ if the third input is $2$?
+
+<Answer>
+$h_3 = 0.5 \cdot 0.5 + 1 \cdot 2 = 2.25$.
+</Answer>
+</Question>
+
+<Question>
+Why can the same RNN read 5 words or 5,000 words?
+
+<Answer>
+It applies the same weights at every step. A longer text means more steps, not more weights.
+</Answer>
+</Question>
+
+<Question>
+What happens in an LSTM when the forget gate outputs 0?
+
+<Answer>
+The old memory is wiped. That is useful when a new topic starts and the old information no longer matters.
+</Answer>
+</Question>

@@ -1,0 +1,130 @@
+import { SuperpositionViz } from '../../viz/SuperpositionViz'
+
+export const meta = {
+  title: 'Superposition',
+  summary: 'Networks store more features than they have dimensions by giving them almost-perpendicular directions. That is why single neurons are confusing and steering vectors have side effects.',
+  goals: [
+    'Explain why a d-dimensional space can hold more than d features',
+    'Compute the interference between two feature directions with a dot product',
+    'Explain how a ReLU with a negative bias filters out small interference, and why that needs sparsity',
+    'Explain why superposition makes individual neurons polysemantic',
+  ],
+  notation: [
+    ['\\mathbf{w}_i \\in \\mathbb{R}^d', 'w i', 'The direction assigned to feature i'],
+    ['x_i', 'x i', 'How strongly feature i is present in the input (usually zero)'],
+    ['\\mathbf{h} = \\sum_i x_i \\mathbf{w}_i = W\\mathbf{x}', 'h equals the sum over i of x i w i', 'The hidden vector: all active features added together'],
+    ['\\mathbf{w}_i\\cdot\\mathbf{w}_j', 'w i dot w j', 'Interference between features i and j (zero only if perpendicular)'],
+    ['b', 'b', 'Bias: a constant added before the ReLU; negative values act as a threshold'],
+    ['\\hat{x}_i = \\mathrm{ReLU}(\\mathbf{w}_i\\cdot\\mathbf{h} + b)', 'x hat i', 'Reading feature i back out'],
+    ['n \\gg d', 'n much greater than d', 'Many more features than dimensions'],
+  ],
+}
+
+So far we have pretended every concept gets its own clean direction. But a language model with a 4096-dimensional activation seems to know about far more than 4096 things: every city, every programming language, every famous person. A vision model recognizes far more textures and object parts than it has channels. Where does it put them all?
+
+## The idea
+
+In $d$ dimensions you can fit only $d$ directions that are *exactly* perpendicular to each other: in 2D, just two (think north and east). But you can fit many more directions that are *almost* perpendicular. Each pair overlaps a little. That small overlap is the price of storing more features than you have room for.
+
+<Callout type="plain">
+The network crams many features into a small space by letting their arrows overlap slightly. It works as long as only a few features are switched on at the same time.
+</Callout>
+
+This is **superposition**: storing $n$ features in $d$ dimensions with $n \gg d$ (Elhage et al., [*Toy Models of Superposition*](https://transformer-circuits.pub/2022/toy_model/index.html), 2022).
+
+## Writing features in, reading them out
+
+Each feature $i$ gets a unit direction $\mathbf{w}_i$. The hidden vector is the sum of the directions of the features that are present, each scaled by how strongly it is present:
+
+<Breakdown
+  tex="\mathbf{h} = \sum_i x_i\,\mathbf{w}_i"
+  parts={[
+    ['x_i', 'how strongly feature i is present: 0 if absent, 1 if fully on'],
+    ['\\mathbf{w}_i', 'the direction (arrow) assigned to feature i'],
+    ['\\sum_i', 'add up the arrows of every feature'],
+    ['\\mathbf{h}', 'the single hidden vector that stores all of them at once'],
+  ]}
+/>
+
+To read feature $i$ back out, the network takes a [dot product](#/learn/linear-algebra/dot-product) with its direction, adds a bias, and applies a [ReLU](/courses/ai-foundations/#/learn/neural-networks/activation-functions), which turns negative numbers into zero:
+
+<Breakdown
+  tex="\hat{x}_i = \mathrm{ReLU}(\mathbf{w}_i\cdot\mathbf{h} + b)"
+  parts={[
+    ['\\mathbf{w}_i\\cdot\\mathbf{h}', 'how much of h points along feature i'],
+    ['b', 'a bias; making it negative sets a minimum before anything counts'],
+    ['\\mathrm{ReLU}', 'keep positive values, replace negative ones with 0'],
+    ['\\hat{x}_i', 'the network’s estimate of how strongly feature i is present'],
+  ]}
+/>
+
+**Worked example.** Three features in 2D, spaced $120°$ apart: $\mathbf{w}_1 = (1, 0)$, $\mathbf{w}_2 = (-0.5, 0.87)$, $\mathbf{w}_3 = (-0.5, -0.87)$. Turn on only feature 1, so $\mathbf{h} = \mathbf{w}_1 = (1, 0)$. With $b = 0$:
+
+- Feature 1: $\mathbf{w}_1\cdot\mathbf{h} = 1$, so $\hat{x}_1 = 1$. Correct.
+- Feature 2: $\mathbf{w}_2\cdot\mathbf{h} = -0.5$, so $\hat{x}_2 = \mathrm{ReLU}(-0.5) = 0$. Correct.
+- Feature 3: same as feature 2, so $\hat{x}_3 = 0$. Correct.
+
+Three features in two dimensions, read back perfectly. The overlaps were negative, and the ReLU erased them. With more features, some overlaps become positive, and that is where trouble starts.
+
+<SuperpositionViz />
+
+<Callout type="try">
+1. Set $n = 2$. The two arrows are perpendicular. Turning one on gives exactly zero on the other: no interference.
+2. Set $n = 5$ with only *cat* on. Its two neighbors light up orange at $0.31$, because neighboring arrows are $72°$ apart and $\cos 72° \approx 0.31$. That false signal is **interference**.
+3. Lower the bias $b$ to about $-0.4$. The ReLU now cuts the small $0.31$ to zero, while *cat* still reads $1 + b = 0.6$. Interference gone.
+4. Now also turn on *code*. *French* sits between *cat* and *code*, so it overlaps with both. The two overlaps add up to $0.62$, and a bias of $-0.4$ can no longer hide them.
+</Callout>
+
+<Callout>
+Superposition works when features are **sparse**: any one input activates only a few of them. With one feature on at a time, the interference is small and a negative bias can clip it. With many on at once, the overlaps pile up. Real features are very sparse (an image of a beach rarely also contains a keyboard and a violin), so networks use superposition heavily.
+</Callout>
+
+## High dimensions make it easy
+
+In 2D, five directions already interfere quite a bit. In high dimensions, randomly chosen directions are almost always nearly perpendicular. The typical cosine between two random unit vectors in $\mathbb{R}^d$ is about $1/\sqrt{d}$. That is about $0.016$ at $d = 4096$, almost zero. The number of directions you can pack with every pairwise overlap below a small threshold grows *exponentially* with $d$. A large network has room for millions of nearly perpendicular features. The [high-dimensional geometry lesson](#/learn/dimensionality-reduction/high-dimensional-geometry) shows this happening.
+
+## Consequence: polysemantic neurons
+
+A **neuron** is one coordinate of $\mathbf{h}$, one axis of the space. If feature directions are not lined up with those axes, every neuron picks up a bit of many features. A single neuron might fire for "Golden Gate Bridge" *and* "DNA" *and* "legal citations", or in a vision model for cat faces *and* car fronts. This is called **polysemanticity** (many meanings; [Olah et al., 2020](https://doi.org/10.23915/distill.00024.001)). It is why looking at individual neurons is often confusing. The meaningful units are directions, not neurons.
+
+<Callout type="warn">
+Polysemantic does not mean confused. The network can still tell the features apart, because it reads them with the right dot products. Only *you*, looking at one neuron at a time, see a mixture.
+</Callout>
+
+<Callout type="steer">
+Your steering vector $\mathbf{v}$ lives in this crowded space. Its dot product with many unrelated feature directions is small but not zero, so adding $\alpha\mathbf{v}$ also nudges those features. That is one source of steering side effects, and a reason to keep $\alpha$ modest. The next lesson shows the tool built to untangle superposition: sparse autoencoders.
+</Callout>
+
+## Check yourself
+
+<Question>
+Two unit feature directions are $60°$ apart. Feature 1 is on with strength 1. What does feature 2 read out before the ReLU, and after the ReLU with $b = 0$ and with $b = -0.6$?
+
+<Answer>
+The overlap is $\cos 60° = 0.5$. With $b = 0$: $\mathrm{ReLU}(0.5) = 0.5$, a false signal. With $b = -0.6$: $\mathrm{ReLU}(0.5 - 0.6) = 0$, clean. (Feature 1 itself then reads $1 - 0.6 = 0.4$.)
+</Answer>
+</Question>
+
+<Question>
+Three unit directions in 2D are spaced $120°$ apart. One feature is on. What do the other two read out, before and after a ReLU with $b = 0$?
+
+<Answer>
+$\cos 120° = -0.5$, so each reads $-0.5$ before the ReLU and $0$ after it. Negative interference is free, because the ReLU removes it.
+</Answer>
+</Question>
+
+<Question>
+Why does superposition only work well when features are sparse?
+
+<Answer>
+Interference adds up over all active features. With one or two active, every other feature gets a small overlap that a negative bias can clip. With many active, the overlaps accumulate into values as large as real activations, and reading features back out fails.
+</Answer>
+</Question>
+
+<Question>
+A neuron fires for both "Python code" and "baking recipes". Does that mean the model confuses the two?
+
+<Answer>
+Not necessarily. The two concepts can be separate, almost-perpendicular *directions* that both happen to have a component along that neuron's axis. The model reads them apart with the right dot products. It is the neuron basis that mixes them, not the model.
+</Answer>
+</Question>

@@ -1,0 +1,137 @@
+import { MDSViz } from '../../viz/MDSViz'
+
+export const meta = {
+  title: 'Multidimensional scaling',
+  summary: "Instead of choosing a projection, ask directly for a 2D layout whose distances match the original ones as closely as possible. Then see why straight-line distance is the wrong thing to keep on curved data.",
+  goals: [
+    'Explain the MDS goal as "springs that want their original length"',
+    'Write the stress objective and say what minimizing it does',
+    'Describe classical MDS as a one-shot alternative to gradient descent',
+    'Explain straight-line versus along-the-data (geodesic) distance, and what Isomap adds',
+  ],
+  notation: [
+    ['D \\in \\mathbb{R}^{n \\times n}', 'D, an n by n matrix', 'Distance table: entry dᵢⱼ is the distance between items i and j'],
+    ['\\mathbf{y}_i \\in \\mathbb{R}^2', 'y i', 'The 2D position MDS gives item i'],
+    ['\\hat{d}_{ij}', 'd hat i j', 'Distance between i and j in the 2D layout'],
+    ['\\text{stress}', 'stress', 'Total squared mismatch between target distances and layout distances'],
+    ['J', 'J, the centering matrix', 'Multiplying by J subtracts the mean'],
+    ['B', 'B', 'Dot products between the centered points, recovered from squared distances'],
+    ['d_G(i, j)', 'geodesic distance from i to j', 'Length of the shortest path that stays on the data'],
+  ],
+}
+
+Sometimes you don't have coordinates at all, only a table of **distances**. How different do two images look to a vision model? How far apart are two game states in an agent's value estimates? How differently do two neurons respond across a dataset? **Multidimensional scaling** (MDS) turns such a table into a picture.
+
+## The idea: springs
+
+Imagine every pair of items connected by a spring. Each spring's **rest length** is the distance you want to keep, $d_{ij}$. Drop the items onto a table at random and let go. The springs push and pull until the layout relaxes into the best compromise.
+
+A spring that is too long pulls its two ends together. A spring that is too short pushes them apart. When nothing moves anymore, the 2D distances match the targets as well as they can.
+
+## The objective: stress
+
+To make this precise, measure how badly the layout fits. For every pair, compare the target distance with the distance in the picture, square the difference, and add everything up. [Kruskal (1964)](https://doi.org/10.1007/BF02289565) introduced this kind of score under the name stress:
+
+<Breakdown
+  tex="\text{stress} = \sum_{i<j} \left(d_{ij} - \hat{d}_{ij}\right)^2, \qquad \hat{d}_{ij} = \|\mathbf{y}_i - \mathbf{y}_j\|"
+  parts={[
+    ['d_{ij}', 'the distance you want between items i and j (the spring rest length)'],
+    ['\\mathbf{y}_i', 'where item i is placed in the 2D picture'],
+    ['\\hat{d}_{ij}', 'the distance between i and j in the picture'],
+    ['(d_{ij} - \\hat{d}_{ij})^2', 'how wrong that one pair is, squared so errors in both directions count'],
+    ['\\sum_{i<j}', 'add over every pair once'],
+  ]}
+/>
+
+MDS moves the points to make stress as small as possible, with [gradient descent](/courses/ai-foundations/#/learn/training/gradient-descent). The gradient for one point is literally the sum of its spring forces:
+
+$$
+\frac{\partial\,\text{stress}}{\partial \mathbf{y}_i} = \sum_{j \ne i} 2\left(\hat{d}_{ij} - d_{ij}\right)\frac{\mathbf{y}_i - \mathbf{y}_j}{\hat{d}_{ij}}
+$$
+
+Each term is a spring: its strength is how wrong the length is, $\hat{d}_{ij} - d_{ij}$, and its direction is the unit vector from $j$ to $i$.
+
+**Worked example.** Three items with target distances $d_{12} = 3$, $d_{13} = 4$, $d_{23} = 5$. These are the sides of a 3-4-5 right triangle, so the layout $\mathbf{y}_1 = (0,0)$, $\mathbf{y}_2 = (3,0)$, $\mathbf{y}_3 = (0,4)$ matches every distance exactly: stress $= 0$. Now change the target to $d_{23} = 8$. No triangle has sides 3, 4 and 8, because $3 + 4 < 8$. Some stress must remain, whatever you do.
+
+<MDSViz />
+
+<Callout type="try">
+1. Watch the layout settle with **straight-line** distances. Some springs stay orange or blue forever. That leftover stress is the distortion you can't avoid when squashing 3D into 2D.
+2. Click **Restart** a few times. Different random starts settle into slightly different pictures.
+3. Click **Jump to classical MDS** to see the one-shot answer described below.
+4. Switch to **along the curve**. The helix unrolls into an almost straight line, and the stress drops to nearly zero.
+</Callout>
+
+## Classical MDS: a one-shot answer
+
+When the distances are ordinary straight-line distances, there is an exact recipe with no gradient descent at all ([Torgerson 1952](https://doi.org/10.1007/BF02288916)). It works in three steps:
+
+1. **Square** every distance.
+2. **Double-center** the table: subtract each row's mean and each column's mean, and add back the overall mean. This turns squared distances into dot products between the points, $B$:
+
+<Breakdown
+  tex="B = -\tfrac{1}{2}\, J D^{(2)} J, \qquad J = I - \tfrac{1}{n}\mathbf{1}\mathbf{1}^\top"
+  parts={[
+    ['D^{(2)}', 'the distance table with every entry squared'],
+    ['J', 'the centering matrix: multiplying by it subtracts the mean'],
+    ['B', 'the table of dot products between the centered points'],
+  ]}
+/>
+
+3. Take the top two [eigenvectors](#/learn/linear-algebra/eigenvectors) of $B$, scaled by the square roots of their eigenvalues. Those are the 2D coordinates.
+
+This recipe fits the dot products in $B$ as well as possible, not the distances themselves. So its stress can be a little higher than that of the spring layout.
+
+<Callout>
+On straight-line distances, classical MDS gives **exactly the same picture as PCA**, up to mirroring. The difference is the starting point: PCA needs coordinates, MDS only needs distances. That lets you draw any dissimilarity you can compute.
+</Callout>
+
+## Geodesic distance and Isomap
+
+The helix in the figure is a curve. Points 1 and 12 are only about $4.4$ apart *through the air*, but about $14.9$ apart if you have to **walk along the curve** from point to point. The along-the-data distance is called the **geodesic distance** $d_G$.
+
+Give MDS geodesic distances and it no longer tries to keep the coils on top of each other. It unrolls the helix, because along the curve the data really is one-dimensional.
+
+**Isomap** ([Tenenbaum et al. 2000](https://doi.org/10.1126/science.290.5500.2319)) turns this into a general method for data where you don't know the curve:
+
+1. Connect each point to its few nearest neighbours.
+2. Estimate the geodesic distance $d_G(i, j)$ as the shortest path through that neighbour graph.
+3. Run classical MDS on $d_G$.
+
+<Callout type="plain">
+MDS draws a map from a table of distances. It is only as good as the distances you give it: straight-line distances fold curved data on top of itself, while distances measured along the data let it unroll.
+</Callout>
+
+<Callout type="warn">
+Geodesic methods are fragile. A single "short-circuit" edge between two parts of the data that are close in space but far along the data (two neighbouring coils, say) wrecks the unrolled picture. The neighbourhood size quietly decides what the picture shows.
+</Callout>
+
+<Callout type="steer">
+Representational similarity analysis ([Kriegeskorte et al., 2008](https://doi.org/10.3389/neuro.06.004.2008)) compares models by their distance tables, and MDS is how those tables get drawn. When you see a 2D map of how a vision model or an agent organizes its inputs, ask which distance was used (straight-line, cosine, geodesic) and how much stress remains. Steering directions are straight lines in activation space; a geodesic picture can make them look bent.
+</Callout>
+
+## Check yourself
+
+<Question>
+Target distances: $d_{12} = 1$, $d_{13} = 1$, $d_{23} = 1$. Can MDS reach zero stress in 2D? What about four points that are all at distance 1 from each other?
+
+<Answer>
+Three points: yes, an equilateral triangle. Four points: no. Four mutually equidistant points form a tetrahedron, which needs 3D, so some stress must remain in 2D.
+</Answer>
+</Question>
+
+<Question>
+In the spring picture, what does a spring do when the 2D distance is longer than its target?
+
+<Answer>
+It pulls its two points together. In the gradient, $\hat{d}_{ij} - d_{ij} > 0$, so the step moves $\mathbf{y}_i$ toward $\mathbf{y}_j$.
+</Answer>
+</Question>
+
+<Question>
+On a Swiss-roll-shaped dataset, which distance would MDS need to keep in order to unroll it?
+
+<Answer>
+The geodesic distance along the roll, as Isomap estimates it. Straight-line distance cuts through the roll and treats neighbouring layers as close.
+</Answer>
+</Question>

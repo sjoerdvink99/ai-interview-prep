@@ -1,0 +1,118 @@
+import { OnlineSoftmaxViz } from '../../viz/kernels/OnlineSoftmaxViz'
+
+export const meta = {
+  title: 'FlashAttention',
+  summary: 'Exact attention without ever writing the n × n score matrix to memory, made possible by a softmax that can be computed one block at a time.',
+  goals: [
+    'Compute how much memory standard attention spends on the score matrix',
+    'Carry out the online softmax update by hand: running max, running sum, rescaling',
+    'Explain why FlashAttention gives exactly the same result as standard attention',
+    'Explain how the backward pass avoids storing the attention matrix',
+  ],
+  notation: [
+    ['S = QK^\\top/\\sqrt{d}', 'S equals Q K transpose over root d', 'The n × n score matrix of one head'],
+    ['P = \\mathrm{softmax}(S)', 'P equals softmax of S', 'Attention weights, row by row'],
+    ['m', 'm', 'Running maximum of the scores seen so far in a row'],
+    ['\\ell', 'ell', 'Running sum of e^(s − m) over the scores seen so far'],
+    ['o', 'o', 'Running unnormalized output, the sum of e^(s − m) times v'],
+    ['e^{m_{\\text{old}} - m_{\\text{new}}}', 'e to the m old minus m new', 'Rescaling factor applied to old sums when the max grows'],
+    ['M', 'M', 'Size of on-chip SRAM (shared memory) per SM'],
+  ],
+}
+
+Standard attention is three steps: compute the scores $S = QK^\top/\sqrt{d}$, apply a row-wise softmax to get $P$, and multiply $PV$. Written as three kernels, each step writes its result to HBM and the next reads it back. The problem is the size of what is written: $S$ and $P$ are $n \times n$ for a sequence of $n$ tokens.
+
+## How big is the score matrix?
+
+For one head with $n = 8192$ in BF16, $S$ is $8192^2 \times 2 \approx 134$ MB. A layer of a 70B model has 64 query heads, so materializing all of them takes $64 \times 134 \text{ MB} \approx 8.6$ GB, for a single sequence and a single layer. And every byte of it is written and read at least twice ($S$ out, $S$ in, $P$ out, $P$ in), while the softmax does only a few FLOPs per element: memory-bound, and quadratic in $n$.
+
+The inputs and outputs are tiny by comparison: $Q$, $K$, $V$ and $O$ for that head are $8192 \times 128 \times 2 \approx 2$ MB each.
+
+## The obstacle: softmax needs the whole row
+
+The natural fix is [tiling](#/learn/kernels/tiled-matmul): load blocks of $Q$, $K$ and $V$ into SRAM and compute $O$ block by block, never writing $S$. Matmuls tile easily. Softmax seems not to, because normalizing one score requires the maximum and the sum over the entire row:
+
+$$
+P_{ij} = \frac{e^{s_{ij} - m_i}}{\sum_k e^{s_{ik} - m_i}}, \qquad m_i = \max_k s_{ik}.
+$$
+
+(Subtracting the max keeps the exponentials from overflowing; it does not change the result.)
+
+## Online softmax
+
+The trick is that you can start with a *guess* of the max and fix the sums later. Process the row block by block and keep three numbers per query: the running max $m$, the running sum $\ell$, and the running unnormalized output $o$. For each new block of scores $s_j$ with values $v_j$:
+
+<Breakdown
+  tex="m' = \max(m, \max_j s_j), \quad \ell' = \ell\, e^{m - m'} + \sum_j e^{s_j - m'}, \quad o' = o\, e^{m - m'} + \sum_j e^{s_j - m'}\, v_j"
+  parts={[
+    ["m'", 'the new running max, including this block'],
+    ['e^{m - m\'}', 'rescales everything summed so far, which was computed relative to the old max'],
+    ["\\ell'", 'the running softmax denominator'],
+    ["o'", 'the running weighted sum of values, also relative to the current max'],
+  ]}
+/>
+
+At the end, the output is $o / \ell$. Every term has been rescaled to the same final max, so this is *exactly* softmax attention, not an approximation.
+
+**By hand.** Scores $(1, 3)$ then $(2, 0)$, with values $(1, 0)$ then $(0, 1)$:
+
+- Block 1: $m = 3$, $\ell = e^{-2} + e^{0} = 1.135$, $o = e^{-2} \cdot 1 + 1 \cdot 0 = 0.135$.
+- Block 2: the max stays 3, so the rescale factor is 1. $\ell = 1.135 + e^{-1} + e^{-3} = 1.553$, $o = 0.135 + e^{-1}\cdot 0 + e^{-3} \cdot 1 = 0.185$.
+- Output: $0.185 / 1.553 = 0.119$. Direct softmax of $(1,3,2,0)$ gives weights $(0.087, 0.644, 0.237, 0.032)$, and $0.087 \cdot 1 + 0.032 \cdot 1 = 0.119$.
+
+<OnlineSoftmaxViz />
+
+<Callout type="try">
+1. Step through the blocks with block size 4. The output estimate wanders, then lands exactly on the softmax value.
+2. Watch the rescale readout. It is below 1 only on steps where the block contains a new maximum.
+3. Drag the last score above all the others, then step to the end. A large rescale happens at the final block, and the result still matches.
+4. Change the block size. The intermediate values differ; the final answer never does.
+</Callout>
+
+## The whole algorithm
+
+FlashAttention ([Dao et al., 2022](https://arxiv.org/abs/2205.14135)) puts this into one fused kernel. Each thread block takes a block of query rows and keeps their $m$, $\ell$ and $o$ in registers and SRAM. It loops over blocks of $K$ and $V$: compute the block of scores with a tensor-core matmul, update $m$, $\ell$ and $o$, discard the scores. When the loop ends it writes $O$, plus one number per row (the log-sum-exp $m + \log \ell$) for the backward pass.
+
+- **Memory** for attention drops from $O(n^2)$ to $O(n)$ per head.
+- **HBM traffic** drops from $\Theta(nd + n^2)$ to $\Theta(n^2 d^2 / M)$, which for realistic head dimensions and SRAM sizes is many times less.
+- **FLOPs** are the same, about $4n^2 d$ per head, plus a little for the rescaling.
+
+The backward pass needs $P$ to compute gradients. Instead of storing it, FlashAttention **recomputes** each block of $S$ from $Q$ and $K$ using the saved log-sum-exp. Recomputing is cheaper than reading a quadratic matrix from HBM: extra FLOPs are cheap, bytes are not.
+
+<Callout type="plain">
+You do not need the whole row to compute a softmax. Keep a running max and a running sum, and correct the old sum whenever the max goes up.
+</Callout>
+
+<Callout type="interview">
+"Explain FlashAttention" is near-universal for inference and training-infra roles. Hit three points: (1) standard attention is memory-bound because of the $n \times n$ intermediates; (2) tiling plus online softmax computes exact attention without materializing them; (3) the backward pass recomputes scores instead of storing them. Bonus: it does not reduce FLOPs, it reduces HBM traffic.
+</Callout>
+
+<Callout type="prod">
+FlashAttention is built into PyTorch, and the major inference engines use it or kernels based on the same idea. Later versions improved parallelism over the sequence ([FlashAttention-2](https://arxiv.org/abs/2307.08691)) and used Hopper features such as asynchronous memory copies and FP8 ([FlashAttention-3](https://arxiv.org/abs/2407.08608)); newer GPUs get their own tuned variants. The same online-softmax idea powers decode kernels that read a [paged KV cache](#/learn/inference/paged-attention) and the split-K ["flash-decoding"](https://crfm.stanford.edu/2023/10/12/flashdecoding.html) variant that parallelizes one long sequence across SMs.
+</Callout>
+
+## Check yourself
+
+<Question>
+A model has 32 heads and runs at $n = 32{,}768$. How much memory would the BF16 score matrices of one layer take for one sequence?
+
+<Answer>
+Per head $32{,}768^2 \times 2 \approx 2.15$ GB. Times 32 heads $\approx 69$ GB, nearly a whole H100 for one layer. FlashAttention needs none of it.
+</Answer>
+</Question>
+
+<Question>
+Your running state is $m = 2$, $\ell = 1.5$. The next block has scores $(4, 1)$. What are the new $m$ and $\ell$?
+
+<Answer>
+$m' = 4$. Rescale: $1.5 \times e^{2 - 4} = 1.5 \times 0.135 = 0.203$. Add the block: $e^{0} + e^{-3} = 1.050$. So $\ell' \approx 1.253$.
+</Answer>
+</Question>
+
+<Question>
+Does FlashAttention make attention $O(n)$ in compute?
+
+<Answer>
+No. It still computes every score, about $4n^2d$ FLOPs per head. What becomes linear is memory, and HBM traffic shrinks by a large constant factor. Making attention sub-quadratic in compute needs a different model: sliding windows, sparse patterns or linear attention.
+</Answer>
+</Question>

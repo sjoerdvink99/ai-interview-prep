@@ -1,0 +1,112 @@
+import { Game24Viz } from '../../viz/answers/Game24Viz'
+
+export const meta = {
+  title: 'Search instead of guessing',
+  summary: 'When the first step decides everything, it pays to compare several first steps and drop the bad ones early.',
+  goals: [
+    'Explain how Tree of Thoughts differs from many separate tries',
+    'Name the three choices you make when you build a tree search',
+    'Say what LATS adds for agents',
+    'Recognize tasks where search is not worth the cost',
+  ],
+  terms: [
+    ['Tree search', 'Exploring several next steps, and then several steps after each of them.', 'Looking ahead in chess'],
+    ['Pruning', 'Dropping a branch that looks hopeless.', 'After 4 + 9 there is no way to 24'],
+    ['Backtracking', 'Going back to an earlier point and trying another way.', 'Undoing the last move'],
+  ],
+  papers: ['yao-2023', 'zhou-2023'],
+}
+
+Make 24 with the numbers 4, 9, 10 and 13. You may add, subtract, multiply and divide, and you must use each number once. If your first step is $4 + 9$, you have already lost. You will only find out two steps later.
+
+## The idea in plain words
+
+You are in a maze. One way is to run to the end, and when you hit a wall, start again from the entrance. A better way is to look into each corridor at the first crossing and skip the ones that are clearly closed.
+
+[Many tries](#/learn/answers/many-tries) is the first way. Each try starts from zero and makes its own first mistake. A **tree search** is the second way. It shares the beginning and drops bad branches early, which is called **pruning**.
+
+<Game24Viz />
+
+<Callout type="try">
+
+1. Guess which first moves can still work, and then check them one by one.
+2. Three of the six moves shown are hopeless. A model that starts with one of them wastes everything it writes afterward.
+3. One solution starts with $13 - 9 = 4$. Can you finish it with 4, 4 and 10?
+
+</Callout>
+
+The solution is $(13 - 9) \times (10 - 4) = 24$.
+
+## Tree of Thoughts
+
+[Yao et al. (2023)](https://arxiv.org/abs/2305.10601) built this for language models. One "thought" is a step that makes sense on its own, such as one calculation. The system repeats three actions.
+
+1. **Propose** several next thoughts.
+2. **Judge** each one. The model says if 24 is still *sure*, *likely* or *impossible*.
+3. **Keep** the best few, and continue from there. If all look bad, go back. That is **backtracking**.
+
+On this game, GPT-4 solved 4% of the problems when it wrote out its reasoning once. With Tree of Thoughts, it solved 74%.
+
+## Trees for agents
+
+An agent does not only think. It also acts, and the world answers. [Zhou et al. (2023)](https://arxiv.org/abs/2310.04406) use a tree search for agents called LATS. It adds two things.
+
+- The judgment uses real feedback, such as the result of running the code.
+- When a branch fails, the agent writes a short reflection, and the other branches can read it.
+
+This needs a world where you can go back. You can restart a program or reopen a web page. You cannot take back an email.
+
+<Callout type="example">
+
+You have a budget of 30 model calls for a problem with three steps.
+
+- **Separate tries.** Each try uses 3 calls, so you get 10 tries. If only 1 in 10 first steps is good, about one try starts well.
+- **Tree.** Use 10 calls to propose first steps and 10 to judge them. Spend the last 10 calls only on the best one or two.
+
+The tree spends its calls where there is still hope. It works only if the judge can see the difference after one step.
+
+</Callout>
+
+<Callout type="warn">
+
+**Using a tree for everything.** A tree search costs many times more model calls. If the first try is usually right, or if you cannot judge a half-finished answer, you pay for nothing. Compare it with separate tries at the same cost.
+
+</Callout>
+
+<Callout type="research">
+
+The most important design choice is the size of a thought. If it is too small, the judge has nothing to judge. If it is too large, you lose the chance to stop early. A representation that splits a problem into steps that can be judged is often worth more than a smarter search.
+
+</Callout>
+
+<Callout type="plain">
+
+A tree search compares first steps before it spends effort on the rest. It helps when early choices decide the result and when half-finished work can be judged. Otherwise, separate tries are cheaper.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does Tree of Thoughts help so much in the game of 24 and less in simple questions?
+
+<Answer>
+In the game, most first steps make a solution impossible, so it matters to drop them early. In a simple question, the first idea is usually fine.
+</Answer>
+</Question>
+
+<Question>
+An agent books flights on a live website. Can you use LATS?
+
+<Answer>
+Only for the steps you can undo, such as searching. A paid booking cannot be taken back, so the agent should not try it out in several branches.
+</Answer>
+</Question>
+
+<Question>
+Your judge is no better than chance after the first step. What does the tree search give you?
+
+<Answer>
+Nothing. It drops good and bad branches equally often, and you paid for the judging as well.
+</Answer>
+</Question>

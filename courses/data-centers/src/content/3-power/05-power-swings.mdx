@@ -1,0 +1,147 @@
+import { SmoothingToolsViz } from '../../viz/power/SmoothingToolsViz'
+import { SmoothingViz } from '../../viz/power/SmoothingViz'
+import { StepTogetherViz } from '../../viz/power/StepTogetherViz'
+
+export const meta = {
+  title: 'Power swings',
+  summary: 'Thousands of GPUs that compute and wait together make the power of a whole site jump up and down. See why the grid minds and how batteries, capacitors and software smooth it.',
+  goals: [
+    'Explain why a training job makes the power of a site swing',
+    'Say why a grid cannot follow fast swings',
+    'Work out how much energy a battery needs to flatten a swing',
+    'Compare a battery with a power floor',
+  ],
+  terms: [
+    ['Training step', 'One round of training. Every GPU computes on its own data, and then all of them share the results.', 'A round of a few seconds, repeated many thousands of times'],
+    ['Grid frequency', 'How many times a second the AC of the grid goes back and forth. It rises when there is too much power and falls when there is too little.', '50 times in Europe and 60 in the US'],
+    ['Resonance', 'Small pushes at the right rhythm that build up a large movement.', 'Pushing a child on a swing'],
+    ['Capacitor', 'A part that stores a little electric energy and can give it back at once.', 'The part that powers the flash of a camera'],
+    ['Power floor', 'A setting that stops a GPU from drawing less than a chosen power.', 'A car that idles fast at a red light'],
+    ['Ramp', 'A slow, planned rise or fall in power.', 'Turning up a dimmer and not flipping a switch'],
+  ],
+}
+
+You are training a model on 12,000 GPUs. Every few seconds they all stop to swap results, and then they all start again. To you it is one line in a training loop. To the power company, a small town keeps switching itself off and on.
+
+## The idea in plain words
+
+A crowd walks over a bridge. Everyone walks at their own pace, and the bridge hardly moves. Now the crowd marches in step. Every foot lands at the same moment, and the bridge starts to shake.
+
+Ordinary data centers are the walking crowd. One server gets busy while another finishes, and the total stays smooth. AI training is the marching crowd.
+
+## Why GPUs march in step
+
+Training goes in rounds. In each **training step**, every GPU computes on its own piece of the data. Then all of them exchange results, and no one can continue until everyone is done. The [networking lesson](#/learn/equipment/the-network) shows that exchange.
+
+A GPU works hard while it computes and draws close to its maximum power. While it waits for the others it draws much less. All GPUs do this at the same time.
+
+<StepTogetherViz />
+
+<Callout type="try">
+
+1. Start "in step". The total jumps between 12 MW and 4.8 MW. The swing is 7.2 MW, as much as 3,600 kettles.
+2. Choose "on their own". Computing and waiting now mix, and the swing shrinks to 1.2 MW.
+3. Go back to "in step" and raise the power while waiting to 100%. The swing disappears, but now the waiting GPUs burn full power for nothing.
+
+</Callout>
+
+Real sites see this. Meta wrote about training Llama 3 that tens of thousands of GPUs can change their power at once. The result is [instant jumps of tens of megawatts](https://arxiv.org/pdf/2407.21783), "stretching the limits of the power grid". It happens at the exchange of results, at the saving of a [checkpoint](#/learn/datacenters/failures-at-scale), and when a job starts or stops.
+
+## Why the grid minds
+
+A grid stores almost no energy in its wires. Power plants must make as much as people use, at every moment. The balance shows in the **grid frequency**. Too much demand slows the grid down, and too little speeds it up.
+
+Ordinary demand changes slowly, because millions of people do not act at the same second. A large training site can change in a fraction of a second. NVIDIA writes that power plants need [between 1 and 90 minutes](https://developer.nvidia.com/blog/how-new-gb300-nvl72-features-provide-steady-power-for-ai/) to follow a sudden change.
+
+Rhythm is the second problem. Push a child on a swing at the right moment and small pushes add up. That is **resonance**. The heavy shafts of power plants and long power lines have rhythms of their own. A [paper by Microsoft, OpenAI and NVIDIA](https://arxiv.org/html/2508.14318) found most of the swing of a training job between 0.2 and 3 times a second. The authors warn that this lies close to those natural rhythms. In the worst case, a shaft can wear out and break.
+
+## Filling the dips
+
+A battery next to the cluster can hide the swing. It charges while the GPUs wait and gives the energy back while they compute. The grid sees only the average.
+
+The other way is a **power floor**. The GPUs are told to keep burning power while they wait. That needs no battery, but the energy is lost.
+
+<SmoothingViz />
+
+<Callout type="try">
+
+1. With "nothing", the grid sees a swing of 60 MW.
+2. Choose "power floor" at 80 MW. The swing falls to 20 MW, and the site burns 12% more energy.
+3. Choose "battery" with 3 kWh. It runs empty halfway through each step, so the swing is still 60 MW.
+4. Raise the battery to 6.5 kWh. The amber line goes flat at 85 MW.
+5. Make the training step 8 seconds long. The battery is too small again, and you need 25 kWh.
+
+</Callout>
+
+<Callout type="example">
+
+How can such a small battery hide such a large swing? Take the cluster from the figure, with a step of 2 seconds.
+
+- It draws 100 MW for 1.5 seconds and 40 MW for 0.5 seconds. The average is (100 × 1.5 + 40 × 0.5) / 2 = **85 MW**.
+- While it computes, the battery must add 100 − 85 = 15 MW for 1.5 seconds. That is 22.5 megajoules, or **6.25 kWh**.
+
+That is the energy of a kettle that runs for about three hours. The hard part is the power. The battery must deliver 15 MW and take in 45 MW moments later, tens of thousands of times a day. Real ones are built much larger so that they survive this.
+
+</Callout>
+
+## The right tool for each speed
+
+For the fastest swings, a **capacitor** is better than a battery. It holds very little energy, but it can charge and empty countless times without wearing out as a battery does. For the start and the end of a job, software adds a **ramp**.
+
+<SmoothingToolsViz />
+
+The paper above also tested a power floor in a simulation. With the floor at 90% of a GPU's maximum, the job used 10.5% more energy. So the authors prefer storage close to the rack, because it wastes nothing by design.
+
+<Callout type="warn">
+
+**Looking only at the average.** A dashboard that shows one value a minute reports a calm 85 MW. The swings happen within seconds, so they vanish in the average. To see them, you must measure many times a second.
+
+</Callout>
+
+<Callout type="field">
+
+NVIDIA put capacitors into the power supplies of its GB300 rack. They hold [65 joules for each GPU](https://developer.nvidia.com/blog/how-new-gb300-nvl72-features-provide-steady-power-for-ai/), enough to run a 10-watt lamp for 6.5 seconds. In NVIDIA's own test, the highest power drawn from the grid fell by 30%.
+
+The grid also fears the opposite, a site that vanishes. On July 10, 2024, a power line in the eastern US had six short faults within 82 seconds. Data centers nearby [switched to their backup power](https://nerc.com/pa/rrm/ea/Documents/Incident_Review_Large_Load_Loss.pdf), and about 1,500 MW of demand was gone. The frequency rose from 60 to 60.047 and settled after four minutes. The grid held, but its operators had not expected to lose so much demand at once.
+
+</Callout>
+
+<Callout type="plain">
+
+GPUs that train together also rest together, so the power of the whole site jumps. The grid cannot follow jumps that fast, and a steady rhythm can even damage power plants. Batteries and capacitors fill the dips, and software softens the start and the end.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does a data center full of web servers not swing like an AI cluster?
+
+<Answer>
+Its servers work on unrelated tasks. When one gets busy, another finishes, so the ups and downs cancel out.
+</Answer>
+</Question>
+
+<Question>
+A cluster draws 50 MW while it computes for 3 seconds and 10 MW while it waits for 1 second. What is the average?
+
+<Answer>
+40 MW. Three seconds at 50 MW and one second at 10 MW give (150 + 10) / 4 = 40.
+</Answer>
+</Question>
+
+<Question>
+For that same cluster, how much energy must a battery give in each step to make the grid see 40 MW?
+
+<Answer>
+10 MW for 3 seconds, which is 30 megajoules. Divided by 3.6, that is about 8.3 kWh.
+</Answer>
+</Question>
+
+<Question>
+What is the drawback of a power floor, and why use it anyway?
+
+<Answer>
+It burns energy without doing useful work. But it needs no extra equipment, it reacts fast, and it can be switched on in software.
+</Answer>
+</Question>

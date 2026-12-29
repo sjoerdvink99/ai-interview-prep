@@ -1,0 +1,4 @@
+{
+  "title": "Inference",
+  "blurb": "Prefill, decode and the KV cache: the mechanics of generating tokens quickly."
+}

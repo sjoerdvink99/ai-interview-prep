@@ -1,0 +1,157 @@
+import { TrialViz } from '../../viz/real-world/TrialViz'
+
+export const meta = {
+  title: 'Randomized studies',
+  summary: 'To know if AI helps, let chance decide who gets it. Otherwise you measure who chose the AI, not what the AI did.',
+  goals: [
+    'Explain why comparing users with non-users is misleading',
+    'Say what random assignment does and does not fix',
+    'Choose between splitting people and splitting tasks',
+    'Read a randomized study of AI tools with the right caution',
+  ],
+  terms: [
+    [
+      'Randomized study',
+      'A study where chance decides which condition each person or task gets.',
+      'A coin flip decides if AI is allowed on a task',
+    ],
+    [
+      'Confounder',
+      'Something that affects both who uses the AI and how well it goes.',
+      'Easy tasks get AI more often and also take less time',
+    ],
+    ['Unit of assignment', 'The thing you flip the coin for.', 'A person, a task, a team'],
+    [
+      'Within-person design',
+      'Each person works in both conditions, so you compare people with themselves.',
+      'Half of your tasks with AI and half without',
+    ],
+  ],
+}
+
+Your company looks at its records. Tasks done with AI took 40% less time than tasks done without it. Is AI saving that time?
+
+Perhaps people used AI on the easy tasks. Then those tasks would have been fast anyway. The records cannot tell you which story is true.
+
+## The idea in plain words
+
+People who carry an umbrella get wet more often than people who do not. Umbrellas do not cause rain. People take them when it is likely to rain.
+
+The weather here is a **confounder**. It affects both who carries an umbrella and who gets wet. With AI tools there are many of them. Skilled people may try new tools earlier. Easy tasks may go to the AI. Motivated teams may adopt it first.
+
+You could try to list all confounders and correct for them. You will miss some. A **randomized study** solves it in another way. You flip a coin for each person or task. The coin does not know who is skilled or which task is easy. So the two groups are alike on average, in every way, including the ways you did not think of. A difference larger than chance must come from the AI. [Rubin (1974)](https://doi.org/10.1037/h0037350) works out this argument.
+
+## See it
+
+Simulated work. In this simulation AI makes every task take 10% **longer**. You decide who chooses when AI is used.
+
+<TrialViz />
+
+<Callout type="try">
+
+1. Start with **The person**. The measured effect is −40%. AI seems to save a lot of time, although it really costs time.
+2. Look at the interval. It runs from −47% to −31% and does not contain the true value of +10%.
+3. Raise the number of tasks to 400. The interval gets narrower around the wrong answer. More data does not remove a confounder.
+4. Switch to **A coin flip**. With 400 tasks the measured effect is +13%, with an interval from +1% to +26%. The truth is inside.
+5. Lower the number of tasks to 200. The interval now runs from −1% to +34%, so the study can no longer rule out zero.
+
+</Callout>
+
+Random assignment removes the bias. Size removes the noise. You need both.
+
+## A real example
+
+<Callout type="example">
+
+In early 2025 [METR](https://arxiv.org/abs/2507.09089) studied 16 experienced open-source developers in projects they knew well. The developers listed 246 real tasks. For each task, chance decided whether AI tools were allowed.
+
+|                                    | Change in time with AI |
+| ---------------------------------- | ---------------------- |
+| What developers expected before    | 24% faster             |
+| What developers believed afterward | 20% faster             |
+| What was measured                  | **19% slower**         |
+
+The developers did the work themselves and still misjudged the direction of the effect.
+
+</Callout>
+
+Read this result with care. It covers 16 people, large projects they already knew, and the tools of early 2025. It does not show that AI slows down beginners, small projects or people with newer tools.
+
+METR [ran a second study](https://metr.org/blog/2026-02-24-uplift-update/) with tools from late 2025. Ten developers from the first study now took 18% less time with AI, with an interval from 38% less to 9% more. The 47 new recruits took 4% less, with an interval from 15% less to 9% more. Both intervals include no effect at all. METR calls this very weak evidence, because more developers refused to take part and many held back tasks they did not want to do without AI. It thinks the real gain is probably larger.
+
+It does show something general about method. **Asking people whether AI helped them is not the same as measuring whether it did.**
+
+## What do you flip the coin for?
+
+The **unit of assignment** is the thing that gets a condition.
+
+| Unit   | Good when                          | Watch out for                                           |
+| ------ | ---------------------------------- | ------------------------------------------------------- |
+| Task   | Tasks are short and separate       | What people learn with AI carries over to the next task |
+| Person | People need time to learn the tool | People differ a lot, so you need many of them           |
+| Team   | People share work and talk         | Few teams means few coin flips                          |
+
+METR split tasks. Each developer worked in both conditions, which is a **within-person design**. You compare people with themselves, so differences in skill between people cancel out. That is how 16 people can be enough to see an effect.
+
+Your analysis has to match. If you assign teams, then 10 teams of 50 people are not 500 separate data points. The more alike people in a team are, the closer you get to only 10. The lesson on [grouped questions](#/learn/statistics/grouped-questions) explains the reason, and the same rule works for people.
+
+## What the coin does not fix
+
+- **People who drop out.** If those who struggle with the AI quit, the ones who stay look good. Count everyone in the group they were assigned to.
+- **People who ignore the rules.** Some use AI when they should not. Record what they really did.
+- **People who are not like your users.** Random assignment makes the two groups alike. It does not make them like the rest of the world.
+- **The wrong outcome.** Faster work can be worse work. Measure quality too, and hide from the graders which condition each result came from.
+
+<Callout type="warn">
+
+**Confusing random assignment with a random sample.** Random assignment means that chance decides who gets the AI. A random sample means that chance decides who is in the study. The first lets you say "the AI caused this". The second lets you say "this holds for the whole group". Most studies have only the first.
+
+</Callout>
+
+<Callout type="research">
+
+Decide these five things before the first participant arrives, and [write them down in public](https://doi.org/10.1073/pnas.1708274114).
+
+1. **Conditions.** What exactly does each group get? What does the group without AI use?
+2. **Unit.** What do you flip the coin for?
+3. **Main outcome.** Pick one. The others are extra.
+4. **Size.** What is the smallest effect you care about, and how many units do you need to see it? The lesson on [how many questions](#/learn/statistics/how-many-questions) uses the same logic.
+5. **Analysis.** Which comparison will you run?
+
+Also ask participants how much they think the AI helped. The gap between belief and measurement is a result of its own.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Students who use a chatbot get higher grades. Name one explanation in which the chatbot does nothing.
+
+<Answer>
+Motivated students may be more likely to try the chatbot and also study more. Motivation is then the confounder.
+</Answer>
+</Question>
+
+<Question>
+You have records of one million tasks where people chose for themselves when to use AI. Does the size solve the problem?
+
+<Answer>
+No. A large number makes the interval narrow. The groups still differ in more than the AI, so the interval is narrow around a biased answer.
+</Answer>
+</Question>
+
+<Question>
+When would you assign people instead of tasks?
+
+<Answer>
+When using the AI on one task changes the next one. Learning is an example. Someone who learned a trick with AI still knows it on a task without AI.
+</Answer>
+</Question>
+
+<Question>
+Your participants say that the AI saved them an hour. What can you conclude?
+
+<Answer>
+That they believe it did. In the METR study developers believed they were faster while they were measured to be slower. Measure the time.
+</Answer>
+</Question>

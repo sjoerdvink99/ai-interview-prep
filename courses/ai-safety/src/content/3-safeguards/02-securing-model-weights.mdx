@@ -1,0 +1,118 @@
+import { WeightSecurityViz } from '../../viz/safeguards/WeightSecurityViz'
+
+export const meta = {
+  title: 'Securing model weights',
+  summary:
+    'A frontier model costs a fortune to train and a few terabytes to copy. Whoever holds the weights can strip every safeguard, so protecting them is part of safety, not just IT. RAND’s map of attack vectors and five security levels, why insiders are the hardest problem, what confidential computing adds, and how frameworks and the EU Code tie security to capability.',
+  goals: [
+    'Explain why model weights are the asset to protect, using training cost against copy cost',
+    'Describe RAND’s five attacker categories and matching security levels SL1–SL5',
+    'Explain why insider threats grow with the number of people who have access',
+    'Describe how frontier safety frameworks and the EU Code of Practice link security to capability',
+  ],
+  terms: [
+    ['Model weights', 'The learned numbers that make up a trained model; with them, anyone can run or modify it', 'Two terabytes for a trillion parameters at 16 bits'],
+    ['Exfiltration', 'Copying data out of an organisation without authorisation', 'Uploading weights to an outside server'],
+    ['Operational capacity (OC1–OC5)', 'RAND’s five categories of attacker, from amateurs to the top-priority operations of the most capable states', 'OC3: cybercrime syndicates and insider threats'],
+    ['Security level (SL1–SL5)', 'RAND’s level of protection that can thwart the matching attacker category', 'SL3 defends against OC3 attackers'],
+    ['Insider threat', 'Harm from someone with legitimate access, acting deliberately or because they are bribed, coerced or tricked', 'An engineer copying weights before leaving'],
+    ['Confidential computing', 'Hardware that keeps data encrypted and isolated even while it is being processed, so operators of the machine cannot read it', 'GPU enclaves that hold weights during inference'],
+    ['Egress controls', 'Limits on how much data can leave a system, so a large file cannot be copied out quickly', 'Capping outbound bandwidth from servers holding weights'],
+  ],
+}
+
+The [safeguards lesson](#/learn/safeguards/safeguards-and-control) stacked layers around a deployed model: refusals, classifiers, monitoring, access controls. Every one of them lives either outside the weights or inside them in a form that fine-tuning can remove. If someone steals the weights, the whole stack is gone, and the thief gets years of research for free. This lesson is about the last layer: keeping the weights where they belong.
+
+## The idea in plain words
+
+Think of a bank vault that took years and a fortune to fill, but whose entire contents fit on a single hard drive. Copying the drive takes minutes, and once copied it cannot be un-copied. A vault like that attracts the most capable thieves in the world, and its security has to be judged against them, not against an average burglar.
+
+## Why the weights are the asset
+
+The gap between making and copying is enormous. Training a frontier model in 2025–2026 is generally estimated to cost [tens to hundreds of millions of dollars](https://arxiv.org/abs/2405.21015) in compute, plus data, staff and failed runs. The result is a file: a trillion parameters stored at 16 bits each is about **2 terabytes**, the size of a cheap external drive. Whoever has that file can:
+
+- run the model without any of the developer’s classifiers, monitoring or account bans;
+- fine-tune away its refusals for little money;
+- skip ahead in a race, saving the cost and time of training.
+
+Leaks happen. Meta’s first [LLaMA model](https://arxiv.org/abs/2302.13971), released in February 2023 only to approved researchers, was posted publicly online within about a week. That was a deliberate limited release, not a breach, but it showed how hard it is to control a file once copies exist.
+
+## RAND’s map: attackers and security levels
+
+RAND’s 2024 report [*Securing AI Model Weights*](https://www.rand.org/pubs/research_reports/RRA2849-1.html) (Nevo et al.) is the standard reference. It identified **38 distinct attack vectors**, ranging from exploiting software vulnerabilities and stolen credentials through supply-chain compromise and physical intrusion to bribed or coerced insiders and AI-specific routes such as extracting a model through its API. It then sorted attackers into five **operational capacity** categories and defined a **security level** to defend against each:
+
+| level | defends against | examples |
+| --- | --- | --- |
+| **SL1** | OC1: amateur attempts | individuals with off-the-shelf tools |
+| **SL2** | OC2: professional opportunistic efforts | skilled individual hackers, small groups |
+| **SL3** | OC3: cybercrime syndicates and insider threats | organised crime, terrorist groups, disgruntled insiders |
+| **SL4** | OC4: standard operations by leading cyber-capable institutions | routine operations of capable state agencies |
+| **SL5** | OC5: top-priority operations by the top cyber-capable institutions | a major state’s best teams, with years and large budgets |
+
+Each step up closes more vectors and costs much more: centralising weights in fewer places, cutting the number of people with access, hardening the interfaces that touch the weights, insider-threat programmes, red teaming by outside attackers, and at the top, measures more common in national security than in tech companies. RAND judged that the highest levels would take years of work to reach and that SL5 would likely need government support.
+
+## Insiders and the weakest copy
+
+Two features make weight security harder than it looks:
+
+- **Insiders.** Anyone with legitimate access is a route out, through malice, bribery, coercion or being tricked. If each person has a small chance $q$ of being compromised in a year, the chance that at least one of $n$ people is compromised is $1 - (1-q)^n$. At $q$ = 0.1% and 200 people that is about 18%. Fewer people with access, two-person rules for sensitive operations and monitoring of what leaves the system matter more than background checks alone.
+- **The weakest copy.** Security is set by the least protected copy: a backup, an evaluation cluster, a cloud region with weaker controls. Each new copy is a new target.
+
+**Confidential computing** helps with some of this. Recent data-centre GPUs, starting with [NVIDIA’s H100](https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/HCC-Whitepaper-v1.0.pdf), can run workloads inside hardware-isolated enclaves where data stays encrypted in memory, so even someone controlling the server cannot easily read the weights. It narrows the attack surface but does not remove insiders who can authorise access, or flaws in the hardware itself.
+
+## Security tied to capability
+
+[Frontier safety frameworks](#/learn/frameworks/frontier-safety-frameworks) make security an if-then commitment: when a model reaches a capability threshold, its weights must be protected to a matching level. When Anthropic [activated its ASL-3 protections](https://www.anthropic.com/news/activating-asl3-protections) in May 2025, the security standard was aimed at sophisticated non-state attackers, and included measures such as **egress bandwidth controls** that slow any large file leaving the system. [Google DeepMind’s framework](https://storage.googleapis.com/deepmind-media/DeepMind.com/Blog/strengthening-our-frontier-safety-framework/frontier-safety-framework_3-1.pdf) pairs its critical capability levels with recommended security levels. The EU’s [GPAI Code of Practice](#/learn/eu/general-purpose-models) commits signatories with systemic-risk models to protect unreleased weights against unauthorised access, including by insiders, until the model is released or deleted.
+
+## See it
+
+<WeightSecurityViz />
+
+<Callout type="try">
+1. Set SL3 and an OC4 attacker: two routes open. One open route is enough; security is a weakest-link problem.
+2. Raise the security level to match the attacker, then raise the attacker by one. Security levels are always relative to who is attacking.
+3. In the insider panel, double $n$ from 200 to 400: the risk nearly doubles. Then halve $q$ instead. Cutting the number of people with access is often cheaper than making each one more trustworthy.
+4. Find the routes at level 5. Ask which of them a company could defend against on its own.
+</Callout>
+
+<Callout type="plain">
+A frontier model costs a fortune to train but its weights fit on one hard drive, and whoever steals them can remove every safeguard. RAND sorted attackers into five tiers, from amateurs to a major state’s best teams, and defined five security levels to match. Each level closes more routes in; insiders and stray copies are the hardest to close. Safety frameworks and the EU’s Code of Practice require stronger security as models get more dangerous.
+</Callout>
+
+<Callout type="debate">
+Can private companies defend against nation states? **Yes, with effort:** the measures are known, the most sensitive assets can be tightly centralised, and labs have strong incentives to protect their most valuable asset. **No, not alone:** the top attackers have budgets and capabilities (zero-days, supply-chain access, human intelligence) that no company matches, and the defences they would need slow down research. Some therefore argue for government partnership on SL4–SL5 security, while others warn this pulls frontier AI into national security secrecy.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is weight security part of a model’s safety case rather than only a business concern?
+
+<Answer>
+All deployment safeguards (classifiers, monitoring, account enforcement, refusal training) can be removed by whoever holds the weights. If the weights can be stolen by an attacker who would misuse the model, the safeguards promised for a dangerous capability do not protect against that attacker.
+</Answer>
+</Question>
+
+<Question>
+A lab is at RAND SL3. Which attackers is it designed to stop, and which not?
+
+<Answer>
+It is designed to thwart amateurs, opportunistic professionals, cybercrime syndicates and insider threats (OC1–OC3). It is not designed to stop standard or top-priority operations by leading state-level cyber institutions (OC4–OC5).
+</Answer>
+</Question>
+
+<Question>
+Each of 500 people with weight access has a 0.05% yearly chance of being compromised. What is the chance at least one is?
+
+<Answer>
+$1 - (1 - 0.0005)^{500} \approx 1 - e^{-0.25} \approx 22\%$. Halving the number of people roughly halves it, to about 12%.
+</Answer>
+</Question>
+
+<Question>
+What does confidential computing protect against, and what not?
+
+<Answer>
+It keeps weights encrypted and isolated while they are being used, so someone who controls the server, such as a cloud operator or an attacker with system access, cannot simply read them. It does not stop insiders who are authorised to access the weights, flaws in the hardware or firmware, or capabilities leaking through the model’s outputs.
+</Answer>
+</Question>

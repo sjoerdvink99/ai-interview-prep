@@ -1,0 +1,125 @@
+import { AstViz } from '../../viz/AstViz'
+
+export const meta = {
+  title: 'Abstract syntax trees',
+  summary: 'Throw away what only mattered for parsing, such as parentheses, precedence layers and punctuation. Keep the structure that carries meaning.',
+  plain: 'When a parser reads a program, it records every detail of how the text was written, including brackets and the helper rules of the grammar. Most of that only mattered for reading the text correctly. An abstract syntax tree keeps just the parts that carry meaning, the way an outline of an essay keeps the argument and drops the punctuation. Every later step of a compiler works on this slimmer tree.',
+  terms: [
+    ['concrete syntax', 'The exact text a person writes, with its spaces, brackets and keywords.'],
+    ['concrete syntax tree (CST)', 'The full parse tree: one node for every grammar rule used and every symbol read, brackets included.'],
+    ['abstract syntax tree (AST)', 'A slimmed-down tree with one node per meaningful construct, such as an addition or an if-expression.'],
+    ['abstract syntax', 'A description of which trees a language allows, saying nothing about how they are written as text.'],
+    ['abstract grammar', 'A grammar that describes trees rather than strings, with one alternative for each kind of node.'],
+    ['metavariable', 'A letter in a rule, such as e or x, that stands for any expression or any variable rather than being part of the language itself.'],
+    ['algebraic data type', 'A data type defined as a fixed list of alternatives, each with its own named fields; the usual way to store an AST in code.'],
+    ['constructor', 'One alternative of an algebraic data type, which corresponds to one kind of node in the tree.'],
+  ],
+  goals: [
+    'Distinguish concrete syntax, concrete syntax trees and abstract syntax trees',
+    'Read an abstract grammar, and its version in code as an algebraic data type',
+    'Explain where the information carried by parentheses goes in an AST',
+    'Explain why every later phase works on the AST',
+  ],
+  notation: [
+    ['e ::= n \\mid x \\mid e_1 \\oplus e_2 \\mid \\ldots', 'e is one of…', 'Abstract grammar: one alternative per kind of node'],
+    ['\\oplus \\in \\{+, -, *, <, ==, \\&\\&\\}', 'op ranges over', 'A metavariable standing for any operator'],
+    ['\\textsf{let}\\ x = e_1\\ \\textsf{in}\\ e_2', 'let x be e1 in e2', 'A binding construct: name a value, then use it'],
+  ],
+}
+
+Modules 2 and 3 were about **reading** text: deciding whether a string belongs to a language and recovering its structure. Module 4 is about **meaning**: what a program does. The first step is to decide which parts of the parse tree actually matter.
+
+## Two trees for one expression
+
+A parse tree (lesson 2.3) is faithful to the grammar that produced it. For arithmetic we used a layered grammar (lesson 2.4) with one nonterminal per precedence level: $E$ for sums, $T$ for products, $F$ for single numbers and bracketed expressions. The parse tree records every one of those layers and every bracket. We call it the **concrete syntax tree** (CST), because it mirrors the concrete text.
+
+The **abstract syntax tree** (AST) keeps one node per meaningful operation and nothing else.
+
+<AstViz />
+
+`(1 + 2) * 3` has 18 nodes in its concrete tree and 5 in its abstract one. Where did the other 13 go?
+
+- **All 11 nonterminal nodes** ($E$, $T$, $F$). Chains such as a $T$ whose only child is an $F$ existed to make the grammar unambiguous, and their job is done once the tree is built.
+- **The 2 brackets**, which were only punctuation.
+
+The 5 survivors are the three numbers and the two operators. In the CST, `+` was a leaf sitting beside its operands. In the AST it becomes the node that joins them.
+
+The brackets have not been lost. Their information is now **in the shape**: the `+` node sits beneath the `*` node, so the addition happens first. Remove the brackets, as in `1 + 2 * 3`, and the shape flips.
+
+## Concrete versus abstract syntax
+
+Two words you will meet constantly:
+
+- **Concrete syntax** is the text people type, with all its spelling details: brackets, spaces, keywords, `fd` versus `forward`.
+- **Abstract syntax**, a term from [McCarthy (1962)](https://doi.org/10.1007/978-94-011-1793-7_2), is the structure that remains once those details are gone: which operation, applied to which parts.
+
+## The language for modules 4 and 5
+
+From here on we use one small expression language. It has numbers, `true` and `false`, variables, six operators, `if`/`then`/`else`, and `let`, which gives a value a name. For example, `let x = 4 in x * x` names 4 as `x` and evaluates to 16.
+
+Its **abstract grammar** is written in the style of programming-language papers. Read `::=` as "is one of" and each `|` as "or":
+
+$$
+\begin{aligned}
+e \;::=\;& n \mid \textsf{true} \mid \textsf{false} \mid x \\
+\mid\;& e_1 \oplus e_2 \qquad \oplus \in \{+, -, *, <, ==, \&\&\} \\
+\mid\;& \textsf{if}\ e_1\ \textsf{then}\ e_2\ \textsf{else}\ e_3 \\
+\mid\;& \textsf{let}\ x = e_1\ \textsf{in}\ e_2
+\end{aligned}
+$$
+
+Read aloud: "an expression is a number, true, false or a variable; or two expressions joined by an operator; or an if with three expressions; or a let that names one expression and uses the name in another."
+
+The single letters are **metavariables**. They are not part of the language itself. They are placeholders in our description of it: $e$ stands for any expression, $x$ for any variable name, $n$ for any number and $\oplus$ for any of the six operators. The subscripts in $e_1, e_2, e_3$ only tell different sub-expressions apart.
+
+Notice what is missing: brackets, precedence and whitespace. An abstract grammar describes **trees, not strings**. As a grammar for text it would be ambiguous (`1 + 2 * 3` could be read two ways), but that does not matter, because nobody parses text with it. The concrete grammar and the parser have already decided which tree we have.
+
+## The same grammar in code
+
+In code, an abstract grammar becomes an **algebraic data type**, an idea from the language [HOPE (1980)](https://doi.org/10.1145/800087.802799): a type defined as a fixed list of alternatives, each with its own fields. Each alternative is called a **constructor**, and there is one per line of the grammar:
+
+```ts
+type Expr =
+  | { k: 'num'; v: number }
+  | { k: 'bool'; v: boolean }
+  | { k: 'var'; name: string }
+  | { k: 'bin'; op: Op; l: Expr; r: Expr }
+  | { k: 'if'; c: Expr; t: Expr; e: Expr }
+  | { k: 'let'; name: string; value: Expr; body: Expr }
+```
+
+The field `k` says which kind of node this is. The other fields are its children. Because `Expr` refers to itself (an `if` holds three more `Expr`s), the type describes trees of any depth, just as the grammar does.
+
+<Callout type="idea">
+Concrete syntax is for **people** reading and writing text. Abstract syntax is for **programs** analysing meaning. One abstract syntax can have many concrete syntaxes: textual, visual, block-based or spoken.
+</Callout>
+
+<Callout type="lens">
+This separation underpins multi-representation interfaces. A visualization tool can let one user write a spec as JSON, another build it in a GUI, and an LLM generate it from a sentence, as long as all three produce the **same AST**. When you design a representation for human–AI collaboration, design the abstract syntax first: decide what the things are and how they nest. Each concrete syntax is then one view onto it, chosen for whoever is looking.
+</Callout>
+
+## Check yourself
+
+<Question>
+Draw the AST of `1 + 2 * 3`. How many nodes does it have?
+
+<Answer>
+Five. The root is `+`, with children `1` and `*`; the `*` node has children `2` and `3`. Multiplication binds more tightly, so it sits lower in the tree and happens first.
+</Answer>
+</Question>
+
+<Question>
+Do `1 + 2 + 3` and `(1 + 2) + 3` have the same AST? What about `1 + (2 + 3)`?
+
+<Answer>
+The first two are identical, because `+` groups to the left, so the brackets add nothing. The third has a different shape, with the second `+` as the right child, even though its *value* is the same.
+</Answer>
+</Question>
+
+<Question>
+The abstract grammar is ambiguous if you read it as a grammar for strings. Why is that not a problem?
+
+<Answer>
+It is never used to parse strings. Its job is to say which trees exist, and every tree is unambiguous by construction: its shape already says what is grouped with what. The ambiguity was resolved earlier, by the concrete grammar and the parser that chose one tree for the text.
+</Answer>
+</Question>

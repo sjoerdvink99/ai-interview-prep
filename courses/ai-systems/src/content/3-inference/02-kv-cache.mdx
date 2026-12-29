@@ -1,0 +1,124 @@
+import { KVCacheViz } from '../../viz/inference/KVCacheViz'
+
+export const meta = {
+  title: 'The KV cache',
+  summary: 'Decode stays fast by remembering every past token’s keys and values. That memory, not the weights, is what usually limits how many users a GPU can serve.',
+  goals: [
+    'Explain what the KV cache stores and what it saves',
+    'Compute KV bytes per token from layers, KV heads, head dimension and precision',
+    'Size the cache for a given model, context length and batch, and compare it with the weights',
+    'Name the techniques that shrink or manage the cache',
+  ],
+  notation: [
+    ['L', 'L', 'Number of transformer layers'],
+    ['h_{kv}', 'h k v', 'Number of key/value heads per layer (smaller than the number of query heads with GQA)'],
+    ['d_h', 'd h', 'Dimension of one attention head'],
+    ['s', 's', 'Sequence length: tokens currently in the context'],
+    ['b', 'b', 'Batch size: sequences held in memory at once'],
+    ['2 L h_{kv} d_h \\cdot \\text{bytes}', 'KV bytes per token', 'Keys and values, for every layer and KV head, for one token'],
+  ],
+}
+
+In attention, each new token compares its query with the keys of every earlier token and mixes their values. Those keys and values do not change once computed: token 17's key in layer 5 is the same whether you are generating token 18 or token 1,800. So the server computes them once and keeps them. That store is the **KV cache**.
+
+## What it saves
+
+Without a cache, generating token $t$ would mean recomputing keys and values for all $t$ earlier tokens in every layer. Generating $m$ tokens would cost work proportional to $1 + 2 + \dots + m \approx m^2/2$ token-passes. With the cache, each step only computes the new token's query, key and value, and reads the rest from memory: $m$ token-passes in total.
+
+The price is memory. Decode trades a quadratic amount of compute for a linear amount of storage, and then spends its time reading that storage back.
+
+## How big is it?
+
+For every token the cache holds one key vector and one value vector per KV head per layer:
+
+<Breakdown
+  tex="\text{KV bytes per token} = 2 \cdot L \cdot h_{kv} \cdot d_h \cdot \text{bytes per value}"
+  parts={[
+    ['2', 'one key and one value'],
+    ['L', 'every layer has its own cache'],
+    ['h_{kv}', 'KV heads per layer: 8 for the models here thanks to grouped-query attention'],
+    ['d_h', 'numbers per head: 128'],
+    ['\\text{bytes}', '2 in BF16, 1 in FP8'],
+  ]}
+/>
+
+Multiply by context length $s$ and batch size $b$ for the whole cache.
+
+**8B model** ($L = 32$, $h_{kv} = 8$, $d_h = 128$, BF16): $2 \times 32 \times 8 \times 128 \times 2 = 131{,}072$ bytes, about **131 KB per token**. An 8k-token conversation holds about 1.07 GB.
+
+**70B model** ($L = 80$): $2 \times 80 \times 8 \times 128 \times 2 = 327{,}680$ bytes, about **328 KB per token**. A single 128k-token context holds $327{,}680 \times 131{,}072 \approx 43$ GB, more than half an H100 for one user.
+
+## Weights are fixed, the cache scales with users
+
+On one H100, the 8B model's weights take 16 GB, leaving about 64 GB. Divided by 131 KB per token, that is roughly 490,000 tokens of cache: about 60 concurrent users at 8k context, or 3 at 128k. Context length and concurrency trade off directly.
+
+The cache also costs bandwidth. Every decode step reads the whole cache of every sequence in the batch. At batch 32 with 8k contexts the 8B model reads $32 \times 1.07 \approx 34$ GB of KV per step, twice its 16 GB of weights. At long context, attention over the cache, not the weight matmuls, becomes the main decode cost.
+
+## See it
+
+<KVCacheViz />
+
+<Callout type="try">
+1. Start at the 70B model, 8k context, batch 16. The cache is about 43 GB next to 141 GB of weights, and the replica needs 3 H100s.
+2. Raise the context to 128k (log₂ = 17) at batch 16. The cache passes 680 GB and dwarfs the weights.
+3. Turn off grouped-query attention. With 64 KV heads instead of 8, the cache grows 8×. This is why almost every recent open model uses GQA or something leaner.
+4. Turn on the FP8 KV cache. Bytes per token halve, so the same GPUs hold twice the users.
+</Callout>
+
+## Shrinking and managing the cache
+
+| technique | what it changes | lesson |
+| --- | --- | --- |
+| [grouped-query](https://arxiv.org/abs/2305.13245) / [multi-query](https://arxiv.org/abs/1911.02150) attention | fewer KV heads $h_{kv}$ | [attention variants](#/learn/compression/attention-variants) |
+| [multi-head latent attention](https://arxiv.org/abs/2405.04434) | stores a compressed latent instead of full K and V | [attention variants](#/learn/compression/attention-variants) |
+| FP8 or INT4 KV, or even [2 bits](https://arxiv.org/abs/2402.02750) | fewer bytes per value | [LLM quantization](#/learn/compression/llm-quantization) |
+| sliding-window attention | caps $s$ for some layers | [attention variants](#/learn/compression/attention-variants) |
+| [paged allocation](https://arxiv.org/abs/2309.06180) | removes wasted reservations | [paged attention](#/learn/inference/paged-attention) |
+| prefix sharing | one copy for shared prompts | [prefix caching](#/learn/inference/prefix-caching) |
+| [offloading](https://arxiv.org/abs/2303.06865) | moves cold blocks to CPU memory or SSD | |
+
+<Callout type="plain">
+The model remembers each past token as a small stack of vectors so it never has to reread the prompt. Those memories add up: for long contexts and many users they take more space than the model itself.
+</Callout>
+
+<Callout type="interview">
+Be able to derive the per-token formula on a whiteboard and plug in a real model in under a minute. A frequent follow-up: "Your 70B service runs out of memory when users paste long documents. What do you do?" Good answers: cap or tier context lengths, FP8 KV, paged allocation, prefix sharing, offload cold sequences to CPU memory, and admission control in the scheduler so the server preempts or queues instead of crashing.
+</Callout>
+
+<Callout type="prod">
+Serving engines pre-allocate most free GPU memory as a pool of KV blocks at startup (vLLM's `gpu_memory_utilization` setting controls the share). The size of that pool, divided by KV bytes per token, is the number you watch: it caps concurrent tokens, and when it fills, requests wait or get preempted.
+</Callout>
+
+## Check yourself
+
+<Question>
+How many KV bytes per token does the 8B model need with an FP8 cache, and how many tokens fit in 64 GB?
+
+<Answer>
+$2 \times 32 \times 8 \times 128 \times 1 = 65{,}536$ bytes, about 66 KB. Then $64 \times 10^9 / 65{,}536 \approx 977{,}000$ tokens, twice the BF16 figure.
+</Answer>
+</Question>
+
+<Question>
+If the 70B model used full multi-head attention (64 KV heads), what would one 8k-token sequence cost in BF16?
+
+<Answer>
+Per token: $2 \times 80 \times 64 \times 128 \times 2 = 2{,}621{,}440$ bytes, about 2.6 MB. Times 8,192 tokens is about 21.5 GB per sequence, versus 2.7 GB with 8 KV heads.
+</Answer>
+</Question>
+
+<Question>
+Without a KV cache, roughly how many times more token-passes does it take to generate 1,000 tokens after a 1-token prompt?
+
+<Answer>
+With the cache: about 1,000 token-passes. Without: $1 + 2 + \dots + 1000 = 500{,}500$. About 500× more work, which is why no one serves without a cache.
+</Answer>
+</Question>
+
+<Question>
+Decode on the 8B model at batch 32 with 8k contexts reads 16 GB of weights and about 34 GB of KV per step. What is the ideal step time on an H100, and what happens if you double the context to 16k?
+
+<Answer>
+$(16 + 34) / 3350 \approx 15$ ms per step. At 16k the KV read doubles to about 69 GB, so $(16 + 69)/3350 \approx 25$ ms. Longer contexts slow every user in the batch, not just the one with the long prompt.
+</Answer>
+</Question>

@@ -1,0 +1,118 @@
+import { BiasAuditViz } from '../../viz/practice/BiasAuditViz'
+
+export const meta = {
+  title: 'Impact assessments',
+  summary:
+    'The structured look before (and after) a system that affects people goes live: data protection impact assessments under the GDPR, fundamental-rights impact assessments under the EU AI Act, and bias audits under New York City’s hiring law. What each asks, how fairness is measured in practice with impact ratios and the four-fifths rule, and why the people affected should be part of it.',
+  goals: [
+    'Distinguish a DPIA, a fundamental-rights impact assessment and a bias audit, and say when each is required',
+    'Compute selection rates and impact ratios and apply the four-fifths rule',
+    'Explain why sample size and choice of fairness metric matter when reading an audit',
+    'Explain what consulting affected people adds and how it can be done',
+  ],
+  terms: [
+    ['Impact assessment', 'A structured, documented analysis of how a system could affect people, done before deployment and revisited after', 'Who is affected, what could go wrong, what we will do about it'],
+    ['DPIA', 'Data protection impact assessment, required by GDPR Article 35 when processing personal data is likely to pose a high risk to people', 'Required for most credit scoring with profiling'],
+    ['FRIA', 'Fundamental-rights impact assessment, required by EU AI Act Article 27 of certain deployers of high-risk systems', 'A public agency, or a lender using AI to assess creditworthiness'],
+    ['Bias audit', 'An independent calculation of how a tool’s outcomes differ across demographic groups', 'Required yearly for automated hiring tools in New York City'],
+    ['Selection rate', 'The share of a group that receives the favourable outcome', '60 of 200 applicants advanced: 0.30'],
+    ['Impact ratio', 'A group’s selection rate divided by that of the most-selected group', '0.21 / 0.30 = 0.70'],
+    ['Four-fifths rule', 'US rule of thumb from the 1978 Uniform Guidelines on Employee Selection Procedures: an impact ratio below 0.8 suggests adverse impact. The federal employment agency (EEOC) voted in December 2026 to rescind it', 'An impact ratio of 0.70 is flagged'],
+  ],
+}
+
+The [previous lesson](#/learn/practice/ai-governance-in-an-organisation) put review gates into Tidewell’s project lifecycle. The most important of those gates, for systems that decide things about people, is the **impact assessment**: a structured look at who could be harmed and how, written down before launch and revisited after. Several laws require one, under different names, and they overlap. This lesson takes two of Tidewell’s systems, the credit-scoring model and the CV screener, through them.
+
+## The idea in plain words
+
+Before building a road, planners assess its effect on the neighbourhood: noise, traffic, who loses their house. They ask the residents. They write it down so others can check it. An impact assessment does the same for an AI system: who is affected, what could go wrong for them, how likely and how badly, what will be done about it, and who to call if it goes wrong anyway.
+
+A **bias audit** is a narrower, numerical part of that: does the system treat groups differently, and by how much? It is the part most easily turned into a number, which is both why laws like it and why it is easy to over-trust.
+
+## Three assessments, three laws
+
+| | DPIA | FRIA | bias audit |
+| --- | --- | --- | --- |
+| law | [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj), Article 35 | [EU AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj), Article 27 | [New York City Local Law 144](https://www.nyc.gov/site/dca/about/automated-employment-decision-tools.page) |
+| who must do it | any controller whose processing of personal data is likely to pose a high risk | deployers of high-risk systems that are public bodies or provide public services, and deployers using AI for creditworthiness or for life and health insurance pricing | employers and employment agencies using an automated employment decision tool for candidates in NYC |
+| focus | data protection risks and safeguards | risks to fundamental rights of affected people, human oversight, complaints | selection rates and impact ratios by sex and race/ethnicity |
+| applies since | May 2018 | with the Annex III high-risk rules: December 2027 after the [Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) | enforcement since July 2023 |
+
+**Tidewell’s credit model** needs a **DPIA** now: it profiles people with consequences for their access to credit. The Court of Justice ruled in the [SCHUFA case](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62021CJ0634) (December 2023) that producing a credit score can itself be an automated decision under GDPR Article 22 when lenders rely on it heavily, which brings rights to human intervention and to contest the decision. From December 2027 it will also need a **FRIA**: Tidewell must describe how and how often the system is used, which groups of people are affected, the specific risks of harm to them, its human oversight measures, and what it will do if risks materialise, including how people can complain, and notify the market surveillance authority of the results. Where a DPIA already covers part of this, the FRIA complements it rather than repeating it.
+
+**Tidewell’s CV screener** needs a yearly **bias audit** for its New York candidates. It must be done by an independent auditor, a summary of the results must be published on Tidewell’s website, and candidates must be told at least ten business days before the tool is used. In the EU, as a deployer of a high-risk employment system, Tidewell will have deployer duties from December 2027, but it is not one of the deployers that must do a FRIA.
+
+## Measuring fairness: impact ratios
+
+Local Law 144 asks for each group’s **selection rate** (the share advanced) and **impact ratio** (that rate divided by the highest group’s rate), for sex, for race/ethnicity and for their intersections. The law requires the numbers to be published but sets no pass mark. The common yardstick comes from US employment law: under the **four-fifths rule** in the [1978 Uniform Guidelines](https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XIV/part-1607), an impact ratio below 0.8 is generally taken as evidence of adverse impact, which the employer must then justify or fix.
+
+That rule is on its way out at the federal level. On 8 December 2026 the Equal Employment Opportunity Commission (EEOC) [voted 2 to 1](https://www.eeoc.gov/newsroom/eeoc-approves-final-rule-rescinding-uniform-guidelines-employee-selection-procedures) to rescind the selection standards in the Guidelines, including the four-fifths rule. The change takes effect 30 days after publication in the Federal Register, which had not happened by 29 December 2026. It does not end liability for adverse impact under federal law, and it does not change Local Law 144. The ratio of 0.8 remains a useful rule of thumb, and this lesson uses it that way.
+
+**Worked example.** Of 400 applicants in group A, 120 are advanced (0.30). Of 200 in group C, 42 are advanced (0.21). Impact ratio: $0.21 / 0.30 = 0.70$, below 0.8, so it is flagged.
+
+Three cautions when reading such numbers:
+
+- **Sample size.** With 30 applicants in a group, one or two people more or fewer moves the ratio a lot. Regulators and courts also look at statistical significance; a ratio below 0.8 in a tiny group may be noise, and a ratio of 0.85 in a huge one may be a real, consistent gap.
+- **Which fairness.** An impact ratio compares **selection rates** (demographic parity). It says nothing about whether the tool is equally accurate for each group, which needs data on how candidates would actually have performed. When base rates differ, these definitions cannot all hold at once ([Kleinberg et al., 2016](https://arxiv.org/abs/1609.05807); [harms today](#/learn/foundations/harms-today)).
+- **Missing data.** Audits need demographic data that applicants may not provide. Gaps are often filled by inference, which adds its own error.
+
+## Consulting the people affected
+
+Numbers miss harms nobody thought to measure. Good assessments ask the people on the receiving end: applicants, borrowers, advocacy groups, front-line staff who see the cases that go wrong. The Netherlands, after the childcare benefits scandal, developed the [**IAMA**](https://www.uu.nl/en/news/iama-makes-careful-decision-about-deployment-of-algorithms-possible) (Impact Assessment for Human Rights and Algorithms, 2021) for public bodies, built around structured discussion among the people involved, such as lawyers, IT staff and data managers; Canada’s federal government has used an [**Algorithmic Impact Assessment**](https://open.canada.ca/data/en/dataset/5423054a-093c-4239-85be-fa0b36ae0b2e) questionnaire for its automated decisions since 2019; and [ISO/IEC 42005](https://www.iso.org/standard/42005) (2025) gives general guidance. For Tidewell, consultation might mean testing the credit-decision letters with real applicants to see whether they can understand and contest a refusal, and asking recruiters which candidates the screener seems to miss.
+
+## See it
+
+<BiasAuditViz />
+
+<Callout type="try">
+1. With the defaults, groups C and D both fall below the four-fifths line (0.70 and 0.67). Only C’s gap is statistically significant: D has just 30 applicants.
+2. Raise the number of applicants in group D to 300. Same ratio, now clearly significant. The four-fifths rule ignores sample size; a good audit does not.
+3. Drag group C’s bar to 0.25: it passes the four-fifths line. Then to 0.23: flagged again at 0.77. A fixed cut-off creates a cliff, where two points of selection rate flip the verdict while the evidence barely changes.
+4. Drag group D’s bar above group A’s. The reference group changes and every ratio is recomputed: impact ratios are relative to whoever is selected most.
+</Callout>
+
+<Callout type="plain">
+Impact assessments are the documented look at who a system could harm before it goes live. GDPR requires one for high-risk data processing, the EU AI Act will require a fundamental-rights one from certain deployers, and New York City requires yearly bias audits of hiring tools. A bias audit compares selection rates between groups; an impact ratio below 0.8 is the usual red flag. Small samples, the choice of fairness measure and missing data all limit what the numbers say, so assessments should also ask the people affected.
+</Callout>
+
+<Callout type="debate">
+Do mandated bias audits work? **For:** they force employers to measure something they would otherwise not, make results public, and give a common metric that vendors now compete on. **Against:** [studies of Local Law 144’s first years](https://arxiv.org/abs/2406.01399) found that few employers published audits, partly because the law lets employers decide whether their tool “substantially assists” a decision; impact ratios check only one notion of fairness; and an audit with no pass mark can be published and ignored. Supporters reply that a weak first law is still the template others improve on.
+</Callout>
+
+<Callout type="practice">
+In organisations, the three assessments are usually merged into one template with a shared description of the system, so teams describe it once and each reviewer (privacy, legal, fairness) adds their part. The assessment is only useful if it changes something: a feature removed, a threshold moved, a human review added. A good review asks “what did this assessment change?” and treats “nothing” as a warning sign.
+</Callout>
+
+## Check yourself
+
+<Question>
+Group X has 80 of 200 applicants advanced, group Y 45 of 150. Compute both selection rates and Y’s impact ratio. Does it pass the four-fifths rule?
+
+<Answer>
+X: 0.40. Y: 0.30. Impact ratio of Y: $0.30 / 0.40 = 0.75$, below 0.8, so it is flagged for possible adverse impact.
+</Answer>
+</Question>
+
+<Question>
+Which of Tidewell’s two systems will need a fundamental-rights impact assessment under the AI Act, and why not the other?
+
+<Answer>
+The credit model: Article 27 requires a FRIA from deployers of high-risk systems used to evaluate creditworthiness, even private companies. The CV screener is high-risk too, but Tidewell is neither a public body nor providing a public service, and employment is not among the uses that trigger a FRIA for private deployers.
+</Answer>
+</Question>
+
+<Question>
+An audit reports an impact ratio of 0.62 for a group with 12 applicants. What would you say before concluding that the tool discriminates?
+
+<Answer>
+With 12 applicants, one person more or less selected changes the ratio substantially, so the gap may be chance. Check statistical significance, pool data over a longer period, look at intersectional groups and at accuracy by group where outcome data exist. Do not dismiss it either: a small sample means uncertainty, not innocence.
+</Answer>
+</Question>
+
+<Question>
+What does consulting affected people add that a bias audit cannot?
+
+<Answer>
+It finds harms nobody measured: confusing refusal letters, no realistic way to appeal, features that act as proxies for protected traits, groups the audit categories do not cover. It also tests whether oversight and complaint routes work for the people who would need them, and gives the assessment legitimacy with those it affects.
+</Answer>
+</Question>

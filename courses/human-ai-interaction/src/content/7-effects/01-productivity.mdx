@@ -1,0 +1,113 @@
+import { ProductivityViz } from '../../viz/effects/ProductivityViz'
+
+export const meta = {
+  title: 'Does AI make people faster?',
+  summary: 'Sometimes a lot, sometimes not at all, and people are bad at telling which. It depends on the task and on who does it.',
+  goals: [
+    'Compare the results of four studies on productivity',
+    'Explain the jagged frontier',
+    'Say why beginners often gain more than experts',
+    'Give a reason not to trust the feeling of being faster',
+  ],
+  terms: [
+    ['Productivity', 'How much good work gets done in a given time.', 'Solved questions per hour'],
+    ['Jagged frontier', 'The uneven line between tasks that AI does well and tasks that it does badly.', 'Good at a poem, bad at a puzzle'],
+    ['Randomized trial', 'A study in which a lottery decides who gets the tool.', 'Heads with AI, tails without'],
+  ],
+  papers: ['dellacqua-2026', 'brynjolfsson-2025', 'noy-2023', 'becker-2025'],
+}
+
+Sixteen experienced programmers were asked how much time AI had saved them. About 20%, they said. A clock had been running. With AI they had needed 19% *more* time.
+
+## The idea in plain words
+
+A bicycle is faster than walking on a road and slower on a beach. "How much faster is a bicycle?" has no answer until you say where. The same goes for AI and work.
+
+It also depends on the rider. If you walk slowly, the bicycle helps you more than it helps a runner.
+
+## See it
+
+These studies all compared people with and without AI, and four of the five results come from a lottery that decided who got it.
+
+<ProductivityViz />
+
+<Callout type="try">
+
+1. Click the first three. On tasks that fit, the gains are large. In the writing study the quality went up as well.
+2. Click the fourth. These are other consultants from the same company, with the same AI and another task. The help turned into harm.
+3. Click the last one. These people knew their projects better than anyone. There was little left for the AI to add.
+
+</Callout>
+
+## The jagged frontier
+
+One author of the consulting study, Ethan Mollick, [uses a picture](https://www.oneusefulthing.org/p/centaurs-and-cyborgs-on-the-jagged) for the finding of [Dell'Acqua et al. (2026)](https://doi.org/10.1287/orsc.2025.21838). Imagine the abilities of AI as a wall that surrounds a city. The wall does not form a neat circle. It goes far out in one place and comes close in the next. Two tasks that look equally hard to you can lie on different sides.
+
+The paper calls this the **jagged frontier**. The difficulty is that nobody sees the wall. On the misleading task, many people followed the AI to a wrong answer.
+
+## Who gains
+
+- In customer support, [Brynjolfsson, Li and Raymond (2025)](https://doi.org/10.1093/qje/qjae044) found the largest gains for new and less skilled workers. The best workers gained little speed, and their quality fell slightly. The tool had learned from good conversations, so it passed on what the best already knew.
+- In writing, [Noy and Zhang (2023)](https://doi.org/10.1126/science.adh2586) found that the gap between weak and strong writers became smaller.
+- The programmers of [Becker et al. (2025)](https://arxiv.org/abs/2507.09089) had worked on their projects for years. Reading and repairing the suggestions took more time than it saved.
+
+<Callout type="example">
+
+Two people use the same assistant to answer a customer.
+
+- **Week one on the job.** It takes 15 minutes to find the right rule. The assistant shows it in seconds.
+- **Year ten.** You know the rule. Now you read a suggestion, see that it is almost right, and change it. You lost a minute.
+
+</Callout>
+
+## Do not trust the feeling
+
+In the study with programmers, the people expected to be 24% faster. After the work they believed they had been 20% faster. The clock said 19% slower.
+
+Working with AI feels easier. There is less typing and fewer empty moments. We confuse *easier* with *faster*. So a survey about time saved does not measure time.
+
+This one study should not be the last word either. It had 16 people and tools from early 2025. A [follow-up by the same group](https://metr.org/blog/2026-02-24-uplift-update/) pointed toward a gain, and the authors call that evidence weak. The [AI Evaluation](/courses/ai-evaluation/#/learn/real-world/randomized-studies) course looks at both in detail.
+
+<Callout type="warn">
+
+**Quoting one number for all work.** "AI saves people 40% of their time" is true for short writing tasks in one experiment. Say which task, which people, which tool and which year.
+
+</Callout>
+
+<Callout type="research">
+
+Three things to measure in your own study are time on a clock, quality judged by someone who does not know the condition, and the person's own estimate. The gap between the first and the third is a result by itself.
+
+</Callout>
+
+<Callout type="plain">
+
+AI helps a lot with some tasks and harms others, and the border is hard to see. Beginners often gain most. Use a clock, because feeling faster is not the same as being faster.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why did beginners in customer support gain more than experts?
+
+<Answer>
+The assistant passed on knowledge that experts already had. Beginners got something new, and experts did not.
+</Answer>
+</Question>
+
+<Question>
+What makes the frontier "jagged"?
+
+<Answer>
+Tasks that look equally hard to people can be easy or impossible for the AI. The border is uneven and hard to see.
+</Answer>
+</Question>
+
+<Question>
+A company asks its staff how much time AI saves them. What is the problem?
+
+<Answer>
+People misjudge this. In one study they believed they had saved 20% of their time while they had lost 19%.
+</Answer>
+</Question>

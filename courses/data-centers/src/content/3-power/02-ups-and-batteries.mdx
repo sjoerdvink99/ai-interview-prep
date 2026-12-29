@@ -1,0 +1,161 @@
+import { BatterySizeViz } from '../../viz/power/BatterySizeViz'
+import { PowerCutViz } from '../../viz/power/PowerCutViz'
+import { UpsPathViz } from '../../viz/power/UpsPathViz'
+
+export const meta = {
+  title: 'UPS and batteries',
+  summary: 'A battery carries the whole building for the short time between a grid failure and a running generator. Follow those seconds and size the battery yourself.',
+  goals: [
+    'Follow a power cut step by step, from grid to battery to generator and back',
+    'Compare a UPS that always converts with one that uses a bypass',
+    'Work out how much energy a battery must hold',
+    'Compare lead-acid and lithium-ion batteries',
+  ],
+  terms: [
+    ['Uninterruptible power supply (UPS)', 'A cabinet with electronics and a battery that keeps power flowing when the grid fails.', 'A laptop battery does this when you pull the plug'],
+    ['Transfer switch', 'A switch that connects the building to the grid or to the generator, but not to both.', 'A railway switch that sends a train to one of two tracks'],
+    ['Double conversion', 'A UPS that turns all power from AC to DC and back to AC, all the time.', 'The usual choice for large server rooms'],
+    ['Bypass', 'A direct path around the converters. It saves energy.', 'A ring road around a busy town'],
+    ['Lead-acid battery', 'A heavy, cheap battery with lead plates in acid.', 'The battery that starts a gasoline car'],
+    ['Lithium-ion battery', 'A light battery that stores a lot of energy for its weight.', 'The battery in a phone or an electric car'],
+  ],
+  notation: [['E = P \\times t', 'E equals P times t', 'Energy is power times the time it is used']],
+}
+
+The grid fails at three in the morning. The generator needs about half a minute before it can help. A server can survive without power for only a tiny part of a second. Something has to fill that gap, and it has to do so without being asked.
+
+## The idea in plain words
+
+Pull the plug of a laptop. The screen does not even flicker, because a battery inside takes over. A data center has the same thing for the whole building. It is called an **uninterruptible power supply**, or **UPS**.
+
+A laptop battery is made to last for hours. The one in a data center usually lasts only minutes. It has one job, which is to hold on until the generators run.
+
+## A power cut, second by second
+
+Click through a power cut. Watch which path is amber, and watch the clock.
+
+<PowerCutViz />
+
+A **transfer switch** chooses between the grid and the generator. It never connects both by accident. If it did, the generator could push power into cables that repair crews believe are dead.
+
+How long is the gap in real life? Microsoft wrote in 2021 that batteries in its data centers fill a gap of [roughly 30 seconds](https://azure.microsoft.com/en-us/blog/progress-on-our-commitment-to-sustainable-backup-power-in-datacenters-by-2030/). Most sites still buy several minutes. The extra time allows a second try if the first start fails.
+
+## Two ways to run a UPS
+
+A battery stores DC. The building runs on AC. So a UPS needs two converters. One turns AC into DC to charge the battery. The other turns DC back into AC for the racks.
+
+In a **double conversion** UPS, all power goes through both converters all day. The battery is connected to the DC in the middle. When the grid fails, nothing has to switch. The racks see no gap at all.
+
+The price is heat, because both converters waste a little power every second. So many UPS cabinets have a second mode. Power takes a **bypass** around the converters. If the grid fails, the UPS must first notice it and then switch.
+
+<UpsPathViz />
+
+<Callout type="try">
+
+1. Keep "always converting" and let the grid fail. The amber input dies, and the violet line at the rack does not change.
+2. Choose "bypass" with the grid on. The power skips both converters, so almost nothing is wasted.
+3. Now let the grid fail in bypass. The rose band is the gap at the rack. It lasts up to 10 milliseconds.
+
+</Callout>
+
+[Schneider Electric](https://download.se.com/doc/SPD_SADE-5TNM3Y_EN/WP1_V10_EN.pdf), which makes UPS cabinets, gives a gap of zero for the first mode and less than 10 milliseconds for the second. A blink of an eye takes at least ten times longer. Computers normally ride through such a gap, because their power supplies hold a little energy of their own.
+
+The size of a UPS varies a lot. [The North American grid reliability body NERC](https://nerc.com/pa/rrm/ea/Documents/Incident_Review_Large_Load_Loss.pdf) describes central systems of 2 to 5 MW and small ones inside a rack of 3 to 4 kW.
+
+## How big must the battery be?
+
+Energy is power times time:
+
+$$
+E = P \times t
+$$
+
+$E$ is the energy in the battery in kilowatt-hours. $P$ is the load in kilowatts. $t$ is the time in hours, so minutes must be divided by 60.
+
+<Callout type="example">
+
+A hall draws 2 MW, as much as 1,000 kettles. The battery must last 5 minutes.
+
+- The energy is 2,000 kW × 5 / 60 h ≈ **167 kWh**. That is about what two or three electric cars hold.
+- Batteries fade with age. Say we want 5 minutes even when only 80% of the battery is left. Then we buy 167 / 0.8 ≈ **208 kWh**.
+
+The energy is small. What makes it hard is the speed. An electric car empties its battery over hours, and this one must empty in 5 minutes.
+
+</Callout>
+
+<BatterySizeViz />
+
+<Callout type="try">
+
+1. Keep 1 MW and 6 minutes with lead-acid. You need 100 kWh, which weighs 11.3 tons.
+2. Switch to lithium-ion. The same energy weighs 2.8 tons and takes less than half the floor.
+3. Set 10 MW and 5 minutes. Lead-acid weighs 94.5 tons, as much as 60 cars of about 1.6 tons.
+4. Compare the battery bar with the amber line at 30 seconds. Everything to the right of the line is spare time.
+
+</Callout>
+
+## Lead or lithium
+
+For decades the answer was the **lead-acid battery**. It is cheap and well understood. It is also heavy, and it wears out quickly.
+
+The **lithium-ion battery** costs more to buy, but it lasts longer and weighs less. In [Schneider Electric's example from 2018](https://download.se.com/doc/SPD_VAVR-A5AJXY_EN/VAVR-A5AJXY_R1_EN.pdf), the lead-acid battery is replaced after 4 years and the lithium-ion one after 12. The lithium figure comes from sped-up aging tests, not from 12 years of use.
+
+| | Lead-acid | Lithium-ion |
+| --- | --- | --- |
+| Weight for 1 MW and 6 minutes | 11,340 kg | 2,767 kg |
+| Floor area | 5.4 m² | 2.2 m² |
+| Service life at 25 °C | 4 years | 12 years |
+
+Lithium-ion brings one new danger. A damaged cell can heat itself until it burns, and the fire is hard to put out. Electronics watch every battery for this. The lesson on [fire](#/learn/reliability/fire) goes further.
+
+<Callout type="warn">
+
+**Expecting the UPS to run the site for hours.** It is a bridge. If the generators do not start, the battery only gives people a few minutes to act. Cooling can be a problem even sooner, because the fans and pumps are not always on the UPS.
+
+</Callout>
+
+<Callout type="field">
+
+On March 29, 2025, a Google data center in Columbus, Ohio, lost grid power. The UPS had a [critical battery failure](https://status.cloud.google.com/incidents/N3Dw7nbJ7rk7qwrtwh7X), so the servers went dark. Engineers had to go around the broken UPS before generator power could reach the racks. That took about two hours, and the whole disruption lasted more than six. UPS failure is also the most common cause of major power outages in the [Uptime Institute report of 2026](https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2026.AnnualOutageAnalysis.pdf). Of the operators who had one, 39% named it.
+
+</Callout>
+
+<Callout type="plain">
+
+A UPS is a battery that takes over the moment the grid fails. It only has to last until the generators run, so its size is the load times a few minutes. Lithium-ion is lighter and lasts longer than lead-acid, and it needs more care against fire.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A hall draws 3 MW and the battery must last 4 minutes. How much energy is that?
+
+<Answer>
+200 kWh. That is 3,000 kW times 4 / 60 of an hour.
+</Answer>
+</Question>
+
+<Question>
+Why does a double conversion UPS have no gap when the grid fails?
+
+<Answer>
+The racks are always fed from the DC in the middle, and the battery is connected there too. When the grid stops, the battery is already in the path. Nothing has to switch.
+</Answer>
+</Question>
+
+<Question>
+If a generator takes 30 seconds, why buy a battery for 5 minutes?
+
+<Answer>
+The first start can fail. A few extra minutes allow a second try, a different generator or a clean shutdown of the computers. Batteries also lose capacity as they age.
+</Answer>
+</Question>
+
+<Question>
+Why must the transfer switch never connect the grid and the generator by accident?
+
+<Answer>
+The generator would push power into the grid. Repair crews could be working on cables they believe are dead. The two waves may also be out of step, which can wreck the generator.
+</Answer>
+</Question>

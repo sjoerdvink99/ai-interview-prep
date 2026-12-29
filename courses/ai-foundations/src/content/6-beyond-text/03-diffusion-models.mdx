@@ -1,0 +1,113 @@
+import { DenoiseViz } from '../../viz/DenoiseViz'
+
+export const meta = {
+  title: 'Diffusion models',
+  summary: 'Teach a network to remove a little noise from a picture. Then start from pure noise and let it clean up step by step.',
+  goals: [
+    'Explain why learning to remove noise is enough to create pictures',
+    'Describe one training step of a diffusion model',
+    'Explain why the picture appears in many steps and not in one',
+    'Say how a text prompt influences the result',
+  ],
+  notation: [
+    ['x_0', 'x zero', 'A clean picture'],
+    ['x_t', 'x sub t', 'The same picture with an amount of noise that depends on t'],
+    ['\\epsilon', 'epsilon', 'The noise: a random number for every pixel'],
+    ['\\bar\\alpha_t', 'alpha bar t', 'How much of the picture is left at step t, from 1 (all) to 0 (nothing)'],
+  ],
+}
+
+A language model writes from left to right. A picture has no natural beginning. **Diffusion models** ([Sohl-Dickstein et al., 2015](https://arxiv.org/abs/1503.03585)) take another route. They let the whole picture appear at once, first vaguely and then in more and more detail.
+
+## The idea in plain words
+
+You look at clouds. Someone says "I see a dog". Suddenly you see it too. You could take a pencil and improve the cloud a little, so that it looks more like a dog. After twenty small corrections, there is a dog.
+
+A diffusion model works like that. It gets random noise and makes it look a tiny bit more like a real picture. Then it does so again, and again.
+
+## Training is easy
+
+Destroying a picture is simple. You just add noise. So you can make endless training examples for free. This is the recipe of [Ho et al. (2020)](https://arxiv.org/abs/2006.11239).
+
+1. Take a clean picture $x_0$.
+2. Pick a random amount of noise and mix it in.
+3. Show the network the noisy picture and ask which noise was added.
+4. Compare the answer with the noise you really added. The difference is the loss.
+
+<Breakdown
+  tex="x_t = \sqrt{\bar\alpha_t}\;x_0 + \sqrt{1 - \bar\alpha_t}\;\epsilon"
+  parts={[
+    ['x_0', 'the clean picture'],
+    ['\\epsilon', 'random noise, one number per pixel'],
+    ['\\sqrt{\\bar\\alpha_t}', 'how much of the picture is kept'],
+    ['\\sqrt{1 - \\bar\\alpha_t}', 'how much noise is mixed in'],
+    ['x_t', 'the noisy picture the network gets to see'],
+  ]}
+/>
+
+<Callout type="example">
+A pixel has the value $1$. Its noise is $\epsilon = -0.5$, and $\bar\alpha_t = 0.64$.
+
+1. The picture part is $\sqrt{0.64} \cdot 1 = 0.8$.
+2. The noise part is $\sqrt{0.36} \cdot (-0.5) = -0.3$.
+3. The network sees $0.8 - 0.3 = 0.5$. It should answer that the noise was $-0.5$.
+</Callout>
+
+If you know the noise, you know the picture. Subtract the one and you get the other. So guessing the noise and guessing the clean picture are the same task.
+
+## See it
+
+<DenoiseViz />
+
+<Callout type="try">
+1. Slide the denoising step from 0 to 20. The left picture goes from noise to a clear shape.
+2. Look at the right picture in the first steps. The model has little to go on, so its guess is a blurry mix of everything it knows. Then it makes a choice.
+3. Press **New random noise** a few times without a prompt. Different noise leads to different pictures.
+4. Choose a prompt. Now the guess points to one picture from the start.
+</Callout>
+
+## Why not in one step?
+
+From pure noise, many pictures are possible. If the network has to answer at once, its safest answer is the average of all of them, and an average of many pictures is a gray blur. You can see that on the right side of the figure.
+
+A small step does not have to be perfect. It only has to go in a good direction. After each step there is a bit more structure, and the next guess is easier. First the rough layout is decided, then the shapes, and the details last.
+
+## Adding a prompt
+
+To follow a prompt, the network gets the text as an extra input. During training it sees pictures with their captions, so it learns which noise to remove **given** this text. The text usually enters through [cross-attention](#/learn/transformers/transformer-families). Every part of the picture can look at every word of the prompt.
+
+Image generators then exaggerate the effect of the prompt, so that the picture follows it more closely. The math of this trick, called **guidance** ([Ho and Salimans, 2022](https://arxiv.org/abs/2207.12598)), is in [Math for Interpretability](/courses/interpretability/#/learn/beyond-language/steering-diffusion-models).
+
+<Callout type="real">
+Denoising millions of pixels many times is slow. So many generators first squeeze the picture into a much smaller grid of numbers, remove the noise there, and unpack the result at the end. This is called **latent diffusion** ([Rombach et al., 2022](https://arxiv.org/abs/2112.10752)), and it is the method behind Stable Diffusion. The network that removes the noise can be a convolutional network or a transformer that works on patches ([Peebles and Xie, 2022](https://arxiv.org/abs/2212.09748)).
+</Callout>
+
+<Callout type="plain">
+Adding noise is easy. Learn to undo a little of it, repeat that from pure noise, and a new picture appears.
+</Callout>
+
+## Check yourself
+
+<Question>
+A pixel has the value $0$, with noise $\epsilon = 1$ and $\bar\alpha_t = 0.75$. What does the network see?
+
+<Answer>
+$\sqrt{0.75} \cdot 0 + \sqrt{0.25} \cdot 1 = 0.5$.
+</Answer>
+</Question>
+
+<Question>
+Why do you get a different picture each time you use the same prompt?
+
+<Answer>
+The starting noise is different. The model turns that noise into the picture, so another start leads to another result. With the same noise and settings you can get the same picture again.
+</Answer>
+</Question>
+
+<Question>
+Could you use this method to repair a photo with a scratch?
+
+<Answer>
+Yes. Put noise only on the scratched part and keep the rest fixed. The model fills the hole with something that fits its surroundings ([Lugmayr et al., 2022](https://arxiv.org/abs/2201.09865)).
+</Answer>
+</Question>

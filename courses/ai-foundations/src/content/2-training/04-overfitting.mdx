@@ -1,0 +1,97 @@
+import { OverfittingViz } from '../../viz/OverfittingViz'
+
+export const meta = {
+  title: 'Overfitting',
+  summary: 'A model can score perfectly by memorizing its examples and still fail on everything new. Held-out data tells you which one happened.',
+  goals: [
+    'Explain the difference between learning a pattern and memorizing examples',
+    'Say what the training, validation and test sets are each for',
+    'Read a pair of error curves and point to where overfitting starts',
+    'Describe four ways to reduce overfitting',
+  ],
+  notation: [
+    ['\\lambda', 'lambda', 'The strength of weight decay'],
+    ['\\lambda \\sum_i w_i^2', 'lambda times the sum of the squared weights', 'The penalty that weight decay adds to the loss'],
+  ],
+}
+
+The goal of learning is to do well on **new** examples. The training loss does not measure that. A model with enough parameters can bring it to zero by memorizing, and be useless afterwards.
+
+## The idea in plain words
+
+Two students prepare for an exam with last year's questions. One works out how the subject fits together. The other learns the answers by heart. On last year's questions both score 100%. On the real exam only the first one passes.
+
+- **Overfitting** is the second student. The model has memorized details and noise.
+- **Underfitting** is a student who barely studied. The model is too simple to catch the pattern at all.
+
+## Hide some data
+
+You cannot see overfitting by looking at the training data. So you split your data before you start.
+
+| Set | What it is for |
+| --- | --- |
+| Training set | the model learns from it |
+| Validation set | you compare choices with it, such as model size or when to stop |
+| Test set | you use it once, at the very end, to report how good the model is |
+
+You need both of the last two. If you try fifty models and keep the best one on the validation set, part of its score is luck. The test set was never used to choose, so it gives an honest number.
+
+## See it
+
+The dashed line is the true pattern. The training data are that pattern plus some random noise. **Flexibility** is the degree of the curve. Degree 1 is a straight line, and every extra degree allows one more bend.
+
+<OverfittingViz />
+
+<Callout type="try">
+1. Set the flexibility to 1. The straight line misses the pattern. Both errors are high. This is underfitting.
+2. Set it to 5. The curve follows the pattern, and the held-out error is at its lowest.
+3. Set it to 9. The curve passes through nearly every black dot, and the training error is almost 0. But it swings wildly between them, and the held-out error is about ten times higher. This is overfitting.
+4. Keep 9 and raise the weight decay to level 4. The swings calm down, and the held-out error drops again.
+</Callout>
+
+## Four remedies
+
+1. **More data.** This is the best one. It is hard to memorize a billion examples, and noise averages out.
+2. **Weight decay** ([Krogh and Hertz, 1991](https://proceedings.neurips.cc/paper/1991/hash/8eefcfdf5990e441f0fb6f3fad709e21-Abstract.html)). Add a penalty for large weights, $\lambda \sum_i w_i^2$, to the loss. Wild curves need large weights, so the model prefers calm ones.
+3. **Stop early** ([Prechelt, 2012](https://doi.org/10.1007/978-3-642-35289-8_5)). Watch the validation error during training. When it starts to rise, stop.
+4. **Dropout** ([Srivastava et al., 2014](https://jmlr.org/papers/v15/srivastava14a.html)). During training, switch off a random part of the neurons at every step. No neuron can rely on one specific other neuron, so the network spreads out what it knows.
+
+For images there is a fifth. Flip, crop or recolor each photo to get new examples for free. This is called **data augmentation** ([Shorten and Khoshgoftaar, 2019](https://doi.org/10.1186/s40537-019-0197-0)).
+
+<Callout type="note">
+Very large networks have a surprise in store. With far more parameters than examples they could memorize everything, yet they often do well on new data. In some experiments the held-out error rises, and then falls again as the model keeps growing ([Nakkiran et al., 2019](https://arxiv.org/abs/1912.02292)). This is called **double descent** ([Belkin et al., 2018](https://arxiv.org/abs/1812.11118)), and explaining it fully is still open research.
+</Callout>
+
+<Callout type="warn">
+Data can leak. If the same photo, or two photos of the same patient, end up in both the training and the test set, the test score looks better than it should. The course on [AI Evaluation](/courses/ai-evaluation/#/learn/validity/contamination) shows how this happens with language models.
+</Callout>
+
+<Callout type="plain">
+A low training error means the model fits what it saw. A low error on hidden data means it learned something.
+</Callout>
+
+## Check yourself
+
+<Question>
+The training error is 2% and the validation error is 25%. What is going on, and what would you try?
+
+<Answer>
+Overfitting. The model does far better on what it saw than on new data. Try more data, more weight decay, or a smaller model.
+</Answer>
+</Question>
+
+<Question>
+Both errors are 30%. Does more weight decay help?
+
+<Answer>
+Probably not. High error on both sets means underfitting, and weight decay makes the model even simpler. Use a more flexible model or train longer.
+</Answer>
+</Question>
+
+<Question>
+You tried 40 settings and report the best validation score. Why is that number too optimistic?
+
+<Answer>
+You picked the winner on that same data, so the score includes some luck. Measure the chosen model once on a test set that played no part in the choice.
+</Answer>
+</Question>

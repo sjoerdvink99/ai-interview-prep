@@ -1,0 +1,156 @@
+import { ProblemsViz } from '../../viz/research/ProblemsViz'
+
+export const meta = {
+  title: 'Open problems',
+  summary: 'The field is young and many basic questions have no good answer. Here are six of them, each with a first experiment.',
+  goals: [
+    'Explain why evaluation still has many open questions',
+    'Describe six open problems in plain words',
+    'Judge whether a problem is a good one for you',
+    'Turn one problem into a pilot',
+  ],
+  terms: [
+    ['Open problem', 'A question that matters and has no accepted answer yet.', 'Which scores predict benefit for people?'],
+    ['Simulated user', 'A model that plays the person in a test.', 'A model that pretends to be a customer'],
+    ['Evaluation awareness', 'A model noticing that it is being tested.', 'A model that says "this looks like a test"'],
+    [
+      'Claim language',
+      'A fixed way to write claims so that they can be compared and checked.',
+      'Slots for system, task, condition and comparison',
+    ],
+  ],
+}
+
+You can now design a test, put error bars on it, model the results, and take a paper apart. What is left to discover?
+
+A lot. Evaluating language models is a young field, and new models keep changing the thing that is being measured.
+
+## The idea in plain words
+
+Early maps had large empty areas. Mapmakers did not know what was there. They knew where the empty areas were, and that told explorers where to go.
+
+This lesson is a map of the empty areas. Each problem below has solid work around it and a hole in the middle.
+
+## See it
+
+Filter by what you can work with, then pick a problem.
+
+<ProblemsViz />
+
+<Callout type="try">
+
+1. Choose **Participants**. Three problems remain. All three are about what happens between a person and a model.
+2. Choose **Public data**. Two of the three, the claim language and predicting new tasks, need no participants at all.
+3. Pick one problem and cover the first experiment. Write your own first, then compare.
+
+</Callout>
+
+## What we know, and what is missing
+
+### 1. From benchmark to benefit
+
+In one large health study the models did well alone, and [people who used them did no better than the control group](https://arxiv.org/abs/2504.18919). The [first lesson of module 8](#/learn/real-world/benchmark-versus-usefulness) covers it.
+
+**Missing.** A way to know in advance which scores predict benefit for people, and for which tasks.
+
+### 2. Measuring reliance
+
+On average, [human-AI combinations did worse than the best of the two alone](https://arxiv.org/abs/2405.06087). The authors suggest one reason. People who do worse than the AI may also be worse at judging when to trust it.
+
+**Missing.** A short, reliable measure of how well someone judges an AI. The models in module 4 could help. You could give each person an ability for spotting mistakes, and each AI answer a difficulty, as in the [Rasch model](#/learn/models/the-rasch-model).
+
+### 3. Simulated users
+
+Tests such as [τ-bench](https://arxiv.org/abs/2406.12045) let a model play the customer. That makes it possible to test whole conversations at low cost.
+
+**Missing.** Knowing when the simulation can be trusted. A useful answer would name the kinds of tasks and mistakes where simulated and real users differ.
+
+### 4. Tests a model can detect
+
+In one study a model could [tell test conversations from real ones](https://arxiv.org/abs/2505.23836) far better than chance, though not as well as the authors of the study. A model that behaves differently during a test makes the result hard to interpret. The lesson on [models that know they are tested](#/learn/limits/models-that-know-they-are-tested) explains why.
+
+**Missing.** A method that gives a trustworthy result even when the model may know.
+
+### 5. A language for claims
+
+Experts who reviewed 445 benchmarks found that [about one in five does not define what it measures](https://arxiv.org/abs/2511.04703). The word "reasoning" can mean many different things.
+
+**Missing.** A precise way to write down an evaluation claim. Think of a small grammar with slots for the system, the task, the condition, the comparison and the uncertainty. A program could then find claims without evidence, or notice that two papers do not contradict each other because they tested different things.
+
+### 6. Predicting new tasks
+
+Within a fixed set of questions, [100 well-chosen items can predict a full score](https://arxiv.org/abs/2402.14992) with an average error under 2%. The lesson on [predicting results](#/learn/models/predicting-results) shows how.
+
+**Missing.** The same for tasks that nobody has tested yet. This is the step that companies and governments need most.
+
+## Is it a good problem for you?
+
+Ask four questions.
+
+| Question                                        | Good sign                                        |
+| ----------------------------------------------- | ------------------------------------------------ |
+| Would someone act differently if you solved it? | You can name the person                          |
+| Can you fail in a useful way?                   | A negative result would also be news             |
+| Can you start small?                            | A pilot fits in two weeks                        |
+| Do you have an advantage?                       | You have skills, data or access that others lack |
+
+<Callout type="example">
+
+**From problem to pilot.** Take the problem of simulated users.
+
+- **Target sentence.** On booking tasks, simulated users leave out key details less often than real users do.
+- **Pilot.** 10 booking tasks, one assistant, 15 real people and 15 simulated users.
+- **Measure.** The share of key details mentioned in the first message.
+- **What would change your mind.** No clear difference. Then simulated users may be good enough for this kind of task, and that is worth knowing too.
+
+This is an invented plan. It fits on half a page, and you could run it soon.
+
+</Callout>
+
+<Callout type="warn">
+
+**Making yet another benchmark by default.** A new dataset feels like progress. Many open problems are about what scores mean, and more scores do not solve that. Ask first whether the answer could come from data that already exists.
+
+</Callout>
+
+<Callout type="research">
+
+Research on people and AI has something this field needs. It knows how to define a task, run a study with people, and look at what happens between a person and a system. Problems 1, 2, 3 and 5 are hard to solve without that.
+
+Pick one. Write its target sentence. Then go back to [designing your own evaluation](#/learn/research/designing-your-own-eval) and fill in the eight steps.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does a high benchmark score not settle whether people benefit?
+
+<Answer>
+Benefit depends on what the person tells the model and does with the answer. The benchmark tests neither.
+</Answer>
+</Question>
+
+<Question>
+How could the Rasch model help to measure reliance?
+
+<Answer>
+Treat every AI answer as a question, and judging it correctly as getting it right. The model then gives each person an ability for judging and each AI answer a difficulty.
+</Answer>
+</Question>
+
+<Question>
+Your idea works only if the result is positive. Why is that a risk?
+
+<Answer>
+If it turns out negative, you have learned nothing you can share. A good question gives a useful answer either way.
+</Answer>
+</Question>
+
+<Question>
+When is a new benchmark the right choice?
+
+<Answer>
+When there is a clear decision that no existing test can support, and you can argue why your test does.
+</Answer>
+</Question>

@@ -1,0 +1,5 @@
+dist
+bun.lock
+progress.json
+*.md
+*.mdx

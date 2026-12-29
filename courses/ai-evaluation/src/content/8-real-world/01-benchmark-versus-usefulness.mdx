@@ -1,0 +1,148 @@
+import { ChainViz } from '../../viz/real-world/ChainViz'
+
+export const meta = {
+  title: 'Benchmark versus usefulness',
+  summary: 'A benchmark tests the model alone. Usefulness depends on the person, the model and everything that happens between them.',
+  goals: [
+    'Explain why a high score can lead to little benefit',
+    'Name the steps between a model answer and a helped person',
+    'Read the results of a large health study with real users',
+    'Decide whether a claim needs a study with people',
+  ],
+  terms: [
+    ['Usefulness', 'How much better people do something because they have the model.', 'Fewer wrong diagnoses, faster repairs'],
+    ['Model-only test', 'A test where the model gets a complete question and answers it alone.', 'Medical exam questions'],
+    [
+      'User study',
+      'A study where real people use the system for a task.',
+      '1,298 people judging a medical scenario with or without a chatbot',
+    ],
+    [
+      'Baseline condition',
+      'What people do without the new system. You compare against it.',
+      'People search the web as they normally would',
+    ],
+  ],
+}
+
+A chatbot names the right illness in 95 of 100 medical cases. You give it to people who feel sick at home.
+
+How many of them end up with the right answer? The score cannot tell you. Nobody in that test was sick, and nobody had to explain anything.
+
+## The idea in plain words
+
+Think of a great cook who takes orders over a bad phone line. The cook makes every dish perfectly. You still get the wrong meal if you forget to mention your allergy, or if the cook hears "beef" when you said "beans".
+
+The food can only be as good as the whole chain. A benchmark tests the cook. **Usefulness** is about the meal that arrives at your table.
+
+Between a model and a helped person there are at least three steps.
+
+1. The person tells the model what matters.
+2. The model gives a correct answer.
+3. The person understands the answer and acts on it.
+
+A **model-only test** checks step 2. It hands the model a complete, clearly written question, so step 1 is already done. It grades the text of the answer, so step 3 never happens.
+
+## See it
+
+An invented health assistant. Each slider sets how often one step goes right.
+
+<ChainViz />
+
+<Callout type="try">
+
+1. Start with the default values. The benchmark says 95%, and only 40% of people are helped.
+2. Raise **Model answers correctly** to 100. The number of people helped goes from 40% to 42%.
+3. Put the model back to 95 and raise **Person gives the key details** to 90. Now 51% are helped.
+4. Also raise **Person uses the answer well** to 90. Now 77% are helped, with the same model and the same benchmark score.
+
+</Callout>
+
+Improving the strongest step gives you little. The benchmark keeps pointing at that step because it is the only one it can see.
+
+## It happened in a real study
+
+<Callout type="example">
+
+[Bean and colleagues](https://arxiv.org/abs/2504.18919) gave 1,298 people medical scenarios from a set of ten. Each person had to say what the condition could be and what to do next, such as call an ambulance or stay home. Some used a chatbot. The control group used any source they liked.
+
+| Who answered                 | Named a relevant condition | Chose the right next step |
+| ---------------------------- | -------------------------- | ------------------------- |
+| The models alone, on average | 94.9%                      | 56.3%                     |
+| People using those models    | less than 34.5%            | less than 44.2%           |
+
+People with a chatbot did no better than the control group. The models knew the answer. It got lost between the model and the person.
+
+</Callout>
+
+This result covers three models from 2024 and ten scenarios. It does not show that chatbots can never help with health questions. It shows that the model-only score was a poor guide to what people achieved.
+
+## What benchmarks leave out
+
+| In a typical benchmark                   | In real use                                          |
+| ---------------------------------------- | ---------------------------------------------------- |
+| The question is complete                 | People leave things out and do not know what matters |
+| One question, one answer                 | A conversation with follow-ups                       |
+| One correct answer                       | Several good answers, or none                        |
+| Wrong answers cost a point               | Some wrong answers cost a lot                        |
+| The model is compared with an answer key | The model is compared with what people do today      |
+
+The last row is easy to forget. A model can be right often and still add nothing, because people already manage well without it. That is why you need a **baseline condition**.
+
+## Do you always need people?
+
+No. Studies with people cost time and money. Look at your claim.
+
+- **"The model answers exam questions correctly."** A model-only test is enough.
+- **"The model sorts incoming email correctly."** No person is in the loop. Test the model on real email.
+- **"The model helps nurses make better decisions."** The claim is about nurses. You need nurses.
+
+If a person is part of the claim, a person has to be part of the test.
+
+<Callout type="warn">
+
+**Testing with a simulated user and claiming results for real ones.** Letting a second model play the user is cheap and catches some problems. In the health study above, tests with simulated patients did not predict the failures of real people. Check a simulation against real people before you rely on it.
+
+</Callout>
+
+<Callout type="research">
+
+Draw the chain for your own system. Write one box for each step between the model's output and the outcome you care about. Then measure each box, not only the end.
+
+If you only know that people did badly, you cannot fix anything. If you know that they left out key details in half the conversations, you have a design problem you can work on. Saving the full conversations makes this possible.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can a model with a 95% score help only a small share of its users?
+
+<Answer>
+The score covers one step. People must also give the right details and use the answer well. A failure at any step means the person is not helped.
+</Answer>
+</Question>
+
+<Question>
+In the health study, what does the control group tell you?
+
+<Answer>
+It shows what people achieve without the chatbot. People with a chatbot did no better, so the chatbots added no measured benefit in that study.
+</Answer>
+</Question>
+
+<Question>
+A company says "our tutor model scores 92% on math, so students will learn more". What is missing?
+
+<Answer>
+A study with students. The score shows that the model can solve the problems. Learning is something that happens to the student, and nobody measured it.
+</Answer>
+</Question>
+
+<Question>
+When is a model-only test enough?
+
+<Answer>
+When no person is part of the claim. An example is a system that sorts files automatically, tested on the kind of files it will really receive.
+</Answer>
+</Question>

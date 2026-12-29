@@ -1,0 +1,152 @@
+import { DriftViz } from '../../viz/real-world/DriftViz'
+
+export const meta = {
+  title: 'Monitoring after release',
+  summary:
+    'Evaluation does not stop at release. Users change, requests change, and rare failures appear only when many people use the system.',
+  goals: [
+    'Explain how quality can drop while the model stays the same',
+    'Compute the chance of catching a rare failure',
+    'Combine random checks, user signals and targeted search',
+    'Name what usage data can and cannot tell you',
+  ],
+  terms: [
+    ['Monitoring', 'Measuring a system while people use it.', 'Grading 500 random answers every month'],
+    ['Drift', 'A slow change in what people ask or in how well the system does.', 'More health questions, fewer coding questions'],
+    ['Random audit', 'Checking a random sample of real cases by hand.', '100 conversations picked by chance'],
+    ['Signal', 'Something users do that hints at quality.', 'A thumbs down, a repeated question, an early exit'],
+  ],
+}
+
+You tested your assistant before release. It got 83% right. A year later nobody has touched the model, and it now gets 67% right.
+
+The test was fine. The questions changed.
+
+## The idea in plain words
+
+A bridge is tested before it opens. After that, engineers keep inspecting it. Traffic grows, trucks get heavier, and winters do damage. The first test told you about the bridge and the traffic of that day.
+
+A test before release works in the same way. It covers the requests you expected. After release people bring their own. **Monitoring** means that you keep measuring while the system is in use.
+
+Three things can change.
+
+- **The requests.** People find new uses, or a new group of people arrives. This is one kind of **drift** ([Gama and colleagues, 2014](https://doi.org/10.1145/2523813)).
+- **The system.** Someone [updates the model](https://arxiv.org/abs/2307.09009), the prompt or a tool.
+- **The world.** Laws, prices and facts change. An answer that was right last year is wrong now.
+
+## See it
+
+An invented assistant that is good at coding, decent at writing and weak at health questions. Its skills never change. People slowly ask more health questions.
+
+<DriftViz />
+
+<Callout type="try">
+
+1. Move **Month** from 0 to 12. Coding falls from 60% to 20% of requests, and health questions rise from 10% to 50%. The true quality drops from 83% to 67%.
+2. Look at the orange dots. With 100 checked answers per month, the first alarm comes in month 7.
+3. Raise the number of checks to 500. The first alarm comes in month 4.
+4. With 1,000 checks it comes in month 2.
+
+</Callout>
+
+Nothing in the system broke. Every single skill stayed the same. The average moved because the mix moved. So always look at quality **per type of request**, next to the total.
+
+## Rare failures need many eyes
+
+Some failures are too rare for any test before release. Suppose one conversation in 10,000 goes badly wrong. The chance to see it at least once in $n$ random conversations is
+
+$$
+1 - (1 - p)^n
+$$
+
+<Breakdown
+  tex="1 - (1 - p)^n"
+  parts={[
+    ['p', 'how often the failure happens in one conversation, here 0.0001'],
+    ['n', 'how many conversations you check'],
+    ['(1 - p)^n', 'the chance that you miss it every time'],
+  ]}
+/>
+
+| Conversations checked | Chance to see the failure at least once |
+| --------------------- | --------------------------------------- |
+| 1,000                 | 10%                                     |
+| 10,000                | 63%                                     |
+| 30,000                | 95%                                     |
+
+A handy rule follows from this. If you check $n$ conversations and see **no** failures, the true rate can still be as high as about $3/n$, with 95% confidence. With 1,000 clean conversations, the failure could still happen in 3 of every 1,000. This is called the [rule of three](https://doi.org/10.1001/jama.1983.03330370053031).
+
+Now think of a million conversations a day. A failure at one in 10,000 happens 100 times a day.
+
+## Three ways to look
+
+No single method is enough.
+
+| Method              | What it is good for                         | What it misses                                         |
+| ------------------- | ------------------------------------------- | ------------------------------------------------------ |
+| **Random audit**    | An honest estimate of overall quality       | Rare failures                                          |
+| **User signals**    | Cheap, and available for every conversation | Mistakes the user did not notice                       |
+| **Targeted search** | Finding failures you already suspect        | Failures you did not think of, and how common they are |
+
+User signals need special care. A person gives a thumbs down when they **see** a mistake. A confident wrong answer may get a thumbs up. Signals measure whether people were pleased, and you need the audit to learn whether the answer was right.
+
+<Callout type="example">
+
+Reading private conversations is a problem in itself. Anthropic described a system called [Clio](https://arxiv.org/abs/2412.13678) that uses AI models to group conversations by topic and report only the overall patterns. No person has to read the individual chats.
+
+In one million Claude.ai conversations, coding, writing and research were the most common uses. A list like this tells you what to test. If your test set has no writing tasks and a large share of your users write, your score is about someone else's product.
+
+</Callout>
+
+<Callout type="warn">
+
+**Reading usage as benefit.** Many people using a feature every day shows that they use it. It does not show that they are better off. Monitoring can tell you that something changed. To learn whether the AI caused a benefit, you need a [randomized study](#/learn/real-world/randomized-studies).
+
+</Callout>
+
+<Callout type="research">
+
+Close the loop between use and testing.
+
+1. Take a random sample of real requests and sort them by type.
+2. Compare the types with your test set. Add what is missing.
+3. Turn each serious failure you find into a new test question.
+4. Keep an old, fixed set as well, so that you can still compare over time.
+
+Get consent and remove personal details before a conversation becomes test data. The Multi-Agent Systems lesson on [reliability](/courses/multi-agent-systems/#/learn/production/reliability-engineering) covers the engineering side.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+The model did not change, yet average quality dropped. How is that possible?
+
+<Answer>
+People started asking more of the things the model is bad at. Each skill stayed the same, and the mix of requests changed.
+</Answer>
+</Question>
+
+<Question>
+You checked 3,000 random conversations and found no serious failure. How common could it still be?
+
+<Answer>
+About 1 in 1,000. The rule of three gives 3 / 3,000 = 0.001. Seeing nothing does not mean that the rate is zero.
+</Answer>
+</Question>
+
+<Question>
+Thumbs up went from 80% to 88% after an update. Is the system more accurate?
+
+<Answer>
+Not necessarily. People may be more pleased because answers sound better. Check a random sample for correctness to find out.
+</Answer>
+</Question>
+
+<Question>
+Why keep a random audit when you already have a search for known problems?
+
+<Answer>
+A targeted search finds only what you look for and cannot tell you how common failures are overall. A random sample can do both, although it misses rare cases.
+</Answer>
+</Question>

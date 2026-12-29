@@ -1,0 +1,111 @@
+import { BoundaryViz } from '../../viz/design/BoundaryViz'
+
+export const meta = {
+  title: 'Mental models',
+  summary: 'You work better with an AI if you can guess when it will be wrong. A slightly worse AI with predictable errors can make a better team.',
+  goals: [
+    'Explain what a mental model is',
+    'Describe the error boundary of an AI',
+    'Compute why predictable errors help a team',
+    'Name design choices that help people build a good mental model',
+  ],
+  terms: [
+    ['Mental model', 'The picture in your head of how something works.', 'The oven needs ten minutes to get hot'],
+    ['Error boundary', 'The line between the cases an AI gets right and those it gets wrong.', 'It fails on handwriting'],
+    ['Override', 'Not following the AI and deciding yourself.', 'Typing your own answer'],
+  ],
+  papers: ['bansal-2019', 'kulesza-2012'],
+}
+
+You have a colleague who is excellent, except with dates. You check every date they write and trust the rest. Now you get a new colleague who makes just as many mistakes, but in random places. Which one would you rather work with?
+
+## The idea in plain words
+
+A **mental model** is the picture you have of how something works. It does not need to be complete. You can drive a car without knowing the engine. But you need to know that the brakes work badly on ice.
+
+For an AI, the most useful part of this picture is its weak spot. If you know when it fails, you can do those cases yourself. [Bansal et al. (2019)](https://doi.org/10.1609/hcomp.v7i1.5285) call the line between right and wrong cases the **error boundary**.
+
+## See it
+
+You and an AI sort shapes. The AI is right in 75% of cases. You are right in 80%, but doing it yourself takes time.
+
+<BoundaryViz />
+
+<Callout type="try">
+
+1. Keep the pattern on **Simple** and always follow the AI. The team scores 75%, like the AI.
+2. Choose **Do dark squares myself**. The team now scores 95%. You know its weak spot and step in only there.
+3. Switch the pattern to **Random**. The AI is just as accurate. The same habit now gives 76%, and doing everything yourself is better.
+
+</Callout>
+
+The AI alone never changed. It scored 75% in all three patterns. The team went from 95% down to 76%, because the errors became harder to predict.
+
+## What makes errors learnable
+
+Bansal and colleagues tested this with people in a game. Three properties matter.
+
+- **Simple.** The weak spot can be said in a few words, like "dark squares".
+- **Consistent.** The AI always fails there, and not only sometimes.
+- **Few things to look at.** A task with three features is easier to learn than a task with twenty.
+
+This matters for updates as well. A new version with a higher accuracy can fail in new places. Your old habit then protects the wrong cases, and the team gets worse while the AI gets better.
+
+## Teaching people how it works
+
+You can also help people directly. [Kulesza et al. (2012)](https://doi.org/10.1145/2207676.2207678) gave some users of a music recommender a short explanation of how it reasons. Those whose mental model improved most were also happier with the way they had steered the recommender. The explanation did not by itself make people happier. What counted was how much their own picture improved.
+
+<Callout type="example">
+
+Two ways to describe the same speech recognizer.
+
+- "This system is 92% accurate." You know that it fails, and not where.
+- "This system works well for one speaker. It mixes up names, and it fails when two people talk at once." You know what to check.
+
+The second description is shorter to use, because it tells you what to do.
+
+</Callout>
+
+<Callout type="warn">
+
+**Choosing the model with the highest accuracy and stopping there.** When people work with a model, also look at *where* it fails. Show the errors of both models to someone and ask them to describe the pattern. If they cannot, users will not be able to either.
+
+</Callout>
+
+<Callout type="research">
+
+This paper turned a vague idea into something you can measure. The error boundary can be simple or complicated, and you can change it while accuracy stays the same. That is a good example of how to study one cause at a time. For language models the open question is hard, because their boundary is large, odd and different for each prompt.
+
+</Callout>
+
+<Callout type="plain">
+
+People work well with an AI when they can predict its mistakes. So make errors simple and consistent, tell people where they are, and do not move them without warning.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Two models have an accuracy of 90%. Model A fails on night photos. Model B fails at random. Which one is better for a team?
+
+<Answer>
+Model A. People can learn to check night photos and trust the rest. With B they must check everything or accept the errors.
+</Answer>
+</Question>
+
+<Question>
+Why can a better model make a team worse?
+
+<Answer>
+It may fail in new places. People still check the old weak spot and miss the new one.
+</Answer>
+</Question>
+
+<Question>
+In the figure, why does doing all squares yourself score lower than doing only the dark ones?
+
+<Answer>
+The AI is always right on light squares in the simple pattern, and you are right in 80%. Taking over cases that the AI does better costs points.
+</Answer>
+</Question>

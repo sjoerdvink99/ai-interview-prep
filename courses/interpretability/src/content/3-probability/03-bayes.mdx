@@ -1,0 +1,120 @@
+import { BayesViz } from '../../viz/BayesViz'
+
+export const meta = {
+  title: 'Conditional probability & Bayes',
+  summary: 'Updating beliefs with evidence: how to turn P(evidence | cause) into P(cause | evidence).',
+  goals: [
+    'Read P(A | B) and compute it from a joint probability',
+    'Tell joint, marginal and conditional probability apart',
+    "Apply Bayes' rule by counting people out of 1000",
+    'Explain why P(A | B) and P(B | A) can be very different',
+  ],
+  notation: [
+    ['P(A \\mid B)', 'probability of A given B', 'Probability of A, counting only the cases where B happened'],
+    ['P(A, B)', 'probability of A and B', 'The joint probability that both happen (also written P(A ∩ B))'],
+    ['P(A)', 'probability of A', 'A marginal probability, ignoring everything else'],
+    ['\\neg A', 'not A', 'The event that A does not happen'],
+    ['P(A \\mid B) = \\frac{P(B \\mid A)\\,P(A)}{P(B)}', "Bayes' rule", 'Turns P(B | A) into P(A | B)'],
+    ['A \\perp B', 'A is independent of B', 'Knowing B tells you nothing about A: P(A | B) = P(A)'],
+    ['p(x_t \\mid x_{<t})', 'p of x t given all earlier x', 'Probability of the next item given everything before it'],
+  ],
+}
+
+Most of what models output is a **conditional** probability. An image classifier gives $P(\text{cat} \mid \text{this image})$. A language model gives $P(\text{next word} \mid \text{the words so far})$. A game-playing agent gives $P(\text{move} \mid \text{this board})$. The bar "$\mid$" reads "given", and it is the core idea of this lesson.
+
+## The idea: zoom in and recount
+
+Imagine 1000 people. 100 of them wear glasses. 30 of the glasses-wearers have brown eyes.
+
+- What fraction of **everyone** wears glasses and has brown eyes? $30/1000 = 0.03$. This is the **joint** probability $P(\text{glasses}, \text{brown})$.
+- What fraction of **glasses-wearers** have brown eyes? $30/100 = 0.3$. This is the **conditional** probability $P(\text{brown} \mid \text{glasses})$.
+
+Conditioning means: throw away everyone who doesn't match the condition, and count again among the rest.
+
+<Breakdown
+  tex="P(A \mid B) = \frac{P(A, B)}{P(B)}"
+  parts={[
+    ['P(A \\mid B)', 'the probability of A, among only the cases where B is true'],
+    ['P(A, B)', 'the probability that both A and B happen'],
+    ['P(B)', 'the probability of B: the size of the group you zoomed in on'],
+  ]}
+/>
+
+In the example: $P(\text{brown} \mid \text{glasses}) = 0.03 / 0.1 = 0.3$. ✓
+
+Three words to keep apart:
+
+- **Joint** $P(A, B)$: both happen.
+- **Marginal** $P(A)$: $A$ happens, whatever else does. You get it by adding up the joint over the other variable: $P(A) = P(A, B) + P(A, \neg B)$.
+- **Conditional** $P(A \mid B)$: $A$ happens, given that $B$ did.
+
+## Bayes' rule
+
+Often you know $P(\text{evidence} \mid \text{cause})$ but want $P(\text{cause} \mid \text{evidence})$. A medical test tells you how often sick people test positive. You want to know how likely you are sick, given that you tested positive. **Bayes' rule** ([Bayes, 1763](https://doi.org/10.1098/rstl.1763.0053)) flips the condition:
+
+<Breakdown
+  tex="P(D \mid +) = \frac{P(+ \mid D)\; P(D)}{P(+)}"
+  parts={[
+    ['P(D)', 'the prior: how common the condition D is before any test'],
+    ['P(+ \\mid D)', 'the likelihood: how often someone with D tests positive'],
+    ['P(+)', 'the evidence: how often anyone tests positive, sick or not'],
+    ['P(D \\mid +)', 'the posterior: how likely you have D, now that you tested positive'],
+  ]}
+/>
+
+**Worked example, by counting.** A condition $D$ affects 10% of people. The test catches 90% of real cases, but it also wrongly flags 10% of healthy people. Take 1000 people:
+
+1. 100 have $D$. Of those, 90% test positive: **90 true positives**.
+2. 900 do not have $D$. Of those, 10% test positive anyway: **90 false positives**.
+3. In total $90 + 90 = 180$ people test positive.
+4. Of those 180, only 90 actually have $D$. So $P(D \mid +) = 90/180 = 50\%$.
+
+The test is "90% accurate", yet a positive result means only a 50% chance of having $D$.
+
+<BayesViz />
+
+<Callout type="try">
+1. Check the starting state against the worked example: 90 true positives, 90 false positives, posterior $0.5$.
+2. Drag the prior $P(D)$ down to $0.01$. The aqua area shrinks to a sliver, while the orange false-positive area stays big. The posterior falls to about 8%.
+3. Now drag the false-alarm rate down toward $0$. The posterior shoots up. Rare conditions need tests with very few false alarms.
+</Callout>
+
+<Callout type="plain">
+When something is rare, most of the alarms are false alarms. Always ask how common the thing was to begin with.
+</Callout>
+
+This trap is called the **base-rate fallacy** ([Bar-Hillel, 1980](https://doi.org/10.1016/0001-6918%2880%2990046-3)): ignoring how common something is before the evidence arrives.
+
+<Callout type="warn">
+$P(A \mid B)$ and $P(B \mid A)$ are different numbers. "Most dogs have four legs" does not mean "most four-legged animals are dogs." Mixing up the two is a classic probability mistake.
+</Callout>
+
+<Callout type="steer">
+A **probe** ([Alain & Bengio, 2016](https://arxiv.org/abs/1610.01644)) is a small classifier trained to estimate $P(\text{concept} \mid \text{activation})$. Steering asks a different question: how does the output change when you **intervene** on the activation? A probe that detects a concept does not prove the model *uses* it ([Belinkov, 2021](https://arxiv.org/abs/2102.12452)), in the same way that a correlation does not prove a cause.
+</Callout>
+
+## Check yourself
+
+<Question>
+$P(A, B) = 0.12$ and $P(B) = 0.4$. What is $P(A \mid B)$?
+
+<Answer>
+$P(A \mid B) = P(A, B) / P(B) = 0.12 / 0.4 = 0.3$.
+</Answer>
+</Question>
+
+<Question>
+With $P(D) = 0.01$, $P(+ \mid D) = 0.9$ and $P(+ \mid \neg D) = 0.1$, compute $P(D \mid +)$ by counting 1000 people.
+
+<Answer>
+10 people have $D$, and 9 of them test positive. 990 do not, and 99 of them test positive. That is $9 + 99 = 108$ positives, of whom 9 have $D$. So $P(D \mid +) = 9/108 \approx 0.083$, about 8%.
+</Answer>
+</Question>
+
+<Question>
+A sequence model writes $p(x_1, x_2, x_3) = p(x_1)\,p(x_2 \mid x_1)\,p(x_3 \mid x_1, x_2)$. Where does this come from?
+
+<Answer>
+It is the definition of conditional probability applied repeatedly, called the **chain rule of probability**. Any model that generates one step at a time, whether words, audio samples or actions, writes the probability of a whole sequence this way.
+</Answer>
+</Question>

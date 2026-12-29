@@ -1,0 +1,125 @@
+import { ParamsViz } from '../../viz/napkin-math/ParamsViz'
+
+export const meta = {
+  title: 'Counting parameters',
+  summary: 'A transformer is a stack of identical blocks. Count the matrices in one block, multiply by the depth, and you can size any model from its config file.',
+  goals: [
+    'Derive the classic 12d² parameters per layer and say where each term comes from',
+    'Adjust the count for grouped-query attention and a SwiGLU MLP',
+    'Reproduce the parameter count of an 8B and a 70B model from their configs',
+    'Say when embeddings matter and when they are a rounding error',
+  ],
+  notation: [
+    ['N', 'N', 'Total number of parameters'],
+    ['L', 'L', 'Number of transformer layers (blocks)'],
+    ['d', 'd, d model', 'Width of the residual stream'],
+    ['d_{ff}', 'd f f', 'Hidden width of the MLP'],
+    ['h,\\ h_{kv}', 'h and h k v', 'Number of query heads and of key/value heads'],
+    ['d_h', 'd h', 'Width of one attention head, usually 128'],
+    ['V', 'V', 'Vocabulary size'],
+    ['N \\approx 12Ld^2', 'N is about twelve L d squared', 'The classic per-model estimate for a plain transformer'],
+  ],
+}
+
+When someone says "a 70B model", the 70 billion is not arbitrary: it falls out of a handful of numbers in the model's config. Being able to recompute it in your head lets you sanity-check any claim about memory, compute or cost, because all of those start from $N$.
+
+## The idea in plain words
+
+A transformer is mostly matrices. Each layer has the same set: four for attention (queries, keys, values, output) and two or three for the MLP. All of them are roughly $d \times d$ or $d \times 4d$ in size, so a layer holds a small multiple of $d^2$ numbers. Add one big lookup table for the vocabulary, and you are done. Biases and normalization weights are vectors of length $d$, far too small to matter.
+
+## The classic count: 12d² per layer
+
+In the original transformer ([Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)):
+
+- **Attention** has $W_Q, W_K, W_V, W_O$, each $d \times d$: $4d^2$.
+- **The MLP** goes up to $d_{ff} = 4d$ and back down: $d \times 4d + 4d \times d = 8d^2$.
+
+So one layer holds $12d^2$ parameters and the stack holds
+
+<Breakdown
+  tex="N \approx 12 L d^2 + V d"
+  parts={[
+    ['12d^2', '4d² attention + 8d² MLP per layer'],
+    ['L', 'number of layers'],
+    ['Vd', 'the token embedding table: one d-vector per vocabulary entry'],
+  ]}
+/>
+
+## Modern adjustments
+
+Current open models change two things, and both are easy to count.
+
+**Grouped-query attention** ([Ainslie et al., 2023](https://arxiv.org/abs/2305.13245)). Keys and values use only $h_{kv}$ heads instead of $h$ (more in [attention variants](#/learn/compression/attention-variants)). With head width $d_h$, $W_K$ and $W_V$ shrink to $d \times h_{kv} d_h$. Attention becomes $2d^2 + 2d\,h_{kv}d_h$.
+
+**SwiGLU MLP** ([Shazeer, 2020](https://arxiv.org/abs/2002.05202)). The MLP has three matrices (gate, up, down) instead of two, so it holds $3 \cdot d \cdot d_{ff}$ parameters. With $d_{ff} = \tfrac{8}{3}d$ that is the same $8d^2$ as before. The models here use $3.5d$, which gives $10.5d^2$.
+
+**Untied embeddings.** Many models keep separate input embedding and output (unembedding) matrices, so the vocabulary costs $2Vd$.
+
+## Worked example: the 8B model
+
+Config: $L = 32$, $d = 4096$, $h_{kv} = 8$, $d_h = 128$, $d_{ff} = 14336$, $V = 128{,}256$.
+
+1. **Attention per layer:** $2 \times 4096^2 = 33.6$M for $W_Q, W_O$, plus $2 \times 4096 \times 1024 = 8.4$M for $W_K, W_V$. Total 41.9M.
+2. **MLP per layer:** $3 \times 4096 \times 14336 = 176.2$M.
+3. **All layers:** $32 \times 218.1\text{M} = 6.98$B.
+4. **Embeddings:** $2 \times 128{,}256 \times 4096 = 1.05$B.
+5. **Total:** about **8.03B**.
+
+The 70B model ($L = 80$, $d = 8192$, $d_{ff} = 28672$, same $h_{kv}$ and $V$) gives $80 \times 855.6\text{M} = 68.4$B in the layers plus 2.1B of embeddings: **70.6B**. The quick estimate $12Ld^2 = 64.4$B is within 10%.
+
+## See it
+
+<ParamsViz />
+
+<Callout type="try">
+1. On the 8B preset, note that embeddings are about 13% of the model. Switch to 70B: they drop to about 3%.
+2. Double the width ($\log_2 d$ from 12 to 13). The layer parameters roughly quadruple. Now double the depth instead: they double.
+3. Raise $h_{kv}$ to 32, the full number of heads. That is plain multi-head attention: attention grows, but the MLP still dominates.
+4. Tie the embeddings. For a small model this saves a noticeable share; for 70B it barely moves.
+</Callout>
+
+<Callout type="plain">
+Each layer is about twelve $d \times d$ matrices: one third attention, two thirds MLP. Multiply by the number of layers, add the vocabulary table, and you have the model size.
+</Callout>
+
+<Callout type="interview">
+You may be handed a config and asked for memory or FLOPs. Start by saying "about $12Ld^2$", compute it, then refine for GQA and the embedding table if precision matters. Showing the structure of the estimate is worth more than the last digit.
+</Callout>
+
+<Callout type="prod">
+For mixture-of-experts models, only the MLP is replicated per expert, so the same counting gives two numbers: total parameters (what you store) and active parameters (what each token uses). See [mixture of experts](#/learn/compression/mixture-of-experts).
+</Callout>
+
+## Check yourself
+
+<Question>
+A plain transformer has $L = 48$, $d = 6144$ and a 50,000-token vocabulary. Estimate $N$.
+
+<Answer>
+$12 \times 48 \times 6144^2 = 12 \times 48 \times 37.7\text{M} \approx 21.7$B. Embeddings add $50{,}000 \times 6144 \approx 0.3$B. About 22B.
+</Answer>
+</Question>
+
+<Question>
+Why does the MLP hold about twice as many parameters as attention?
+
+<Answer>
+Attention has four $d \times d$ matrices ($4d^2$). The MLP has two matrices between $d$ and $4d$ ($8d^2$), or three between $d$ and $3.5d$ in SwiGLU ($10.5d^2$). With grouped-query attention, attention shrinks further, so in the 8B model the MLP is over 80% of the layer.
+</Answer>
+</Question>
+
+<Question>
+In the 8B model, how many parameters does grouped-query attention save compared with full multi-head attention ($h_{kv} = 32$)?
+
+<Answer>
+Per layer, $W_K$ and $W_V$ shrink from $4096 \times 4096$ to $4096 \times 1024$: a saving of $2 \times 4096 \times 3072 = 25.2$M. Over 32 layers that is about 0.8B, roughly 10% of the model. The bigger saving is in the KV cache, covered later.
+</Answer>
+</Question>
+
+<Question>
+A 1B-parameter model has $d = 2048$ and $V = 128{,}256$ with untied embeddings. What share of its parameters are embeddings?
+
+<Answer>
+$2 \times 128{,}256 \times 2048 \approx 525$M, more than half of a 1B model. This is why small models usually [tie their embeddings](https://arxiv.org/abs/1608.05859).
+</Answer>
+</Question>

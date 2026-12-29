@@ -1,0 +1,112 @@
+import { AversionViz } from '../../viz/trust/AversionViz'
+
+export const meta = {
+  title: 'Fear and love of algorithms',
+  summary: 'People drop an algorithm after one mistake, and yet they often prefer its advice to that of a person. Both findings are true.',
+  goals: [
+    'Describe algorithm aversion and algorithm appreciation',
+    'Explain how both can be true',
+    'Say why a little control makes people accept an algorithm',
+    'Plan how a product handles its first mistake',
+  ],
+  terms: [
+    ['Algorithm aversion', 'Avoiding an algorithm after seeing it make a mistake, even if it is better than a person.', 'Turning off a planner after one bad route'],
+    ['Algorithm appreciation', 'Giving more weight to advice because it comes from an algorithm.', 'Believing a calculator over a friend'],
+    ['Average error', 'The size of the mistakes, averaged over all cases.', 'Off by 6 points on average'],
+  ],
+  papers: ['dietvorst-2015', 'logg-2019', 'dietvorst-2018'],
+}
+
+Your weather app says dry, and you get soaked. You delete the app. Your uncle has been wrong about the weather for thirty years, and you still ask him every Sunday.
+
+## The idea in plain words
+
+We expect people to make mistakes. We expect machines to be right. So the same mistake counts more against a machine. It breaks the picture we had.
+
+[Dietvorst, Simmons and Massey (2015)](https://doi.org/10.1037/xge0000033) showed this in five studies. People could bet on a forecast by a model or by a person. Those who had seen the model make mistakes chose it less often, even when they had also seen that it did better than the person. They called this **algorithm aversion**.
+
+## See it
+
+<AversionViz />
+
+<Callout type="try">
+
+1. Press **Next round** once more. In round 2 the model is off by 9 and the person is almost perfect. Which one would you follow now?
+2. Go on to round 12. The model lost three rounds and still has about half the average error.
+3. Notice how you felt in round 2. In the first study people saw 15 rounds before they chose, and many still left the model.
+
+</Callout>
+
+One round tells you little, and an average tells you a lot. But we live through rounds, and nobody shows us the average.
+
+## Now the opposite
+
+[Logg, Minson and Moore (2019)](https://doi.org/10.1016/j.obhdp.2018.12.005) ran six experiments and found the reverse. People gave *more* weight to the same advice when they were told that it came from an algorithm. They call this **algorithm appreciation**. It got weaker when people compared the algorithm with their own judgment. Experts used the advice less than others did, and their accuracy suffered.
+
+How can both be true? The main difference is what people had seen.
+
+| | Aversion | Appreciation |
+| --- | --- | --- |
+| **What people knew** | They saw the algorithm make mistakes | They only heard that it was an algorithm |
+| **What they did** | They dropped it | They followed it |
+
+So people start with high expectations and are hard on the first mistake. This fits what we know from the lesson on [calibrated trust](#/learn/trust/calibrated-trust). At first people trust too much, and then too little.
+
+## A small amount of control helps
+
+[Dietvorst, Simmons and Massey (2018)](https://doi.org/10.1287/mnsc.2016.2643) looked for a cure. They let people change the model's forecast before using it. People became much more willing to use the model. It worked even when they could change the answer by only a tiny amount.
+
+People did not need full control. They needed some. And because their changes were limited, the forecasts stayed good.
+
+<Callout type="example">
+
+A shop uses a model to plan stock. Managers ignore it since it ordered too much ice cream in one cold week.
+
+- **Weak response.** "The model is right 90% of the time, please use it."
+- **Better response.** Managers may change each order by up to 10% and must pick a reason. They use the model again. The reasons show the team where the model is blind, such as a street party nearby.
+
+</Callout>
+
+<Callout type="warn">
+
+**Hiding the errors.** You could avoid aversion by never showing a mistake. Then people trust too much, and the fall is deeper when they find out. Say before the first mistake that there will be some, and show how the system compares with the alternative.
+
+</Callout>
+
+<Callout type="research">
+
+Check what participants saw before you measured. A study without feedback about right and wrong measures expectations. A study with feedback measures experience. Mixing the two is one reason why findings in this area seem to conflict.
+
+</Callout>
+
+<Callout type="plain">
+
+People expect a lot from algorithms, and they drop them after a visible mistake. Prepare people for errors, compare with the real alternative, and let them adjust the result a little.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+You saw a model make a big mistake. Why should you still look at its average error?
+
+<Answer>
+One case says little. If the model is better on average than the alternative, leaving it makes your results worse.
+</Answer>
+</Question>
+
+<Question>
+Why did a small amount of control make people use the model more?
+
+<Answer>
+They could correct what they thought was wrong, so an imperfect answer was no longer something they had to accept as it was.
+</Answer>
+</Question>
+
+<Question>
+How can people prefer algorithms in one study and avoid them in another?
+
+<Answer>
+In one they had only heard that advice came from an algorithm. In the other they had seen it make mistakes.
+</Answer>
+</Question>

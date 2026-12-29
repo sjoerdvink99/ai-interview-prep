@@ -1,0 +1,122 @@
+import { LoopViz } from '../../viz/foundations/LoopViz'
+
+export const meta = {
+  title: 'The loop',
+  summary: 'Every self-improving system repeats the same four steps. It proposes a change, tests it, keeps what helps and starts again.',
+  goals: [
+    'Name the four steps of a self-improvement loop',
+    'Explain why the test does the real work',
+    'Name the four things that a system can change about itself',
+    'Say what makes self-improvement recursive',
+  ],
+  terms: [
+    ['Self-improvement loop', 'Propose a change, test it, keep it if it helps, repeat.', 'An agent that rewrites its own instructions and keeps the version that solves more tasks'],
+    ['Weights', 'The numbers inside a model that training sets.', 'A model with 8 billion weights'],
+    ['Harness', 'All the code and text around a model, also called the scaffold.', 'The instructions, the tools and the memory of an agent'],
+    ['Recursive self-improvement', 'Improving the part of a system that makes the improvements.', 'A program that writes a better version of its own search method'],
+  ],
+  papers: ['gao-2025', 'ren-2026'],
+}
+
+A coding agent solves 20 of 100 test problems. You let it rewrite its own code, and the next morning it solves 50. No person touched it. What happened during the night?
+
+## The idea in plain words
+
+Think of a cook who wants a better soup. The cook changes one thing, tastes the soup, keeps the change if it tastes better, and tries something else. After a hundred small changes the soup is much better, even if most of the changes were bad.
+
+A self-improving system does the same thing in a loop.
+
+1. **Propose** a change.
+2. **Test** the new version.
+3. **Keep** it if it is better, and throw it away if it is not.
+4. **Repeat** from the version you kept.
+
+This is a **self-improvement loop**. Every method in this course is a version of it.
+
+## The test does the work
+
+You may expect that the proposals matter most. Try what happens when the system is not very good at proposing changes.
+
+<LoopViz />
+
+<Callout type="try">
+
+1. Look at the line without a test. The system keeps every change, and the score drops, because most changes are bad.
+2. Turn on the test. The proposals are exactly the same, and now the score rises.
+3. Press **New changes** a few times. The picture is the same for other proposals.
+
+</Callout>
+
+Only three in ten ideas are good in this figure. That is enough, because the test throws the other seven away.
+
+## What can change
+
+An AI agent has two parts. One is the model with its **weights**, which are the numbers that training sets. The other is the **harness**, which is all the code and text around the model. [Ren et al. (2026)](https://arxiv.org/abs/2607.13104) use this split to sort the whole field. This course goes from small changes to large ones.
+
+| What changes | How long it lasts | Module |
+| --- | --- | --- |
+| One answer | Until the question is done | [1](#/learn/answers/fixing-a-draft) |
+| The memory and the instructions | Until someone deletes them | [2](#/learn/experience/learning-from-failure) and [3](#/learn/prompts/searching-for-a-prompt) |
+| The weights | They become part of the model | [4](#/learn/training/learning-from-your-own-answers) and [5](#/learn/tasks/writing-your-own-data) |
+| The code of the agent | It becomes the agent that makes the next change | [6](#/learn/code/evolving-programs) |
+
+[Gao et al. (2025)](https://arxiv.org/abs/2507.21046) add two more questions that help you read any paper in this field. When does the change happen, and how is it made?
+
+## When is it recursive
+
+In the first three rows, the system improves its work. In the last row, it can also improve the part that makes the improvements. That is **recursive self-improvement**. A better improver can make a better improver, so the gains may build on each other. Whether they do is an open question, and [module 6](#/learn/code/improving-the-improver) looks at the evidence.
+
+<Callout type="example">
+
+An agent changes its instructions 40 times. Of these changes, 10 help by 2 points and 30 hurt by 1 point.
+
+- If it keeps everything, the result is $10 \times 2 - 30 \times 1 = -10$ points.
+- If it tests every change and keeps only what helps, the result is $10 \times 2 = +20$ points.
+
+The ideas are the same. The test makes a difference of 30 points.
+
+</Callout>
+
+<Callout type="warn">
+
+**Calling every update self-improvement.** A system that changes itself without a test only drifts. When you read a claim, look for the test first. If you cannot find one, you do not know whether anything improved.
+
+</Callout>
+
+<Callout type="research">
+
+Use four questions to place any paper in this field. What changes? Who proposes the change? What tests it? What is kept? Two papers that look very different often have the same answers.
+
+</Callout>
+
+<Callout type="plain">
+
+A self-improving system proposes a change, tests it, keeps what helps and repeats. The proposals can be mostly bad, as long as the test is good. The change can be to an answer, a memory, the weights or the code.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A chatbot saves every conversation and puts all of them into its next prompt. Is this a self-improvement loop?
+
+<Answer>
+No. It proposes a change and keeps it, but nothing tests if the change helps. The chatbot may get better or worse.
+</Answer>
+</Question>
+
+<Question>
+Only 1 in 20 of the changes that a system proposes is good. Can it still improve?
+
+<Answer>
+Yes, if its test finds the good one and rejects the other nineteen. It will need about 20 tries for each step forward.
+</Answer>
+</Question>
+
+<Question>
+An agent rewrites its instructions for answering emails. Another agent rewrites its instructions for rewriting instructions. Which one is recursive?
+
+<Answer>
+The second one. It improves the part that makes the improvements.
+</Answer>
+</Question>

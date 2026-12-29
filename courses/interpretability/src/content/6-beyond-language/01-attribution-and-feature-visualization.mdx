@@ -1,0 +1,166 @@
+import { AttributionViz } from '../../viz/AttributionViz'
+
+export const meta = {
+  title: 'Attribution and feature visualization',
+  summary: 'Two ways to question a network with gradients: which inputs mattered for this output, and what input would excite this unit the most?',
+  goals: [
+    'Compute a saliency value and a gradient × input attribution for a small model',
+    'Explain why plain gradients fail when a model saturates',
+    'Write the integrated gradients formula and state its completeness property',
+    'Describe feature visualization as gradient ascent on the input',
+  ],
+  notation: [
+    ['F(\\mathbf{x})', 'F of x', 'The output you want to explain, e.g. the score for class "dog"'],
+    ['\\frac{\\partial F}{\\partial x_i}', 'partial F partial x i', 'Saliency: how sensitive the output is to input i'],
+    ['x_i \\frac{\\partial F}{\\partial x_i}', 'x i times partial F partial x i', 'Gradient × input attribution'],
+    ['\\mathbf{x}\'', 'x prime', 'Baseline input to compare against, e.g. a black image'],
+    ['\\alpha \\in [0, 1]', 'alpha from 0 to 1', 'Position along the straight path from the baseline (0) to the input (1)'],
+    ['\\text{IG}_i(\\mathbf{x})', 'integrated gradients for input i', '(xᵢ − x′ᵢ) times the average gradient along the path'],
+    ['\\textstyle\\sum_i \\text{IG}_i = F(\\mathbf{x}) - F(\\mathbf{x}\')', 'completeness', 'The attributions add up to the total change in output'],
+    ['\\mathbf{x}^\\ast = \\arg\\max_{\\mathbf{x}}\\; a(\\mathbf{x}) - \\lambda R(\\mathbf{x})', 'x star is the arg max over x of …', 'Feature visualization: the input that maximizes unit a, kept natural by R'],
+    ['\\arg\\max', 'arg max', 'The input that achieves the maximum, not the maximum value itself'],
+  ],
+}
+
+[Steering](#/learn/steering/steering-vectors) changes a network's internals and watches the output. **Attribution** goes the other way. It starts from an output and asks which inputs, or which internal units, were responsible. Both lean on the same tool, the [gradient](#/learn/calculus/gradients).
+
+## The idea
+
+Suppose an image classifier says "dog". Which pixels made it say that? One natural test is to wiggle each pixel a tiny bit and see how much the "dog" score moves. That is exactly what a gradient measures.
+
+<Callout type="plain">
+Attribution hands out credit. For each input it asks: how much of the output is this input responsible for?
+</Callout>
+
+## Saliency and gradient × input
+
+The simplest attribution is the **saliency map** ([Simonyan et al. 2013](https://arxiv.org/abs/1312.6034)): the gradient of the output with respect to each input.
+
+<Breakdown
+  tex="\text{saliency}_i = \frac{\partial F}{\partial x_i} \qquad\qquad \text{grad}\times\text{input}_i = x_i\,\frac{\partial F}{\partial x_i}"
+  parts={[
+    ['F', 'the output you want to explain, such as the score for "dog"'],
+    ['x_i', 'one input, such as one pixel'],
+    ['\\frac{\\partial F}{\\partial x_i}', 'how much F changes per tiny change in x_i (its sensitivity)'],
+    ['x_i\\,\\frac{\\partial F}{\\partial x_i}', 'sensitivity times the input’s size: a rough guess of its contribution'],
+  ]}
+/>
+
+For an image, saliency is a heatmap of "which pixels would change the score most if nudged". It costs one backward pass.
+
+But sensitivity is not the same as contribution. **Gradient × input** ([Shrikumar et al. 2016](https://arxiv.org/abs/1605.01713)) multiplies by the input itself. It is a [first-order Taylor](#/learn/calculus/taylor-approximation) estimate of what happens if you set $x_i$ to zero.
+
+**Worked example.** Take $F(x_1, x_2) = 3x_1 + x_1 x_2$ at $\mathbf{x} = (2, 1)$, so $F = 8$.
+
+- $\partial F/\partial x_1 = 3 + x_2 = 4$, so gradient × input gives $2 \times 4 = 8$.
+- $\partial F/\partial x_2 = x_1 = 2$, so gradient × input gives $1 \times 2 = 2$.
+
+The two attributions add to $10$, not $8$. Gradient × input does not, in general, add up to the output. Keep that in mind; it is the problem integrated gradients solves.
+
+## Saturation breaks local methods
+
+Networks saturate. Once a [sigmoid](/courses/ai-foundations/#/learn/neural-networks/activation-functions) is near 1, its gradient is near 0. A gradient-based method then concludes the input "doesn't matter" exactly when it matters most. Picture a model that is completely certain it sees a dog: nudging any pixel a little changes nothing, yet the dog pixels are obviously responsible.
+
+<AttributionViz />
+
+<Callout type="try">
+1. The background is the model's output $F$, high (blue) only when both inputs are large. Start as is: $\mathbf{x}$ sits in the saturated top-right corner.
+2. Compare the totals: the output change $F(\mathbf{x}) - F(\mathbf{x}')$ is close to $1$, integrated gradients (aqua) add up to exactly the same number, and gradient × input (orange, here the gradient times $\mathbf{x} - \mathbf{x}'$) gives only about $0.25$. It misses most of the credit.
+3. Drag $\mathbf{x}$ into the band where the color changes fastest. The gradient is larger there, and gradient × input changes a lot, but it still does not generally match the total.
+4. Drag the baseline $\mathbf{x}'$ (orange) around. The integrated-gradients total always equals $F(\mathbf{x}) - F(\mathbf{x}')$.
+</Callout>
+
+## Integrated gradients
+
+**Integrated gradients** ([Sundararajan et al. 2017](https://arxiv.org/abs/1703.01365)) fixes this. Instead of looking at the gradient only at $\mathbf{x}$, it walks along a straight line from a **baseline** $\mathbf{x}'$ (such as a black image) to $\mathbf{x}$ and averages the gradient over the whole walk:
+
+<Breakdown
+  tex="\text{IG}_i(\mathbf{x}) = (x_i - x'_i)\int_0^1 \frac{\partial F\big(\mathbf{x}' + \alpha(\mathbf{x} - \mathbf{x}')\big)}{\partial x_i}\,d\alpha"
+  parts={[
+    ["\\mathbf{x}'", 'the baseline: what "no information" looks like'],
+    ["\\mathbf{x}' + \\alpha(\\mathbf{x} - \\mathbf{x}')", 'a point on the straight path: the baseline at α = 0, the input at α = 1'],
+    ['\\frac{\\partial F(\\dots)}{\\partial x_i}', 'the gradient for input i at that point'],
+    ['\\int_0^1 \\dots\\, d\\alpha', 'average that gradient over the whole path (an integral)'],
+    ["(x_i - x'_i)", 'how far input i actually moved from the baseline'],
+  ]}
+/>
+
+In code, the integral is a [Riemann sum](#/learn/calculus/integrals): evaluate the gradient at a few dozen evenly spaced points on the path (the aqua dots) and average them.
+
+Because this adds up gradients along a path, the attributions satisfy **completeness**: they always add up exactly to the total change in output.
+
+$$
+\sum_i \text{IG}_i(\mathbf{x}) = F(\mathbf{x}) - F(\mathbf{x}')
+$$
+
+In the worked example above with baseline $(0, 0)$, $F$ changes from $0$ to $8$, and integrated gradients give $\text{IG}_1 = 7$ and $\text{IG}_2 = 1$, which add up to exactly $8$.
+
+<Callout type="warn">
+Attributions are only defined **relative to a baseline**. A black image, a blurred image and random noise give different answers, because they ask different questions ("compared to what?"). Always report the baseline you used.
+</Callout>
+
+## Feature visualization
+
+Attribution explains one input. **Feature visualization** ([Olah et al. 2017](https://doi.org/10.23915/distill.00007)) asks what a unit responds to in general. It treats the *input* as the thing to optimize and runs gradient **ascent** on one unit's activation $a$:
+
+<Breakdown
+  tex="\mathbf{x}^\ast = \arg\max_{\mathbf{x}}\; a(\mathbf{x}) - \lambda\,R(\mathbf{x})"
+  parts={[
+    ['a(\\mathbf{x})', 'the activation of the unit you want to understand'],
+    ['R(\\mathbf{x})', 'a penalty for unnatural images, such as high-frequency noise'],
+    ['\\lambda', 'how strongly to apply that penalty'],
+    ['\\arg\\max_{\\mathbf{x}}', 'return the input that makes this largest (not the value itself)'],
+  ]}
+/>
+
+Without $R$, the best input is high-frequency noise that the network happens to love. With it (penalizing noise, adding small random shifts and rotations during the optimization), you get the familiar images of eyes, fur textures and dog snouts that made vision circuits readable.
+
+## What looking inside showed
+
+Vision networks are where circuit-level interpretability began, because you can look at what a unit responds to. If you need a refresher on how they work, read [convolutions](/courses/ai-foundations/#/learn/structure/convolutions) first.
+
+- **Circuits.** [Olah et al. (2020)](https://doi.org/10.23915/distill.00024.001) traced how **curve detectors** in an image classifier are built from earlier line detectors and simpler curve detectors, wired together with weights you can read off directly.
+- **Multimodal neurons.** [Goh et al. (2021)](https://doi.org/10.23915/distill.00030) found units in [CLIP](https://arxiv.org/abs/2103.00020) that respond to a concept however it is shown. A photo of a spider, the comic character Spider-Man and the written word "spider" all excite the same unit.
+- **Features as directions.** Many concepts in vision models are better described as directions across many channels than as single units. Vision channels are often [polysemantic](#/learn/steering/superposition). One channel may respond to cat faces *and* car fronts.
+
+<Callout>
+Training, attribution and feature visualization all run the same backward pass, pointed at different things. Training takes the gradient with respect to the **weights**. Attribution takes it with respect to the **input**. Feature visualization **changes** the input to climb that gradient.
+</Callout>
+
+<Callout type="steer">
+Attribution decides **where** to intervene. Before you steer or ablate, you want to know which layers or features drive a behavior. Gradients with respect to **activations** (rather than pixels) are how methods like [attribution patching](#/learn/frontier/attribution-patching) rank thousands of components at once. Stay skeptical: [Adebayo et al. (2018)](https://arxiv.org/abs/1810.03292) showed that some saliency maps barely change when the model's weights are randomized, so they reveal more about the image than about the model. Confirm attributions with real interventions.
+</Callout>
+
+## Check yourself
+
+<Question>
+For $F(x_1, x_2) = 2x_1 - x_2$ at $\mathbf{x} = (3, 4)$, what are the saliency values and the gradient × input attributions?
+
+<Answer>
+Saliency: $\partial F/\partial x_1 = 2$ and $\partial F/\partial x_2 = -1$. Gradient × input: $3 \times 2 = 6$ and $4 \times (-1) = -4$. They add up to $2 = F(\mathbf{x})$, because for a linear model gradient × input is exact.
+</Answer>
+</Question>
+
+<Question>
+For a linear model $F(\mathbf{x}) = \mathbf{w}\cdot\mathbf{x}$ with baseline $\mathbf{x}' = \mathbf{0}$, what are the integrated gradients?
+
+<Answer>
+The gradient is $\mathbf{w}$ everywhere on the path, so $\text{IG}_i = (x_i - 0)\,w_i = x_i w_i$. For linear models, integrated gradients equal gradient × input, and they sum to $\mathbf{w}\cdot\mathbf{x} = F(\mathbf{x}) - F(\mathbf{0})$.
+</Answer>
+</Question>
+
+<Question>
+Why can a saliency map show near-zero importance for a pixel that is crucial?
+
+<Answer>
+The model may be saturated there. Small nudges do not change the output (gradient ≈ 0), even though removing the pixel entirely would. Gradients only see the local slope; importance is often not local.
+</Answer>
+</Question>
+
+<Question>
+What does the $\arg\max$ in feature visualization return, and what is $R$ for?
+
+<Answer>
+It returns the *input* $\mathbf{x}^\ast$ that makes the unit's activation largest, not the activation value. $R$ penalizes unnatural inputs, such as high-frequency noise, so the result looks like something a person can interpret.
+</Answer>
+</Question>

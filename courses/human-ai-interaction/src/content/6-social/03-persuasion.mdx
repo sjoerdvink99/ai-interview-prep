@@ -1,0 +1,117 @@
+import { PersuadeViz } from '../../viz/social/PersuadeViz'
+
+export const meta = {
+  title: 'Can AI change your mind?',
+  summary: "In experiments a conversation with an AI moved people's beliefs, sometimes for months. The same ability can correct a falsehood or spread one.",
+  goals: [
+    'Describe the study on conspiracy beliefs',
+    'Explain what higher odds of persuasion mean as a chance',
+    'Say why personal data matters for persuasion',
+    'Discuss when persuasion by an AI is acceptable',
+  ],
+  terms: [
+    ['Persuasion', 'Changing what someone thinks or does through communication.', 'A debate that changes your vote'],
+    ['Personalize', 'To adapt something to one person.', 'An argument about your own city'],
+    ['Odds', 'The chance that something happens, divided by the chance that it does not.', '3 to 1 is a chance of 75%'],
+  ],
+  papers: ['costello-2024', 'salvi-2025'],
+}
+
+An uncle believes that the moon landing was staged. For twenty years the family has argued with him at every birthday. Nobody ever changed his mind. Could a machine do it in ten minutes?
+
+## The idea in plain words
+
+We often think that people do not change their mind because they do not want to. There is another explanation. Nobody ever answered *their* reasons. The family says "that is nonsense". The uncle has a question about a shadow in a photo, and nobody knows the answer.
+
+An AI has read about the shadow. It has time, and it does not get angry.
+
+## Beliefs that moved
+
+[Costello, Pennycook and Rand (2024)](https://doi.org/10.1126/science.adq1814) let 2,190 Americans who believed in a conspiracy theory describe it in their own words, with their reasons. Then they talked to GPT-4 for three rounds, and it answered exactly those reasons.
+
+The belief became about 20% weaker on average. Two months later the effect was still there. It also worked for people for whom the belief was important.
+
+This is good news about people. Evidence works better than many had thought, if it fits the person's own reasons.
+
+## The other side
+
+[Salvi et al. (2025)](https://doi.org/10.1038/s41562-025-02194-6) let 900 people debate online, with a person or with GPT-4. In some debates the opponent got a few facts about the other side, such as age, education and political leaning.
+
+With these facts, the AI was more persuasive than a human opponent. When the two were not equally persuasive, the AI won 64.4% of the time. The odds were 81% higher. Without personal facts the difference was not clear.
+
+<PersuadeViz />
+
+<Callout type="try">
+
+1. The start shows the result of the study. If a human moves you in 50% of the cases, odds that are 81% higher give 64%.
+2. Set the chance with a human to **0.10**. The same odds now add only 7 points. "81% higher odds" does not mean "81% more people".
+3. Multiply a small shift by a million readers. What looks small for one person can be large for an election.
+
+</Callout>
+
+## The same tool, two directions
+
+The first study used the ability to correct false beliefs. The same skill can spread them. The technique is identical. Listen to the reasons of a person and answer them with something that sounds convincing.
+
+Personal data makes the difference larger. A poster says the same to all. A chatbot can tell each person something else, and nobody else sees it.
+
+| Ask | Acceptable | Not acceptable |
+| --- | --- | --- |
+| Does the person know that it is an AI with a goal? | Yes, it says so | It pretends to be a neighbor |
+| Are the claims true? | They can be checked | They are invented |
+| Whose interest does it serve? | The person agrees with the goal | A hidden sponsor |
+| Can the person leave? | At any time | It keeps pushing |
+
+<Callout type="example">
+
+A health service wants an AI to talk to people who doubt a vaccine.
+
+It says that it is an AI of the health service. It asks what worries the person. It answers that worry with sources, admits what is not known, and stops when the person wants to stop.
+
+Take away any of these parts and it becomes manipulation, even though the goal is good.
+
+</Callout>
+
+<Callout type="warn">
+
+**Reading "81% higher odds" as "81% more".** Odds and chances are different things. Look for the chance itself. Here it moved from 50% to 64.4%, in debates where one side was more persuasive.
+
+</Callout>
+
+<Callout type="research">
+
+Three points to copy from these studies. They measured beliefs before and after. They compared with a real alternative, such as a human opponent or a talk about something else. And one of them came back after two months. Most studies of persuasion stop after ten minutes.
+
+</Callout>
+
+<Callout type="plain">
+
+An AI can change minds because it answers the reasons that a person really has. Personal facts make it stronger. What makes it acceptable is honesty about who is talking, what is true and whom it serves.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why did the conversations about conspiracy theories work better than general facts?
+
+<Answer>
+The AI answered the reasons that each person gave. General facts often miss what the person finds convincing.
+</Answer>
+</Question>
+
+<Question>
+A chance of 50% has odds of 1. What are the odds after multiplying by 1.81, and what chance is that?
+
+<Answer>
+The odds are 1.81. The chance is $1.81 / 2.81 = 64\%$.
+</Answer>
+</Question>
+
+<Question>
+An AI convinces people of something true while it pretends to be a human. What is the problem?
+
+<Answer>
+People cannot judge who is talking and why. They are misled about the source, even though the claim is true.
+</Answer>
+</Question>

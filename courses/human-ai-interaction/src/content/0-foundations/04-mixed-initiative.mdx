@@ -1,0 +1,126 @@
+import { InitiativeViz } from '../../viz/foundations/InitiativeViz'
+
+export const meta = {
+  title: 'When should a system act, ask or wait?',
+  summary: 'Horvitz turned a design question into a small calculation. A system should act only when it is sure enough that you want it to.',
+  goals: [
+    'Explain what mixed initiative means',
+    'Compute the point above which acting is better than waiting',
+    'Say when asking is the best choice',
+    'Name design principles that make a wrong guess less harmful',
+  ],
+  terms: [
+    ['Mixed initiative', 'Both the person and the system can take the next step.', 'You write, and the system offers to plan the meeting'],
+    ['Expected value', 'The average result if you made the same choice many times.', 'Half a chance of 10 is worth 5'],
+    ['Threshold', 'The chance above which acting is the better choice.', 'Act only when 43% sure or more'],
+  ],
+  papers: ['horvitz-1999'],
+}
+
+In the late 1990s an animated paperclip kept popping up in Microsoft Office to say that you seemed to be writing a letter. Many people hated it. What rule should it have followed?
+
+## The idea in plain words
+
+You sit in a meeting and see a colleague look for a pen. You could hand over yours, ask if they need one, or do nothing.
+
+You decide without thinking. If you are sure, you hand it over. If you are not sure, you ask. If they are in the middle of an important sentence, you wait. You weigh how sure you are against what it costs to be wrong.
+
+[Horvitz (1999)](https://doi.org/10.1145/302979.303030) wrote this down for software. In a **mixed-initiative** system, both the person and the system can take the next step. The question is when the system should.
+
+## Four outcomes
+
+Horvitz built a program called LookOut. It read your email, guessed whether you wanted to plan a meeting, and offered to open your calendar. At every message there are four possible outcomes.
+
+| | You wanted help | You did not |
+| --- | --- | --- |
+| **System acts** | Great | Annoying |
+| **System waits** | A missed chance | Fine |
+
+Give each outcome a number for how good it is. Then use the chance $p$ that you want help to compute the **expected value** of acting and of waiting. That is the average result if the same situation happened many times. The best choice is the one with the highest expected value.
+
+<InitiativeViz />
+
+<Callout type="try">
+
+1. Move **chance that you want help** from left to right. The best choice goes from wait to ask to act.
+2. Set the chance to 0.90, so that the best choice is to act. Now raise **harm of unwanted help** to 12. The system should ask again, although it is just as sure as before.
+3. Raise **cost of a question** to 5. Asking is never best now. A question is not free, because it interrupts you.
+
+</Callout>
+
+## The threshold
+
+Acting beats waiting when $p$ is larger than a threshold $p^*$.
+
+$$
+p^* = \frac{\text{harm of acting when unwanted}}{\text{harm of acting when unwanted} + \text{gain of acting when wanted}}
+$$
+
+The harm is the difference between *fine* and *annoying*. The gain is the difference between *great* and *a missed chance*.
+
+<Callout type="example">
+
+Use the starting values of the figure. Great is 10, annoying is 2, a missed chance is 2 and fine is 8.
+
+- The harm of unwanted help is $8 - 2 = 6$.
+- The gain of wanted help is $10 - 2 = 8$.
+- The threshold is $6 / (6 + 8) = 43\%$.
+
+At a chance of 40%, waiting is a little better than acting. Asking costs 1 point and beats both. So the system should ask.
+
+</Callout>
+
+The numbers are never exact in practice. The value of the formula is that it tells you what to think about. How sure is the system? What does a wrong guess cost? What does a question cost?
+
+## Make a wrong guess cheap
+
+The paper lists twelve principles. Several do the same thing. They lower the harm of a wrong guess, so that the system can help more often.
+
+- **Do less when unsure.** If the system does not know the exact time of the meeting, it shows the right week. That is still useful.
+- **Think about timing.** Wait until the person has finished reading.
+- **Make stopping easy.** One key or one word should end it.
+- **Let people finish the job.** Offer a draft that the person can change, and not a final result.
+
+<Callout type="warn">
+
+**Acting because the model is confident.** Confidence is only half of the rule. A system that is 95% sure should still not send your email by itself, because a wrong email costs much more than a click.
+
+</Callout>
+
+<Callout type="research">
+
+The same rule fits today's agents, which must choose between going on and asking you. The hard parts are the inputs. Is the confidence of the model honest? What does an interruption cost this person right now? Both can be measured, and both make good studies.
+
+</Callout>
+
+<Callout type="plain">
+
+Act when you are sure and a mistake is cheap. Ask when you are unsure or a mistake is expensive, as long as a question is cheap. Otherwise wait. Then lower the cost of being wrong, so that the system can help more often.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Unwanted help does a harm of 9, and wanted help gives a gain of 3. Above which chance should the system act instead of wait?
+
+<Answer>
+Above $9 / (9 + 3) = 75\%$. The harm is large compared with the gain, so the system must be quite sure.
+</Answer>
+</Question>
+
+<Question>
+Name two ways to lower the threshold without a better model.
+
+<Answer>
+Make the action easy to undo, or let the system do less, such as showing a draft. Both reduce the harm of unwanted help.
+</Answer>
+</Question>
+
+<Question>
+Why is asking for permission at every step not a safe default?
+
+<Answer>
+Every question interrupts, so the cost adds up. People also start to click yes without reading, and then the question protects nobody.
+</Answer>
+</Question>

@@ -1,0 +1,130 @@
+import { FirstFollowViz } from '../../viz/FirstFollowViz'
+
+export const meta = {
+  title: 'FIRST and FOLLOW',
+  summary: 'Two sets per nonterminal that tell a parser which rule to pick by peeking at one token. Computed by repeating simple rules until nothing changes.',
+  plain: 'A parser reading left to right often has to choose between several rules while seeing only the next word. FIRST answers "which words can this kind of phrase start with?", and FOLLOW answers "which words can come right after it?". It is like knowing that a question in English usually starts with who, what or why: one glance at the first word tells you what kind of sentence is coming.',
+  terms: [
+    ['lookahead', 'The next token or tokens of input, which the parser peeks at without consuming them to decide what to do.'],
+    ['nullable', 'Describes a nonterminal or string of symbols that can derive the empty string, so it can vanish entirely.'],
+    ['FIRST set', 'The set of terminals that can appear as the very first token of something derived from a given string of symbols.'],
+    ['FOLLOW set', 'The set of terminals that can appear immediately after a given nonterminal in some sentential form.'],
+    ['end marker', 'A pseudo-token, written $, that stands for the end of the input.'],
+    ['fixpoint', 'The point at which applying the rules once more no longer changes anything, so the computation can stop.'],
+    ['fixpoint iteration', 'Computing something by starting from empty sets and applying the same rules over and over until a full round adds nothing.'],
+  ],
+  goals: [
+    'Define nullable, FIRST(α) and FOLLOW(A)',
+    'Compute the sets for a small grammar by hand',
+    'Explain fixpoint iteration and why it terminates',
+    'Explain what the sets are for: predicting productions',
+  ],
+  notation: [
+    ['\\text{FIRST}(\\alpha)', 'first of alpha', 'Terminals that can begin a string derived from α'],
+    ['\\text{FOLLOW}(A)', 'follow of A', 'Terminals that can appear right after A in a sentential form'],
+    ['\\alpha \\Rightarrow^* \\varepsilon', 'alpha is nullable', 'α can derive the empty string'],
+    ['\\$', 'end marker', 'A pseudo-terminal for end of input'],
+    ['\\mathrel{\\cup}=', 'add to', 'Grow a set by union'],
+  ],
+}
+
+**The problem:** when a parser must choose between several rules for the same nonterminal, which tokens tell it which rule to use?
+
+## Why a parser needs these sets
+
+A top-down parser (lesson 3.3) builds the tree from the root down, reading tokens left to right. At each moment it stands at some nonterminal and must decide *which rule of that nonterminal to use*, before it has read the phrase. It may only peek at the next token, called the **lookahead**.
+
+Take a small rule: `F → ( E ) | id`. If the next token is `(`, the parser must use the first option; if it is `id`, the second. To make that decision it needs to know which tokens each option can *start* with. That is the **FIRST** set.
+
+Some rules can produce nothing at all. If a nonterminal can vanish (it is **nullable**), the next token might not belong to it but to whatever comes *after* it. To decide whether to let it vanish, the parser needs the tokens that can follow it. That is the **FOLLOW** set.
+
+## The running example
+
+We use the expression grammar of lesson 2.4, rewritten so that a top-down parser can use it (lesson 3.3 explains the rewrite):
+
+```
+E  -> T E'
+E' -> + T E' | ε
+T  -> F T'
+T' -> * F T' | ε
+F  -> ( E ) | id
+```
+
+Read $E'$ ("E prime") as "the rest of a sum": either `+` and another term and more of the rest, or nothing. Likewise $T'$ is "the rest of a product".
+
+## Definitions
+
+In words: FIRST of a string of symbols is the set of terminals that something derived from it can start with. FOLLOW of a nonterminal $A$ is the set of terminals that can appear directly after $A$ in some sentential form, where the end of the input counts as a terminal written $\text{\textdollar}$.
+
+$$
+\begin{aligned}
+\text{FIRST}(\alpha) &= \{ a \in \Sigma \mid \alpha \Rightarrow^* a\beta \} \\
+\text{FOLLOW}(A) &= \{ a \in \Sigma \cup \{\$\} \mid S\$ \Rightarrow^* \alpha A a \beta \}
+\end{aligned}
+$$
+
+Read the first line aloud: "the terminals $a$ such that $\alpha$ derives some string beginning with $a$". Read the second: "the terminals $a$, or the end marker, such that starting from $S$ followed by the end marker you can reach a form where $a$ sits right after $A$". Finally, $A$ is **nullable** if $A \Rightarrow^* \varepsilon$. Many textbooks, including the [Dragon Book](https://www.pearson.com/en-us/subject-catalog/p/compilers-principles-techniques-and-tools/P200000003472), record this by putting $\varepsilon$ into FIRST($A$). Here we keep nullable separate, which carries the same information.
+
+## Computing them by hand
+
+The definitions talk about *all* derivations, which are infinitely many. Instead we use a few local rules, applied over and over.
+
+**Nullable.** $E'$ and $T'$ each have an $\varepsilon$ option, so they are nullable. The others always produce at least one token.
+
+**FIRST.** For each rule $A \to X_1 X_2 \cdots X_n$: everything in FIRST($X_1$) goes into FIRST($A$). If $X_1$ is nullable, FIRST($X_2$) goes in too, and so on along the rule. On our grammar:
+
+1. $F \to (\,E\,)$ and $F \to \texttt{id}$ give $\text{FIRST}(F) = \{(, \texttt{id}\}$.
+2. $E' \to +\,T\,E'$ gives $\text{FIRST}(E') = \{+\}$, and likewise $\text{FIRST}(T') = \{*\}$.
+3. $T \to F\,T'$ starts with $F$, so $\text{FIRST}(T) = \text{FIRST}(F) = \{(, \texttt{id}\}$.
+4. $E \to T\,E'$ starts with $T$, so $\text{FIRST}(E) = \{(, \texttt{id}\}$ too.
+
+**FOLLOW.** Put $\text{\textdollar}$ in FOLLOW of the start symbol. Then, for every rule $A \to \alpha B \beta$ (any nonterminal $B$ with something $\beta$ after it): add FIRST($\beta$) to FOLLOW($B$), and if $\beta$ is nullable or empty, also add FOLLOW($A$). In words: what can follow $B$ is whatever can start the stuff after it, and if that stuff can vanish, whatever can follow the whole rule.
+
+1. $\text{\textdollar} \in \text{FOLLOW}(E)$, and $F \to (\,E\,)$ adds `)`. So $\text{FOLLOW}(E) = \{\text{\textdollar}, )\}$.
+2. In $E \to T\,E'$, nothing follows $E'$, so $\text{FOLLOW}(E') = \text{FOLLOW}(E) = \{\text{\textdollar}, )\}$.
+3. In $E \to T\,E'$, $T$ is followed by $E'$: add $\text{FIRST}(E') = \{+\}$, and since $E'$ can vanish, add FOLLOW($E$). So $\text{FOLLOW}(T) = \{+, \text{\textdollar}, )\}$, and $\text{FOLLOW}(T')$ is the same.
+4. In $T \to F\,T'$, $F$ is followed by $T'$: add $\{*\}$, and since $T'$ can vanish, add FOLLOW($T$). So $\text{FOLLOW}(F) = \{*, +, \text{\textdollar}, )\}$.
+
+## Repeat until nothing changes
+
+By hand we cleverly chose a good order. A program cannot, because the sets depend on each other (FOLLOW of $T$ needs FOLLOW of $E$, which may need others). So it uses **fixpoint iteration**: start with all sets empty, apply every rule once (one *round*), and repeat until a whole round adds nothing new. That stable state is called a **fixpoint**: applying the rules again leaves everything fixed.
+
+Why does this always stop? The sets only ever grow, never shrink, and they can never hold more than all the terminals plus $\text{\textdollar}$. Something that keeps growing inside a finite limit must stop growing.
+
+The figure opens on the finished result, which matches the hand computation above. Rewind the stepper to round 0 and step forward. New entries light up green. Watch FIRST($F$) fill in first, then FIRST($T$) a round later, then FIRST($E$): information flows up the grammar one level per round. FIRST is finished before FOLLOW starts.
+
+<FirstFollowViz />
+
+<Callout type="idea">
+Fixpoint iteration is one of the most widely used techniques in programming languages. Nullable, FIRST and FOLLOW, and many of the analyses an optimizing compiler runs over a program ([Kildall, 1973](https://doi.org/10.1145/512927.512945)), follow the same recipe: start from a simple guess, apply rules that only move it in one direction, and repeat until stable.
+</Callout>
+
+<Callout type="lens">
+FIRST sets are a formal version of **"what can I type next?"**. Autocomplete in a structured editor, suggested next actions in a command language, and the set of tokens a model is allowed to produce next during grammar-constrained generation (lesson 6.4) all build on this idea. The exact answer also depends on where the parser is, because FOLLOW lists what can come after a nonterminal anywhere in the grammar. That is a direct path from parsing theory to the affordances of an interface.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is FIRST($T'$) equal to $\{*\}$?
+
+<Answer>
+$T'$ has two options. $T' \to *\,F\,T'$ starts with `*`. $T' \to \varepsilon$ starts with no token at all; it only makes $T'$ nullable. So the only token a $T'$ can start with is `*`.
+</Answer>
+</Question>
+
+<Question>
+Why is `)` in FOLLOW($E$)?
+
+<Answer>
+Because of the production $F \to ( E )$: the symbol right after $E$ there is `)`.
+</Answer>
+</Question>
+
+<Question>
+Why is `+` in FOLLOW($T$), and why are `$` and `)` there too?
+
+<Answer>
+From $E \to T\,E'$ (and $E' \to +\,T\,E'$): whatever can start $E'$ can follow $T$, and $\text{FIRST}(E') = \{+\}$. Because $E'$ is nullable, whatever follows $E$ (or $E'$) can also follow $T$, which adds `$` and `)`.
+</Answer>
+</Question>

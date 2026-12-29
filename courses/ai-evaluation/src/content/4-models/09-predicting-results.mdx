@@ -1,0 +1,165 @@
+import { ScalingLawViz } from '../../viz/models/ScalingLawViz'
+
+export const meta = {
+  title: 'Predicting results',
+  summary:
+    'A fitted model describes the past. To predict a new question or a new model, link its ability or difficulty to something you can see in advance.',
+  goals: [
+    'Explain why the earlier models cannot handle a new question',
+    'Describe an amortized model in plain words',
+    'Predict the score of a larger model from smaller ones',
+    'Say when such a prediction breaks',
+  ],
+  terms: [
+    [
+      'Amortized model',
+      'A model that predicts abilities and difficulties from features, so it also works for new cases.',
+      'Guess the difficulty from the text of the question',
+    ],
+    ['Feature', 'Something you can see before you run the test.', 'The number of parameters, or the text of a question'],
+    [
+      'Scaling law',
+      'A formula that links the size of a model or its training to its results.',
+      'Ten times more compute adds 0.9 to the ability',
+    ],
+    ['Extrapolation', 'Predicting outside the range of your data.', 'Using small models to predict a much larger one'],
+  ],
+}
+
+You fitted a beautiful model to 50 AI systems and 1,000 questions. Tomorrow somebody writes question 1,001. How hard is it? Your model has no idea. It learned one number for each question it saw, and it never saw this one.
+
+## The idea in plain words
+
+An estate agent has never seen your house. Still, the agent can guess its price from the size, the street and the year it was built. The agent learned from other houses how those features relate to price.
+
+You can do the same with questions and models. Stop learning a separate number for each one. Learn a rule that turns **features** into that number. The rule then works for cases you have never seen.
+
+|                   | New question                             | New model                                     |
+| ----------------- | ---------------------------------------- | --------------------------------------------- |
+| Features          | The text of the question                 | Size, training compute, the lab that built it |
+| The rule predicts | Its difficulty and which skills it needs | Its abilities                                 |
+
+This is called an **amortized model**. You pay once to learn the rule, and then each new prediction is cheap. [Fischer (1973)](https://doi.org/10.1016/0001-6918%2873%2990003-6) explained difficulty from features of a question long ago, and [a 2025 paper](https://arxiv.org/abs/2503.13335) predicts it from the text of benchmark questions.
+
+## The formula
+
+<Breakdown
+  tex="\hat{P}_{ij} = \sigma\big(\hat{U}_i^\top \hat{V}_j + \hat{Z}_j\big) \qquad [\hat{V}_j, \hat{Z}_j] = f(x_j) \qquad \hat{U}_i = g(m_i)"
+  parts={[
+    ['\\hat{P}_{ij}', 'the predicted chance that model i answers question j correctly'],
+    ['x_j', 'the features of question j, such as an embedding of its text'],
+    ['f', 'the learned rule from question features to loadings and easiness'],
+    ['m_i', 'the features of model i, such as its number of parameters'],
+    ['g', 'the learned rule from model features to abilities'],
+  ]}
+/>
+
+The first part is the [factor model](#/learn/models/factor-models) you already know. Only the source of the numbers changed. A hat on a letter means that the value is a prediction.
+
+[Read chapter 8 of the textbook](https://aimsbook.org/src/chap8.html)
+
+## Item response scaling laws
+
+The simplest version uses one feature of the model, which is how much computing power went into training. Ability tends to rise in a straight line when compute is multiplied.
+
+<Breakdown
+  tex="\theta \approx a \cdot \log_{10}(\text{compute}) + b"
+  parts={[
+    ['\\theta', 'the ability of the model'],
+    ['a', 'how much ability you gain each time compute grows ten times'],
+    ['\\text{compute}', 'the number of calculations used in training'],
+    ['b', 'the starting point of the line'],
+  ]}
+/>
+
+Combine this line with the difficulties of the questions and you can predict a score, or the chance on one single question.
+
+## See it
+
+<ScalingLawViz />
+
+<Callout type="try">
+
+1. Start with 6 small models. The fitted line predicts a score of 79% for the largest model. The real score is 80%.
+2. Use only 4 small models. The prediction is 82%, still close.
+3. Turn on **Progress stops at 23** and set the small models to 7. The blue dots lie close to the line, and nothing warns you. The prediction is 79% and the real score is 67%.
+4. Raise the number to 9. Two dots after the bend are now included. The prediction falls to 73%, which is still too high.
+
+</Callout>
+
+<Callout type="example">
+
+These numbers are invented. A line fitted to small models has slope 0.9. A model trained with $10^{22}$ calculations has ability −0.45.
+
+1. You plan a model with $10^{24}$ calculations. That is two steps of ten times more.
+2. The predicted ability is $-0.45 + 2 \times 0.9 = 1.35$.
+3. For a question with difficulty 1, the chance rises from $\sigma(-1.45) = 19\%$ to $\sigma(0.35) = 59\%$.
+
+The ability grew in a straight line. The chance on this question tripled.
+
+</Callout>
+
+## Sudden jumps
+
+People sometimes report that a skill appears suddenly in large models. The example shows one reason why. Ability can rise smoothly while the score on a hard question stays low for a long time and then climbs fast.
+
+The metric plays a role too. [Schaeffer and colleagues](https://arxiv.org/abs/2304.15004) argue that sudden jumps come from metrics that give no credit for partly right answers. With a smoother metric the same models improve gradually.
+
+## What has been shown
+
+- **Item response scaling laws.** [Truong and colleagues](https://arxiv.org/abs/2606.07616) tested the idea on 6,612 saved training checkpoints and 37,682 questions from ten benchmarks. With known difficulties and 50 questions per benchmark, it predicted the better training recipe as well as [normal scaling laws](https://arxiv.org/abs/2001.08361) or better on most benchmarks. On the noisiest ones neither method worked. [Chapter 7 of the textbook](https://aimsbook.org/src/chap7.html) discusses the study.
+- **Observational scaling laws.** [Ruan and colleagues](https://arxiv.org/abs/2405.10938) used about 100 public models and trained none. They found that several skills that seemed to appear suddenly follow a smooth curve that small models can predict. They also predicted the agent results of GPT-4 from simpler benchmarks.
+
+## When it fails
+
+- **The new case is unlike the old ones.** A new training method can break a line that held for years. Step 3 in the figure shows how this looks from the outside. You see nothing until it is too late.
+- **The features miss what matters.** The text of a question may not show that it contains a trap.
+- **The questions leaked.** A model that saw the answers does better than its ability predicts.
+
+The lesson on [predicting new tasks](#/learn/limits/predicting-new-tasks) looks at how far such predictions reach in practice.
+
+<Callout type="warn">
+
+**Testing a prediction on data it has seen.** If you hold out random cells of the table, every question and every model still appears in the training data. That tests whether you can fill gaps. To test prediction for new questions, hold out whole columns. For new models, hold out whole rows. For future models, hold out the newest ones.
+
+</Callout>
+
+<Callout type="research">
+
+**Compare with a simple guess.** Report how well you do if you predict the average score for every case. A complex model that does not beat this is not useful. Write your prediction down before the new result is known, and report the misses too.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can a fitted Rasch model not predict the results on a new question?
+
+<Answer>
+It learned a separate difficulty for each question from the answers to that question. A new question has no answers yet, so it has no difficulty.
+</Answer>
+</Question>
+
+<Question>
+What does an amortized model learn instead?
+
+<Answer>
+It learns a rule that turns features, such as the text of a question, into a difficulty. The rule can be applied to questions it has never seen.
+</Answer>
+</Question>
+
+<Question>
+Your line fits seven small models almost perfectly. How sure are you about a model with 100 times more compute?
+
+<Answer>
+Not very sure. A good fit inside the data says little about what happens outside it. In the figure the line fitted seven models well and missed the largest one by 12 points.
+</Answer>
+</Question>
+
+<Question>
+You want to know how well your method predicts results for models that do not exist yet. What do you hold out?
+
+<Answer>
+Whole rows, and preferably the newest models. Random cells would let the method see part of each model's results.
+</Answer>
+</Question>

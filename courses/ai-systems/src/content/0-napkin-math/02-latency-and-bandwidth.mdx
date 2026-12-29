@@ -1,0 +1,134 @@
+import { LatencyViz } from '../../viz/napkin-math/LatencyViz'
+
+export const meta = {
+  title: 'Latency and bandwidth',
+  summary: 'Every transfer costs a fixed startup time plus a per-byte time. Knowing which one dominates is the first step of every performance estimate.',
+  goals: [
+    'Estimate the time of any transfer with t = α + n/β',
+    'Find the message size at which a link stops being latency-bound',
+    'Recall the bandwidth ladder from HBM to the internet within a factor of two',
+    'Convert between gigabits and gigabytes per second without thinking',
+  ],
+  notation: [
+    ['\\alpha', 'alpha', 'Latency: the fixed time before the first byte arrives, in seconds'],
+    ['\\beta', 'beta', 'Bandwidth: bytes per second once data is flowing'],
+    ['n', 'n', 'Message size in bytes'],
+    ['t = \\alpha + n/\\beta', 't equals alpha plus n over beta', 'The alpha–beta model of a transfer'],
+    ['n_{1/2} = \\alpha\\beta', 'n one half', 'Break-even size: below it latency dominates, above it bandwidth does'],
+    ['\\text{Gb/s} = 8 \\times \\text{GB/s}', 'gigabits and gigabytes', 'Networks quote bits, memory quotes bytes'],
+  ],
+}
+
+Almost every performance question in ML infrastructure reduces to "how long does it take to move these bytes?" Loading weights, syncing gradients, shipping a KV cache to another GPU, calling a tool over the network: each is a transfer. One tiny model answers all of them well enough for an interview.
+
+## The idea in plain words
+
+A transfer is like a delivery truck. There is a fixed cost to send the truck at all (getting through the gate, the driving time), and then a cost per box that depends on how wide the loading dock is. For a single envelope, the fixed cost is everything. For a warehouse full of boxes, the dock width is everything.
+
+## The alpha–beta model
+
+<Breakdown
+  tex="t = \alpha + \frac{n}{\beta}"
+  parts={[
+    ['t', 'time for the whole transfer'],
+    ['\\alpha', 'latency: setup, software overhead and propagation, paid once per message'],
+    ['n', 'bytes in the message'],
+    ['\\beta', 'bandwidth: bytes per second once the transfer is streaming'],
+  ]}
+/>
+
+The two terms are equal when $n = \alpha\beta$. Call this the **break-even size** $n_{1/2}$: a message of that size reaches half the link's peak bandwidth. Smaller messages are latency-bound: sending them faster needs fewer, bigger messages, not a wider link. Larger messages are bandwidth-bound. The model and the $n_{1/2}$ measure come from parallel computing ([Hockney, 1994](https://doi.org/10.1016/S0167-8191%2806%2980021-9)).
+
+## The ladder
+
+These are round numbers for one H100-class GPU. Learn them as orders of magnitude.
+
+| link | bandwidth $\beta$ | latency $\alpha$ | $n_{1/2}$ |
+| --- | --- | --- | --- |
+| HBM to the chip | 3.35 TB/s | ~0.35 µs | ~1.2 MB |
+| NVLink, GPU to GPU in a node | 450 GB/s each way | ~3 µs | ~1.4 MB |
+| PCIe 5 x16, CPU to GPU | 64 GB/s each way | ~2 µs | ~130 KB |
+| InfiniBand NDR, node to node | 50 GB/s | ~5 µs | ~250 KB |
+| NVMe SSD | ~7 GB/s | ~100 µs | ~700 KB |
+| 100 Gb Ethernet (TCP) | 12.5 GB/s | ~100 µs | ~1.2 MB |
+| Across a continent | ~1 Gb/s | ~35 ms | ~4 MB |
+
+Two habits matter more than the exact values. First, know the big drops. NVLink is about 7 times slower than HBM, and PCIe and InfiniBand are another 7 to 9 times slower than NVLink. Second, network numbers are quoted in **bits**: InfiniBand NDR is "400 Gb/s", which is $400/8 = 50$ GB/s. Mixing the two is the most common factor-of-8 mistake in an interview. [Units and prefixes](#/learn/napkin-math/units-and-prefixes) explains bits, bytes and every other unit in this course.
+
+The latencies are rounded, and the real ones depend on the software. NVIDIA's communication library [assumes](https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/tuning.cc) 0.6 to 4 µs for a step over NVLink, 1 to 5.7 µs over PCIe and 2.7 to 14 µs over the network. A fast data center SSD answers a random read [in 75 µs](https://solidigm.com/products/data-center/d7/p5520.html). A 2011 paper gives [200 to 500 µs](https://www.usenix.org/legacy/events/hotos11/tech/final_files/Rumble.pdf) for a TCP message there and back in a large data center. Between the US coasts, Microsoft measures [about 70 ms](https://learn.microsoft.com/en-us/azure/networking/azure-network-latency) there and back.
+
+<Callout type="note">
+NVLink on an H100 is advertised as 900 GB/s. That is the sum of both directions over all of its links. For one GPU sending to another, use about 450 GB/s. That is the line rate. After protocol overhead a program sees about 370 GB/s.
+</Callout>
+
+## Worked example: loading a 70B model
+
+A 70B-parameter model in BF16 is $70 \times 10^9 \times 2 = 140$ GB. How long until it is ready to serve?
+
+- From an NVMe SSD: $140 / 7 = 20$ s.
+- From object storage over 100 Gb Ethernet: $140 / 12.5 = 11.2$ s, if the storage can keep up.
+- Over PCIe into GPU memory: $140 / 64 \approx 2.2$ s, but split over 4 GPUs each with its own PCIe link it is about 0.55 s.
+- Once in HBM, reading every weight once takes $140 / 3350 \approx 42$ ms. That is the floor on the time to generate one token.
+
+Latency is irrelevant for all of these: 140 GB is far above every $n_{1/2}$. The answer is set by the slowest link on the path, which is why cold starts in serving are dominated by storage, not by the GPU.
+
+## Worked example: many small messages
+
+A tensor-parallel layer sends a 64 KB activation over NVLink. Bandwidth time: $65{,}536 / (450 \times 10^9) \approx 0.15$ µs. Latency: about 3 µs. The transfer takes about 3 µs, of which 95% is latency. Doubling NVLink bandwidth would change almost nothing; sending fewer, larger messages would.
+
+## See it
+
+<LatencyViz />
+
+<Callout type="try">
+1. Start at 1 MB. HBM, NVLink, the SSD and 100 Gb Ethernet are near their break-even size. PCIe and InfiniBand are bandwidth-bound, and the cross-country link is still latency-bound.
+2. Slide down to 1 KB. Every bar turns grey: at this size, the time is almost all latency, and the order of the links changes.
+3. Slide up to 100 GB. Every bar is violet, and the times are simply bytes divided by bandwidth.
+4. Compare InfiniBand and NVLink at 10 GB. The gap of about 9× is why parallelism that talks a lot stays inside a node.
+</Callout>
+
+<Callout type="plain">
+Time is a fixed cost plus bytes over bandwidth. Small messages pay the fixed cost; big messages pay for bandwidth. Network speeds are in bits, so divide by 8.
+</Callout>
+
+<Callout type="interview">
+Many system-design questions hide a transfer: "How long is a cold start?", "Can we move the KV cache between machines?", "Why not tensor-parallel across nodes?" Write $t = \alpha + n/\beta$, plug in the size and the slowest link on the path, and say which term dominates. Interviewers care more that you find the bottleneck link than that your numbers are exact.
+</Callout>
+
+<Callout type="prod">
+Training frameworks pack small gradient tensors into larger buckets before they call a collective library such as NCCL, so that each message is well above $n_{1/2}$. [PyTorch DDP](https://arxiv.org/abs/2006.15704) uses 25 MiB buckets by default.
+</Callout>
+
+## Check yourself
+
+<Question>
+A node has 8 InfiniBand NICs at 400 Gb/s each. What is its total network bandwidth in GB/s?
+
+<Answer>
+Each NIC is $400/8 = 50$ GB/s, so the node has $8 \times 50 = 400$ GB/s. Note that this is still slightly less than the NVLink bandwidth of a *single* GPU (450 GB/s each way).
+</Answer>
+</Question>
+
+<Question>
+What is the break-even size for a link with $\alpha = 5$ µs and $\beta = 50$ GB/s? How long does a 10 KB message take?
+
+<Answer>
+$n_{1/2} = 5 \times 10^{-6} \times 50 \times 10^{9} = 250{,}000$ bytes ≈ 250 KB. A 10 KB message takes $5\ \mu s + 10^4 / (5 \times 10^{10}) = 5 + 0.2 = 5.2$ µs: almost pure latency.
+</Answer>
+</Question>
+
+<Question>
+You must send 1,000 messages of 1 KB over InfiniBand ($\alpha = 5$ µs, $\beta = 50$ GB/s). How long does it take one by one, and how long as a single 1 MB message?
+
+<Answer>
+One by one: $1000 \times (5\ \mu s + 0.02\ \mu s) \approx 5$ ms. Batched: $5\ \mu s + 10^6 / (5\times10^{10}) = 5 + 20 = 25$ µs. Batching is 200× faster because it pays the latency once.
+</Answer>
+</Question>
+
+<Question>
+Why is reading all weights from HBM the floor for generating one token, and what is that floor for an 8B model in BF16 on an H100?
+
+<Answer>
+Each decoding step multiplies the current token by every weight matrix, so every weight must be read from HBM at least once. That is $8 \times 10^9 \times 2 = 16$ GB, and $16 / 3350 \approx 4.8$ ms, so at most about 210 tokens per second for one sequence.
+</Answer>
+</Question>

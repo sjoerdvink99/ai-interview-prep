@@ -1,0 +1,137 @@
+import { MixViz } from '../../viz/games/MixViz'
+import { PayoffViz } from '../../viz/games/PayoffViz'
+
+export const meta = {
+  title: 'Nash equilibrium',
+  summary: 'An outcome is stable when no agent can do better by changing only its own move. Some games have one such outcome, some have two, and some need chance.',
+  goals: [
+    'Test whether an outcome is a Nash equilibrium',
+    'Explain why a stable outcome can still be a bad one',
+    'Say what a team needs when a game has two stable outcomes',
+    'Explain when an agent should choose at random',
+  ],
+  notation: [
+    ['g', 'g', 'How often the guard stands at the door, as a share between 0 and 1'],
+    ['g = \\frac{v+1}{v+3}', 'g equals v plus one over v plus three', 'The balanced guard, when the prize behind the door is worth v'],
+  ],
+  terms: [
+    ['Nash equilibrium', 'An outcome in which no player gains by changing only its own move.', 'Both hide, in the prisoner’s dilemma'],
+    ['Coordination game', 'A game in which players want to make matching choices.', 'Both use the same tool'],
+    ['Mixed strategy', 'Choosing between moves at random, each with a fixed chance.', 'Rock, paper and scissors, one third each'],
+    ['Convention', 'A shared habit that tells everybody which outcome to expect.', 'Driving on the right'],
+  ],
+}
+
+Four squares, two agents. In which square will they end up? You found one answer by following the arrows until there were none left. That idea works for every game, and it has a name.
+
+## The idea in plain words
+
+Picture a ball in a landscape. On a slope it rolls. At the bottom of a valley it stays. A valley does not have to be the lowest place in the country. The ball stays because every small step leads up.
+
+A **Nash equilibrium** is such a valley. No player can do better by changing only its own move, so nobody moves. The mathematician John Nash described it [in 1950](https://pmc.ncbi.nlm.nih.gov/articles/PMC1063129/).
+
+<PayoffViz
+  games={['dilemma', 'meeting', 'chicken', 'guard']}
+  showStable
+  caption="Four small games. Green squares are Nash equilibria. In the last game no square is one, and the agents have to choose at random."
+/>
+
+<Callout type="try">
+
+1. In the prisoner's dilemma, only hide and hide is green.
+2. Choose Meeting up. Two squares are green, and one is better for both agents.
+3. Choose Giving way. Two squares are green again, and now the agents disagree about which is better.
+4. Choose Guard and thief. Click through all four squares. Somebody always wants to switch.
+
+</Callout>
+
+## Stable does not mean good
+
+People often think that an equilibrium is the best outcome. It is only the outcome where nobody moves alone.
+
+In **Meeting up**, two agents work better when they use the same tool. If both use tool B, they get 2 points each. Tool A would give both of them 4. But an agent that switches alone gets 0, so nobody starts. Both sit in the lower valley.
+
+The same can happen in a team. Everyone uses the slow file format, because everyone else does.
+
+## Two stable outcomes need an agreement
+
+In **Giving way**, two agents want to change the same file. If both go, they destroy each other's work. If both wait, time is lost. It works when one goes and the other waits, but the table does not say who.
+
+You solve this with a **convention**, which is a shared habit. The agent with the lowest number goes first. Traffic uses the same trick, because every driver expects others to keep to one side.
+
+Write such rules down in the instructions of your agents. Two copies of the same model think alike. Without a rule both may wait, or both may go.
+
+## Sometimes you have to be unpredictable
+
+In **Guard and thief**, no square is stable. If the guard always stands at the door, the thief takes the window. If the guard moves to the window, the thief takes the door.
+
+The way out is chance. The guard picks a place at random, so there is no pattern for the thief to use. A plan like this is called a **mixed strategy**. [Von Neumann (1928)](https://doi.org/10.1007/BF01448847) proved that a stable plan of this kind always exists when two players want exactly opposite things.
+
+<MixViz />
+
+<Callout type="try">
+
+1. The guard is at the door 80% of the time. The thief sees this and takes the window.
+2. Move the guard to 0.50. The two lines cross here. Both ways in are equally bad for the thief.
+3. Raise the prize behind the door to 4. The crossing moves to 0.71, so the guard has to be at the door more often.
+
+</Callout>
+
+<Callout type="example">
+
+The thief gains 1 if it gets in and loses 1 if it is caught. The guard is at the door with chance $g$.
+
+- **At the door** the thief expects $(1 - g) \cdot 1 - g \cdot 1 = 1 - 2g$.
+- **At the window** the thief expects $g \cdot 1 - (1 - g) \cdot 1 = 2g - 1$.
+
+The two are equal when $1 - 2g = 2g - 1$, so $g = 0.5$. With any other number, the thief has a better side to choose.
+
+</Callout>
+
+This matters for checking AI agents. If a monitor always inspects the first ten actions, an agent under pressure can learn to behave well for ten actions. Random checks leave nothing to learn.
+
+<Callout type="warn">
+
+**Expecting real agents to find the equilibrium.** The equilibrium says where agents stay if they get there. It does not say that they will get there. People and language models can start somewhere else. In [one study](https://arxiv.org/abs/2305.16867), language models did poorly in games that need coordination. Test your agents and do not only calculate.
+
+</Callout>
+
+<Callout type="plain">
+
+A Nash equilibrium is an outcome where nobody gains by moving alone. It can be bad for everyone. With several stable outcomes, agree on a rule. With none, choose at random.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Two agents both use an old data format. Both would gain if both switched, and an agent that switches alone loses. Is the current state a Nash equilibrium?
+
+<Answer>
+Yes. Nobody gains by switching alone. It is stable, although there is a better outcome for both.
+</Answer>
+</Question>
+
+<Question>
+How do you get those two agents to the better outcome?
+
+<Answer>
+Let them switch at the same time, with an agreed date or one rule for everyone. The problem is moving alone, so remove that part.
+</Answer>
+</Question>
+
+<Question>
+You check 5% of an agent's actions. Is it better to check every twentieth action or a random 5%?
+
+<Answer>
+A random 5%. The cost is the same, but a fixed pattern can be learned and avoided.
+</Answer>
+</Question>
+
+<Question>
+Two copies of one model meet at a shared file, and both politely wait forever. What is missing?
+
+<Answer>
+A convention. The game has two good outcomes, and the agents have no way to pick one. A rule such as "the lowest id goes first" solves it.
+</Answer>
+</Question>

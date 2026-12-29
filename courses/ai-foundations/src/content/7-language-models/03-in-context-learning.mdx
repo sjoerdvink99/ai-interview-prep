@@ -1,0 +1,108 @@
+import { InContextViz } from '../../viz/InContextViz'
+
+export const meta = {
+  title: 'Learning from the prompt',
+  summary: 'Put a few examples in the prompt and the model picks up the task, although none of its weights change.',
+  goals: [
+    'Explain how learning from a prompt differs from training',
+    'Turn a task into a prompt with a few examples',
+    'Explain how examples narrow down what the task could be',
+    'Say what the model forgets when the conversation ends',
+  ],
+}
+
+Until about 2020, a new task meant a new round of training. Then people noticed something odd. If you show a large language model a few examples in its **prompt**, it often does the task right away.
+
+## The idea in plain words
+
+Look at this list.
+
+- sea → aes
+- moon → noom
+- lamp → ?
+
+You know the answer is *pmal*. Nobody explained the rule, and your brain was not retrained. You looked at the examples, found the pattern and applied it.
+
+A language model does the same. The prompt is a text, and the model predicts what comes next. The best way to predict the next line is to work out what the earlier lines have in common. This is called **in-context learning**.
+
+## See it
+
+<InContextViz />
+
+<Callout type="try">
+1. Without examples, all five rules are equally likely.
+2. Turn on **2 → 4**. Three rules survive, because 2 + 2, 2 × 2 and 2² are all 4. The model cannot know which one you mean.
+3. Add **3 → 6**. Only *double it* fits both, and the answer for 5 is now clear.
+4. Turn off 2 → 4 and keep only **4 → 8**. Now *double it* and *add 4* are left. A good example is one that rules things out.
+</Callout>
+
+This toy is a simple picture of one leading explanation ([Xie et al., 2021](https://arxiv.org/abs/2111.02080)). The model has seen countless tasks in its training text. The examples help it to find out **which** one is meant here.
+
+## Zero, one or a few examples
+
+| Name | What the prompt contains |
+| --- | --- |
+| Zero-shot | only the instruction |
+| One-shot | the instruction and one example |
+| Few-shot | the instruction and a handful of examples |
+
+A few-shot prompt can be very short.
+
+```text
+Review: The soup was cold.  → negative
+Review: Best pizza in town! → positive
+Review: We waited an hour.  →
+```
+
+Examples are often better than a long explanation when the **format** matters. The model copies the length, the style and the labels.
+
+## Compared with training
+
+| | Training | In-context learning |
+| --- | --- | --- |
+| What changes | the weights | nothing, only the input |
+| Needs | thousands of examples or more | a few |
+| Lasts | for good | until the conversation ends |
+| Costs | a training run | a longer prompt each time |
+
+## How is this possible?
+
+Part of the answer lies in heads that you have already met. [Induction heads](#/learn/transformers/multi-head-attention) find an earlier place in the text that looks like the current one, and copy what came next ([Olsson et al., 2022](https://arxiv.org/abs/2209.11895)). Large models have more abstract versions, which match by meaning instead of by exact words. How it all works in detail is still being studied.
+
+<Callout type="real">
+**GPT-3** ([Brown et al., 2020](https://arxiv.org/abs/2005.14165)) made this famous. With 175 billion parameters and a few examples in the prompt, it could translate, answer questions and do simple arithmetic, without any update to its weights.
+</Callout>
+
+<Callout type="warn">
+The model may use your examples differently than you think. [Min et al. (2022)](https://arxiv.org/abs/2202.12837) gave models examples with **random** labels, and the results hardly got worse. Often the examples mainly show the format and the kind of input, while the skill itself comes from pretraining.
+</Callout>
+
+<Callout type="plain">
+Training changes the model. A prompt changes only what the model is looking at. Good examples rule out the wrong ideas about what you want.
+</Callout>
+
+## Check yourself
+
+<Question>
+You teach a chatbot a new word in one conversation. Does it know the word in a new conversation?
+
+<Answer>
+No. The word was only in the prompt, and the weights did not change. Some products save notes and put them back into the prompt, which looks like memory.
+</Answer>
+</Question>
+
+<Question>
+You want dates written as 2026-03-01. You have the example "1 January 2026 → 2026-01-01". Why is it a poor example?
+
+<Answer>
+Day and month are both 01, so it does not show which comes first. "4 March 2026 → 2026-03-04" rules out the wrong order.
+</Answer>
+</Question>
+
+<Question>
+You use the same 50 examples in every one of a million requests. What might be better?
+
+<Answer>
+[Fine-tuning](#/learn/language-models/fine-tuning). It puts the behavior into the weights, so you do not pay for the long prompt each time.
+</Answer>
+</Question>

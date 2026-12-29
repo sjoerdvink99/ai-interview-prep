@@ -1,0 +1,108 @@
+import { PlaybookViz } from '../../viz/experience/PlaybookViz'
+
+export const meta = {
+  title: 'A playbook that grows',
+  summary: 'If a model rewrites its whole memory after each task, details vanish. Adding and editing single items keeps them.',
+  goals: [
+    'Explain how repeated summarizing destroys a memory',
+    'Describe the three roles in ACE',
+    'Compute how many lessons survive repeated rewriting',
+    'Say when a growing memory makes an agent worse',
+  ],
+  terms: [
+    ['Context', 'All the text a model reads before it answers.', 'The instructions, the notes and the question'],
+    ['Context collapse', 'A rewrite that shrinks the memory to a short, empty summary.', 'From 18,282 tokens to 122'],
+    ['Token', 'A piece of text of about three quarters of a word.', '"playbook" may be two tokens'],
+  ],
+  papers: ['suzgun-2025', 'zhang-2025-ace'],
+}
+
+An agent had collected 18,282 tokens of notes and answered 66.7% of its questions correctly. Then it tidied up its notes. One step later it had 122 tokens left and scored 57.1%. That is worse than an agent with no notes at all, which scored 63.7%.
+
+## The idea in plain words
+
+Copy a drawing by hand, then copy the copy, and so on. After ten rounds the details are gone. Nobody removed them on purpose. Each round lost a few.
+
+The same happens when a model rewrites its notes again and again. A model that is asked to rewrite a long text tends to make it shorter. The opening example is from [Zhang et al. (2025)](https://arxiv.org/abs/2510.04618), who call it **context collapse**.
+
+<PlaybookViz />
+
+<Callout type="try">
+
+1. The agent learns three lessons per task. With 20% lost in each rewrite, the red line stops at about 12, however long the agent works.
+2. Set the loss to 0.05. The line goes higher and still bends.
+3. Set it to 0. Only then do the two methods give the same result.
+
+</Callout>
+
+The red line goes flat where the losses equal the gains. With three new lessons and a loss of 20%, that is where $0.2 \times n = 3 \times 0.8$, so $n = 12$.
+
+## A cheatsheet that the model writes
+
+[Suzgun et al. (2025)](https://arxiv.org/abs/2504.07952) gave models a memory that they fill themselves while they work through a list of questions. They call it Dynamic Cheatsheet. In the [game of 24](#/learn/answers/searching-a-tree), GPT-4o went from 10% to 99%. It had discovered that a short Python program solves every such puzzle, wrote that down, and used it from then on.
+
+This shows how much one good note can do. It also shows the limit. The puzzles were all alike.
+
+## Items instead of one text
+
+Zhang et al. propose a method called ACE. The memory is a **playbook**, which is a list of separate items. Three roles work on it.
+
+1. The **generator** does the task.
+2. The **reflector** reads what happened and names the lessons.
+3. The **curator** adds a few items or edits single ones. It never rewrites the whole.
+
+Because each change is small, old items survive. The paper reports 10.6% better results on agent tasks and 8.6% on finance tasks than strong rivals.
+
+<Callout type="example">
+
+An item in a playbook might look like this. The example is our own.
+
+> **[pay-07]** The list of transactions comes in pages of 20. Load all pages before you add up amounts. *Helped 6 times, hurt 0 times.*
+
+It has a name, so it can be edited. It has counts, so you can see if it earns its place. It says when to act and what to do.
+
+</Callout>
+
+<Callout type="warn">
+
+**Growing without feedback.** ACE got its best results when it could see whether an answer was right or whether code ran. Without a reliable signal, the authors saw that both ACE and Dynamic Cheatsheet can make an agent worse. The rule of [the test](#/learn/foundations/the-signal) holds for notes too.
+
+</Callout>
+
+<Callout type="research">
+
+A playbook with named items is a small database, and the curator edits it with operations such as add, merge and delete. You can define these operations as a grammar. Then every change can be logged, checked and undone, which a free rewrite does not allow.
+
+</Callout>
+
+<Callout type="plain">
+
+Do not let a model rewrite its whole memory. Keep a list of items, change a few at a time, and count how often each one helps. Notes help only when something tells you which ones are right.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+An agent learns 5 lessons per task and loses half of all its notes in each rewrite, including the new ones. How many can it keep in the long run?
+
+<Answer>
+5. If it has $n$ notes, then $n = 0.5 \times (n + 5)$, which gives $n = 5$.
+</Answer>
+</Question>
+
+<Question>
+Why did GPT-4o jump to 99% in the game of 24, and why should you not expect this elsewhere?
+
+<Answer>
+One program solves all puzzles of this kind, and the model stored it. Few real tasks can all be solved by one trick.
+</Answer>
+</Question>
+
+<Question>
+What is the advantage of counting how often an item helped?
+
+<Answer>
+You can remove items that never help or that hurt. Without counts, a wrong item stays forever.
+</Answer>
+</Question>

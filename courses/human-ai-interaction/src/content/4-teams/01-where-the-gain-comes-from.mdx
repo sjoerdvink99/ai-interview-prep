@@ -1,0 +1,123 @@
+import { OverlapViz } from '../../viz/teams/OverlapViz'
+
+export const meta = {
+  title: 'Where the gain of a team comes from',
+  summary: 'On average, a person with an AI does worse than the better of the two alone. A team wins only if the two make different mistakes and can tell who is right.',
+  goals: [
+    'Explain what complementarity is',
+    'State the main result of the review of 106 studies',
+    'Compute the ceiling of a team from the mistakes it shares',
+    'Name two sources of a team gain',
+  ],
+  terms: [
+    ['Complementarity', 'The team does better than each member could alone.', 'Two eyes see depth, one does not'],
+    ['Augmentation effect', 'The person does better with AI than without it.', 'You find more bugs with a tool'],
+    ['Shared mistakes', 'Cases that both get wrong.', 'Neither knows the word'],
+    ['Meta-analysis', 'A study that combines the results of many studies.', 'One average from 106 experiments'],
+  ],
+  papers: ['vaccaro-2024', 'hemmer-2024', 'steyvers-2022'],
+}
+
+You and a friend join a pub quiz. You both know everything about football and nothing about opera. Your friend is brilliant, and your team is no better than your friend alone.
+
+## The idea in plain words
+
+Two people help each other when they know different things. If they know the same things, one of them could stay home. The same holds for a person and an AI.
+
+A second thing is needed. When you disagree, someone must see who is right. A team with great knowledge and bad arguments still gives wrong answers.
+
+If a team beats both of its members, we call this **complementarity**. This is a high bar. It is not enough that the person improves. If the AI alone would do even better, the team adds nothing.
+
+## See it
+
+<OverlapViz />
+
+<Callout type="try">
+
+1. You share six mistakes and pick the right one half of the time. The team scores 75%, and the AI alone scores 80%.
+2. Set **skill at picking** to 1. The team reaches 85%, and that is the ceiling. In the six shared cases nobody knows the answer.
+3. Set **mistakes you share** to 0. The ceiling is now 100%. Nobody got smarter. You only became more different.
+
+</Callout>
+
+Two numbers decide everything. The first is how much the mistakes overlap, which sets the ceiling. The second is how well you choose when you disagree, which decides how close you get.
+
+## What 106 studies say
+
+[Vaccaro, Almaatouq and Malone (2024)](https://arxiv.org/abs/2405.06087) combined the results of 106 experiments in which people, AI and both together did the same task.
+
+- On average the team did **worse** than the better of the two alone. The effect is small ($g = -0.23$).
+- When **people** were better than the AI, the team beat both ($g = 0.46$).
+- When the **AI** was better than people, the team lost compared with the AI alone ($g = -0.54$).
+- Tasks where you **decide** between options showed losses. Tasks where you **create** something looked better, though the gain by itself could be chance.
+
+In these numbers, $g$ is a standard way to compare effects. Zero means no difference, and 0.5 is a medium effect.
+
+The third point makes sense if you think of the lesson on [measuring reliance](#/learn/trust/measuring-reliance). If the AI is usually right, a person who steps in is usually wrong to do so. If the person is the expert, they can tell when the AI is off.
+
+Do not read this as "teams do not work". On average the person did get better with help. The team was still a little worse than its best member.
+
+## Two sources of gain
+
+[Hemmer et al. (2025)](https://arxiv.org/abs/2404.00029) ask where a gain can come from. They name two differences.
+
+- **Different information.** The person sees something the AI does not get. In their study people saw a photo of a house, and the AI had only the numbers.
+- **Different abilities.** Both see the same thing and are good at different parts of it.
+
+[Steyvers et al. (2022)](https://doi.org/10.1073/pnas.2111547119) show the same with a statistical model. Combining a person and a machine can beat combining two machines, even if the person is a bit worse. What matters is that they are wrong in different places.
+
+<Callout type="example">
+
+Three ways to help a doctor who reads scans.
+
+- **The same scan, the same question.** Mistakes overlap a lot. There is little to win.
+- **The doctor also talks to the patient.** Different information. The doctor knows that the pain is on the left.
+- **The AI counts tiny spots, and the doctor judges the shape.** Different abilities. Both are needed.
+
+Before you build a team, ask what the person knows that the AI cannot know.
+
+</Callout>
+
+<Callout type="warn">
+
+**Comparing only with the person alone.** "Doctors with AI beat doctors without AI" can be true while the AI alone beats both. Always report three numbers. The person, the AI, and the two together.
+
+</Callout>
+
+<Callout type="research">
+
+The ceiling is easy to compute before you run a study. Take the answers of people and of the AI on the same cases and count the shared mistakes. If the ceiling is close to the best member, choosing between the two answers can gain little. Look for a task where people and AI can find a new answer together, or choose another task. The [AI Evaluation](/courses/ai-evaluation/#/learn/real-world/human-ai-teams) course shows how to report such a study.
+
+</Callout>
+
+<Callout type="plain">
+
+A team wins when its members make different mistakes and can tell who is right. On average this does not happen by itself. Look for work where the person knows something that the AI does not.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+You are wrong in 10 of 100 cases and the AI in 10 others. No case is shared. What is the ceiling?
+
+<Answer>
+100%. In every case at least one of you is right. You reach it only if you always pick the right one.
+</Answer>
+</Question>
+
+<Question>
+In 106 studies, when did the team beat both members?
+
+<Answer>
+When the person was better than the AI alone. The authors think that these people could tell when to follow the AI and when not to.
+</Answer>
+</Question>
+
+<Question>
+A person scores 70%, the AI 90%, and together they score 85%. Is that complementarity?
+
+<Answer>
+No. The person improved, but the AI alone does better than the team.
+</Answer>
+</Question>

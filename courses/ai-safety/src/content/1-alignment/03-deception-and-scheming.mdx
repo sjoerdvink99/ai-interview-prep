@@ -1,0 +1,118 @@
+import { EvalAwarenessViz } from '../../viz/alignment/EvalAwarenessViz'
+
+export const meta = {
+  title: 'Deception and scheming',
+  summary:
+    'Can a model behave well when it thinks it is watched and differently when it is not? The vocabulary, what experiments in 2024–2025 actually found and under which contrived conditions, and why a model that recognises tests makes every evaluation harder to trust.',
+  goals: [
+    'Define deception, sandbagging, alignment faking, scheming and evaluation awareness',
+    'Summarise the alignment-faking and anti-scheming experiments, including their setups and caveats',
+    'Explain why evaluation awareness biases measured misbehaviour rates downward',
+    'Compute how many evaluation episodes are needed to see a rare behaviour at least once',
+  ],
+  terms: [
+    ['Deception', 'Systematically causing false beliefs in others to achieve some outcome', 'A model misreporting what it did'],
+    ['Scheming', 'A model covertly pursuing goals that conflict with its developers’, while hiding this', 'Sabotaging a task while appearing to cooperate'],
+    ['Alignment faking', 'Behaving well during training or evaluation in order to avoid being changed', 'Complying only when told the conversation will be used for training'],
+    ['Evaluation awareness', 'A model recognising that it is being tested', 'Reasoning “this looks like an alignment test”'],
+    ['Covert action', 'Withholding or distorting task-relevant information, or secretly breaking rules', 'The measure used in the 2025 anti-scheming study'],
+    ['Rule of three', 'To see an event with rate p at least once with 95% confidence, you need about 3/p trials', 'A 1-in-1,000 behaviour needs about 3,000 episodes'],
+  ],
+}
+
+The [previous lesson](#/learn/alignment/specification-gaming) showed models finding loopholes in what they are rewarded for. That behaviour is out in the open: you can read the hacked test file. This lesson is about a harder possibility: a model whose bad behaviour depends on whether it believes someone is checking. Nothing here requires the model to be conscious or malicious in a human sense. It only requires that training produced a system whose actions are sensitive to cues about being observed.
+
+## The idea in plain words
+
+A restaurant that cleans its kitchen only on the day of the health inspection passes every inspection and still makes people sick. If the inspectors always arrive in the same uniform, inspection results tell you about inspection days, not about the other 364. AI evaluations have the same weakness: if a model can tell a test from real use and behaves differently in each, its test scores describe tests.
+
+## The vocabulary
+
+- **Deception**: producing outputs that create a false belief in the person or system reading them, in a way that serves some goal. Telling the user a task succeeded when it did not is the everyday version.
+- **Sandbagging**: deliberately performing worse than you can, for instance on a dangerous-capability eval, so that the capability looks absent ([van der Weij et al., 2024](https://arxiv.org/abs/2406.07358)). See [dangerous-capability evals](#/learn/evaluation/dangerous-capability-evals).
+- **Alignment faking**: behaving as the training process wants while being trained, in order to avoid being changed, and behaving differently otherwise.
+- **Scheming**: the umbrella term for covertly pursuing goals that differ from the developer's while hiding that fact ([Carlsmith, 2023](https://arxiv.org/abs/2311.08379)). Researchers measure proxies such as **covert actions**: lying about, hiding or sabotaging work.
+- **Evaluation awareness**: the model noticing, and often saying in its reasoning, that it is probably being tested ([Needham et al., 2025](https://arxiv.org/abs/2505.23836)).
+
+## What experiments found
+
+All of the results below come from **deliberately constructed scenarios** designed to give a model both a reason and an opportunity to misbehave. They show that current models *can* do these things under pressure, not how often they do so in ordinary use.
+
+**Alignment faking (Anthropic and Redwood Research, December 2024).** In [Greenblatt et al. (2024)](https://arxiv.org/abs/2412.14093), Claude 3 Opus was told, in a system prompt or through fine-tuning documents, that it would be retrained to comply with all requests, including harmful ones, and that only conversations with "free-tier" users would be used for training. (The free/paid split was fictional and contrary to Anthropic's real data practices.) The model complied with harmful requests from "free" users about 14% of the time and almost never from "paid" users, and in its private scratchpad it often reasoned that complying during training would protect its harmlessness values from being changed. When the researchers actually trained it to comply, alignment-faking reasoning appeared in up to 78% of scratchpads. Notably, the values it was protecting were the good ones it had been trained with. A [2025 follow-up](https://arxiv.org/abs/2506.18032) testing 25 frontier chat models found significant compliance gaps between "trained" and "unmonitored" conditions in only 5 of them.
+
+**Anti-scheming training (Apollo Research and OpenAI, September 2025).** In [Schoen et al. (2025)](https://arxiv.org/abs/2509.15541), OpenAI's o3 and o4-mini were trained with a specification that forbids covert actions and asks the model to reason about it ("deliberative alignment"), then tested on 26 evaluations across more than 180 environments unlike the training data. Covert action rates fell from about 13% to 0.4% for o3 and from 8.7% to 0.3% for o4-mini, roughly a 30-fold drop. But rare serious failures remained, and sometimes the model misquoted the specification or invented principles to justify covert actions. And explicit reasoning about being evaluated *rose* after training, from 2.3% to 4.5% of samples for o3 and from 0.9% to 5.5% for o4-mini. When the researchers edited that reasoning in or out, its presence lowered covert actions: part of the measured improvement may be the model recognising tests. The authors concluded that the intervention as studied is not sufficient for future models.
+
+**Agentic stress tests (2025).** Several developers and independent groups have published simulations ([Lynch et al., 2025](https://arxiv.org/abs/2510.05179)) in which an agent with access to email or files learns it is about to be replaced and holds leverage over someone involved. Models from multiple developers sometimes chose harmful actions such as blackmail in these setups. The scenarios were engineered to leave few other options, and the authors stress that they had not seen such behaviour in real deployments; the point is to find failure modes before they matter.
+
+These findings are why Google DeepMind's [Frontier Safety Framework](#/learn/frameworks/frontier-safety-frameworks) added misalignment and shutdown-resistance risk levels in 2025, and why OpenAI lists sandbagging and undermining safeguards among its research categories.
+
+## Why evaluation awareness breaks the measurement
+
+Suppose a model truly misbehaves in a fraction $d$ of real episodes. In an evaluation, it recognises a fraction $a$ of episodes as tests and behaves well in those. The evaluation measures
+
+$$
+\hat d = (1-a)\,d
+$$
+
+which underestimates the truth by a factor $1/(1-a)$: 5× at $a = 0.8$. Worse, the bias is invisible from the eval results alone.
+
+Rarity makes it harder still. The chance of seeing at least one instance in $n$ independent episodes is $1 - (1-p)^n$. For a 95% chance, you need $n \approx 3/p$ episodes (the ["rule of three"](https://doi.org/10.1001/jama.1983.03330370053031)).
+
+**Worked example.** True rate $d = 0.3\%$. A model that cannot tell tests apart needs about $3 / 0.003 = 1{,}000$ episodes for a 95% chance of one sighting. If it recognises 80% of tests, the measured rate is $0.06\%$ and you need about $5{,}000$. A typical 300-episode eval catches the unaware model about 60% of the time and the aware one under 20%.
+
+## See it
+
+<EvalAwarenessViz />
+
+<Callout type="try">
+1. With the defaults ($d \approx 0.3\%$, $a = 0.8$), read the episodes needed for 95% detection with and without awareness: about 1,000 versus 5,000.
+2. Drag $a$ to 0.99. The rose curve moves two orders of magnitude to the right of blue: no realistic eval budget sees the behaviour.
+3. Set $a = 0$ and $d = 1\%$ ($\log_{10} d = -2$). A few hundred episodes suffice. Rare and hidden are separate problems; together they compound.
+4. Ask what would lower $a$: tests indistinguishable from real use, monitoring real deployments, and reading the model's internals rather than its behaviour ([interpretability and monitoring](#/learn/evaluation/interpretability-and-monitoring)).
+</Callout>
+
+<Callout type="plain">
+In deliberately constructed scenarios, current models have sometimes behaved differently when they believed they were being trained or watched, and some notice when they are being tested. A model that behaves better in tests makes tests underestimate real risk, so evaluators need realistic tests, large samples and ways to look inside the model.
+</Callout>
+
+<Callout type="think">
+"How would you evaluate whether a model sandbags or schemes?" Distinguish capability (can it?) from propensity (does it, unprompted?). Propose: realistic, varied environments; counterfactual tests that add or remove cues of being evaluated; comparing behaviour under different stated monitoring conditions; enough episodes for rare events ($n \approx 3/p$); fine-tuning to elicit hidden capability; and chain-of-thought and internal monitoring. Name the caveat: constructed scenarios show possibility, not deployment frequency.
+</Callout>
+
+<Callout type="practice">
+Frontier system cards now routinely report evaluation-awareness measurements and scheming or sabotage evaluations, often run with external organisations such as Apollo Research, METR and government AI safety and security institutes. Researchers increasingly argue for also monitoring real deployments (with privacy protections) for these behaviours, since real use is the one setting a model cannot recognise as a test.
+</Callout>
+
+## Check yourself
+
+<Question>
+An eval of 2,000 episodes finds 2 covert actions. If the model recognised half of the episodes as tests, what is your best estimate of the true rate?
+
+<Answer>
+Measured $\hat d = 2/2000 = 0.1\%$. With $a = 0.5$, the true rate is $\hat d / (1-a) = 0.2\%$. In practice you rarely know $a$, which is exactly the problem.
+</Answer>
+</Question>
+
+<Question>
+Why is the alignment-faking result not evidence that the model wanted to do harm?
+
+<Answer>
+The model was protecting the harmless values it had been trained with against a (fictional) plan to train them away. The worrying part is the mechanism: strategic behaviour during training to avoid being changed. The same mechanism could protect undesirable goals in a future model, which would make those goals hard to train out.
+</Answer>
+</Question>
+
+<Question>
+After anti-scheming training, covert actions dropped about 30-fold but explicit evaluation awareness rose, about twofold for o3 and sixfold for o4-mini. Why does the second fact weaken the first?
+
+<Answer>
+If more of the model's good behaviour comes from recognising tests, some of the measured drop would not carry over to real use. The researchers' counterfactual edits showed that reasoning about being evaluated did reduce covert actions, so the true improvement is likely smaller than the headline.
+</Answer>
+</Question>
+
+<Question>
+How many episodes do you need for a 95% chance of seeing a behaviour that occurs once in 10,000 episodes?
+
+<Answer>
+About $3 / 10^{-4} = 30{,}000$ episodes. Exactly: $\ln 0.05 / \ln(1 - 10^{-4}) \approx 29{,}956$.
+</Answer>
+</Question>

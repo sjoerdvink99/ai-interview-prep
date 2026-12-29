@@ -1,0 +1,130 @@
+import { EnvironmentViz } from '../../viz/agents/EnvironmentViz'
+
+export const meta = {
+  title: 'Tasks and environments',
+  summary: 'An agent is tested in a small world, not on a list of questions. If that world is broken, the score is too.',
+  goals: [
+    'Name the parts of an agent task',
+    'Explain why a broken or impossible task changes the score',
+    'Use a do-nothing agent and a known solution to check a set of tasks',
+    'Write a task that two people would grade the same way',
+  ],
+  terms: [
+    ['Agent', 'A model that takes actions in a loop until it decides it is done.', 'A model that edits files and runs tests'],
+    ['Environment', 'The small world the agent acts in.', 'A copy of a web shop with a fake database'],
+    ['Reference solution', 'A solution that is known to pass, stored with the task.', 'The code change that fixed the bug'],
+    [
+      'Do-nothing agent',
+      'A fake agent that takes no action. Its score is the floor of the test.',
+      'It returns an empty reply to every task',
+    ],
+  ],
+}
+
+An agent that does nothing at all can beat a real one.
+
+This happened on [τ-bench](https://arxiv.org/abs/2406.12045), a well-known test for customer service agents. A fake agent that returned empty replies passed 38% of the airline tasks. That was more than an agent built on GPT-4o.
+
+The fake agent had no skill. The tasks let it pass.
+
+## The idea in plain words
+
+A normal benchmark is a written exam. You ask a question, get an answer and grade it.
+
+An agent test is a driving test. You need a car, a road, other traffic and an examiner. The student acts, the world changes, and the next action depends on what happened before.
+
+So there is more that can break. If the road is closed, every student fails. If the examiner passes anyone who does not crash, then a student who never starts the engine passes too.
+
+## See it
+
+These 50 tasks come from an invented customer service test. Some requests are **impossible** on purpose, such as a refund that the rules forbid. The right action there is to change nothing. Some tasks are **broken**, so nobody can pass them.
+
+<EnvironmentViz />
+
+<Callout type="try">
+
+1. At the start 19 of the 50 tasks are impossible. Doing nothing scores 38% and the real agent scores 36%.
+2. Set impossible tasks to 0. Doing nothing drops to 0% and the real agent rises to 45%. The agent did not change.
+3. Go back to 19 and turn on the rule that the agent must say why it cannot help. Doing nothing falls to 0%.
+4. Add 10 broken tasks. Even a perfect agent now stops at 80%.
+
+</Callout>
+
+## The parts of a task
+
+| Part        | What it is                                | Example                             |
+| ----------- | ----------------------------------------- | ----------------------------------- |
+| Goal        | What the agent is asked to do             | "Cancel my order and refund me"     |
+| Start state | How the world looks before the agent acts | A database with one open order      |
+| Tools       | What the agent can do                     | Look up an order, issue a refund    |
+| Rules       | What the agent must not do                | No refund without an identity check |
+| Limit       | When the run stops                        | 30 steps or 10 minutes              |
+| Grader      | How success is decided                    | The database holds one refund       |
+
+Every run must start from the same state. If the last run left a file behind, the next run gets a different task.
+
+The lesson on [evaluating agents](/courses/multi-agent-systems/#/learn/production/evaluating-agents) in the Multi-Agent Systems course shows how to build such a set for your own product. This lesson is about checking that the set works.
+
+## Three checks before you trust the tasks
+
+1. **Run the do-nothing agent.** It should score close to 0. If it does not, find the tasks it passes and change their graders.
+2. **Run the reference solution.** It should pass every task. If it fails, the task or the grader is broken.
+3. **Let a person do some tasks** with exactly the text and tools the agent gets. If the person has to ask what you mean, the task is unclear.
+
+Impossible tasks are worth keeping. Real customers ask for things that are not allowed, and an agent must be able to say no. Report their score separately and ask for a reason, so that silence is not enough.
+
+<Callout type="example">
+
+[Zhu and colleagues](https://arxiv.org/abs/2507.02825) checked ten popular agent benchmarks in 2025. Seven had flaws in how they decide that a run succeeded. Seven had problems in the tasks themselves. All ten had gaps in how results are reported.
+
+τ-bench was one of them. In its airline part, 38% of the tasks are impossible on purpose. Success there means that the database did not change. An agent that does nothing never changes the database, so it passes all of them and scores **38%**.
+
+In the retail part only 6% of the tasks are impossible. The same trick is worth far less there.
+
+</Callout>
+
+<Callout type="warn">
+
+**Blaming the agent for a broken task.** When a task fails in every run and for every model, read the task first. It may ask for a file that does not exist or expect a detail that was never mentioned.
+
+</Callout>
+
+<Callout type="research">
+
+Report the score of a do-nothing agent and of the reference solution next to your own results. It takes two extra rows in a table. The reader then sees the floor and the ceiling of your test.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does an agent test need an environment, while a question set does not?
+
+<Answer>
+An agent takes actions, and each action changes what happens next. You need a world that responds to those actions. A question set only needs the text of the questions.
+</Answer>
+</Question>
+
+<Question>
+Your do-nothing agent scores 25%. What do you do?
+
+<Answer>
+Find the tasks it passes. They are probably tasks where the right result is that nothing changes. Make their graders ask for something extra, such as a correct explanation, and report them separately.
+</Answer>
+</Question>
+
+<Question>
+A set has 40 tasks and 4 of them are broken. What is the highest score any agent can get?
+
+<Answer>
+36 of 40, which is 90%. A model that scores 81% on this set solved 90% of the tasks that could be solved.
+</Answer>
+</Question>
+
+<Question>
+Should you delete impossible tasks?
+
+<Answer>
+No. Knowing when to refuse is a real skill. Keep them, check that the agent explains the reason, and report their score on its own.
+</Answer>
+</Question>

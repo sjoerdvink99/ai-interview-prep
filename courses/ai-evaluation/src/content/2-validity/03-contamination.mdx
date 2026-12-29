@@ -1,0 +1,152 @@
+import { ContaminationViz } from '../../viz/validity/ContaminationViz'
+
+export const meta = {
+  title: 'Contamination',
+  summary: 'If a model saw the test during training, the score mixes skill with memory. You can estimate how much.',
+  goals: [
+    'Explain how test questions end up in training data',
+    'Compute how much leaked questions can raise a score',
+    'Choose a check for contamination and know what it can show',
+    'Protect your own benchmark before you publish it',
+  ],
+  terms: [
+    ['Contamination', 'Test questions, or close copies, were in the training data.', 'A test with its answers on a public website'],
+    ['Memorization', 'Repeating something seen before instead of solving it.', 'Knowing the answer is 42 without the steps'],
+    [
+      'Canary string',
+      'A unique code placed in a dataset, so copies can be found and filtered out.',
+      'A long random code at the top of each file',
+    ],
+    ['Held-out set', 'Questions you keep private.', '200 items that never go online'],
+  ],
+}
+
+A student scores 95% on an exam. Later you learn that last year's exam was the same one, and it was on the internet.
+
+Did the student study, or did the student remember? The score cannot tell you. Language models read a large part of the internet, so the same question comes up all the time.
+
+## The idea in plain words
+
+There are two ways to answer "what is 17 times 24?" You can work it out. Or you can remember that someone told you 408.
+
+Both give the right answer. Only the first helps you with 18 times 23.
+
+When a test question was in the training data, a model can answer from memory. This is called **contamination**. Nobody has to cheat for it to happen. Benchmarks are published online, people discuss the questions on forums, and the text is collected with everything else.
+
+## See it
+
+Model A never saw the test and solves 70%. Model B is weaker and solves 60% of new questions. But B has seen part of the test, and it gets every question it has seen right.
+
+<ContaminationViz />
+
+<Callout type="try">
+
+1. Start at 0%. A wins with 70% against 60%.
+2. Move to 25%. The two models tie at 70%.
+3. Move to 50%. B now scores 80% and wins by 10 points.
+4. Look at the dashed line. On new questions B is still at 60%. Its skill never changed.
+
+</Callout>
+
+You can compute the score of B yourself.
+
+<Breakdown
+  tex="\text{score} = c + (1 - c) \times s"
+  parts={[
+    ['c', 'the share of questions the model has seen and remembers'],
+    ['1 - c', 'the share it has not seen'],
+    ['s', 'its real skill, which is its score on new questions'],
+  ]}
+/>
+
+With half of the questions seen, that is 0.5 + 0.5 × 0.6 = 0.8. This is the simplest case, where the model remembers all seen questions. Real memory is less perfect, so the effect is often smaller.
+
+## How big is it in practice?
+
+[GSM8K](https://arxiv.org/abs/2110.14168) is a popular set of grade school math problems. [Zhang and colleagues](https://arxiv.org/abs/2405.00332) hired people to write a new set, GSM1k, in the same style and with the same difficulty. No language model helped, and the new problems were not online.
+
+If models truly solve such problems, both sets should give the same score. People found the two sets about equally hard. Some models dropped by up to 8 points on the new set.
+
+There was a second clue. Models that found the original GSM8K problems more predictable, word for word, tended to drop more. That points to partial memorization.
+
+Two other lessons from the same study matter. Many of the strongest models showed little or no drop. And a drop of 8 points means that most of the score was real.
+
+Sometimes developers say it themselves. The [GPT-4 report](https://arxiv.org/abs/2303.08774) notes that part of the GSM8K training set was included in the model's training data.
+
+## Ways to check
+
+| Check            | What you do                                                                          | Limit                                         |
+| ---------------- | ------------------------------------------------------------------------------------ | --------------------------------------------- |
+| New questions    | Write a fresh set of equal difficulty                                                | Costs time, and "equal" is hard to prove      |
+| Before and after | [Compare questions](https://arxiv.org/abs/2403.07974) from before and after the training data ends                       | Newer questions may also be harder            |
+| Completion       | [Give the first half](https://arxiv.org/abs/2308.08493) of a question and see if the model writes the rest word for word | Finds exact copies only                       |
+| Rewording        | Change names and numbers                                                             | A drop can also mean the model is fragile     |
+| Canary search    | Look for the [unique code](https://arxiv.org/abs/2206.04615) of the dataset                                              | Works only if the code was kept with the copy |
+
+No single check proves that a test is clean. Use two or more and see if they agree.
+
+<Callout type="example">
+
+A model scores 80% on a public test. You write 200 new questions of the same difficulty, and it scores 60%.
+
+Use the formula backward. The score is $c + (1 - c) \times 0.6 = 0.8$, so $0.4 \times c = 0.2$ and $c = 0.5$. If memory explains the whole gap, the model remembers about half of the test.
+
+Now be careful. Perhaps your new questions are a little harder. Let some people answer both sets. If people also score lower on yours, part of the gap is difficulty.
+
+</Callout>
+
+## Protecting your own benchmark
+
+- Keep some questions private and never put them online.
+- Add a canary string to every public file.
+- Do not publish answers as plain text next to the questions.
+- Record the date on which each question was written.
+- Plan to refresh the questions.
+
+Also think about what happens when you run the test. If you send private questions to an outside service, check whether it stores them or trains on them.
+
+<Callout type="warn">
+
+**Calling every drop on new questions "contamination".** The new questions may be harder, or the model may be sensitive to small changes in wording. Compare with people, and compare several models. If all of them drop equally, difficulty is the likely reason.
+
+</Callout>
+
+<Callout type="research">
+
+Reviewers will ask about contamination for any public dataset. Prepare the answer early. Write down when your items were created, where they have been online, and when the training data of each model ends. Then add a small set of new items that nobody has seen. Even 100 are useful, as long as you report how uncertain the comparison is.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A model has a real skill of 50% and remembers 20% of the test. What does it score?
+
+<Answer>
+0.2 + 0.8 × 0.5 = 0.6, so 60%. Memory added 10 points.
+</Answer>
+</Question>
+
+<Question>
+Does contamination mean that the developers cheated?
+
+<Answer>
+No. Benchmarks are online and training data is collected on a huge scale. It can happen without anyone noticing.
+</Answer>
+</Question>
+
+<Question>
+A model drops 8 points on new questions. Name two explanations besides memory.
+
+<Answer>
+The new questions are harder, or the model is sensitive to small differences in style. Chance is a third one if there are few questions.
+</Answer>
+</Question>
+
+<Question>
+Why does a canary string not stop contamination?
+
+<Answer>
+It only helps developers find and remove the files. They have to look for it, and it gets lost when someone copies a question without the code.
+</Answer>
+</Question>

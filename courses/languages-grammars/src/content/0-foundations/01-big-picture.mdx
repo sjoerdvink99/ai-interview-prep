@@ -1,0 +1,92 @@
+import { BigPictureViz } from '../../viz/BigPictureViz'
+
+export const meta = {
+  title: 'The big picture',
+  summary: 'Why formal languages exist, and how the whole course fits on one page: from text, to structure, to meaning, to action.',
+  plain: 'Whenever a person (or an AI) types something a computer must act on, the computer has to answer three questions: is this well-formed, what is its structure, and what does it mean? Formal languages, grammars and compilers are the toolkit for answering those questions precisely. Think of it like a recipe card: first check it is written in a format you can read, then work out which steps belong together, then actually cook.',
+  goals: [
+    'Explain in your own words what a formal language is and why we need one',
+    'Name the five stages from text to action and which module covers each',
+    'Say which kind of mistake each stage can catch',
+    'Explain why formal languages matter for human–AI interaction',
+  ],
+  terms: [
+    ['Formal language', 'A precisely defined set of allowed strings. For most languages used in practice, a machine can decide what is and is not valid.'],
+    ['Natural language', 'A language people speak, like English: flexible, ambiguous and without a complete rulebook.'],
+    ['Syntax', 'The form of a sentence: which symbols may appear, in what order.'],
+    ['Semantics', 'The meaning of a sentence: what it says, or what happens when you run it.'],
+    ['Parsing', 'Working out the grammatical structure of a piece of text.'],
+    ['Compiler', 'A program that translates text in one language into instructions another system can carry out.'],
+    ['Domain-specific language (DSL)', 'A small language designed for one job, such as SQL for databases or regular expressions for text search.'],
+  ],
+}
+
+## Why not just use English?
+
+People are very good at reading meaning into loose language. Computers are not. If you tell a graph tool "show the big ones", it cannot know whether *big* means many connections, large labels, or high weight.
+
+A **formal language** removes the guesswork. It is a language with an exact rulebook: for any piece of text, the rules decide whether it is allowed and what it means. Programming languages, query languages, spreadsheet formulas, regular expressions, JSON and the command bar in your favourite tool are all formal languages. An early mathematical study of such rulebooks is [Chomsky (1956)](https://doi.org/10.1109/TIT.1956.1056813).
+
+<Callout type="idea">
+A formal language trades **flexibility** for **precision**. You can say fewer things, but in a well-designed one everything you can say has exactly one meaning, and a machine can check it.
+</Callout>
+
+## From text to action in five steps
+
+Every system that acts on text goes through roughly the same steps. Try it with a small command language for a graph tool:
+
+<BigPictureViz />
+
+What happened, step by step:
+
+1. **Text.** At first, the computer sees only a row of characters: `h`, `i`, `g`, `h`, … No meaning yet.
+2. **Words.** It groups characters into **tokens**, the "words" of the language: `highlight`, `nodes`, `>`, `3`. A stray `~` fails here. (Lesson 3.1.)
+3. **Structure.** It checks that the words come in an allowed order and builds a **parse tree** showing which words belong together. `highlight where nodes` fails here: every word is known, but the order is wrong. This is the job of a **grammar**. (Modules 2 and 3.)
+4. **Meaning.** It turns the tree into a precise instruction, such as "action: highlight, target: nodes, where degree > 3". (Module 4.)
+5. **Action.** It carries the instruction out. (Module 5.)
+
+Each step catches a different kind of mistake, which is why error messages from real tools differ so much ("unexpected character" vs "syntax error" vs "type error").
+
+## The map of this course
+
+- **Module 0, Foundations**: the vocabulary — sets, strings, languages, and how to read the notation in papers.
+- **Module 1, Regular languages**: the simplest machines (finite automata) and patterns (regular expressions). Good for recognising *words*.
+- **Module 2, Grammars**: rules that describe *nested structure*, like brackets inside brackets, and how far different kinds of rules can go.
+- **Module 3, Parsing**: the algorithms that actually build the structure from text.
+- **Module 4, Meaning**: how to say precisely what a structure means, and how to catch nonsense before running it.
+- **Module 5, Compilation**: turning meaning into instructions a machine runs.
+- **Module 6, Domain-specific languages**: designing your own small languages, and using grammars to keep AI output well-formed ([Willard and Louf, 2023](https://arxiv.org/abs/2307.09702)).
+
+<Callout type="note">
+You do not need a computer-science background for this course. Every symbol is introduced the first time it appears, read out loud in words, and collected in the **Notation index**. Every technical word is in the **Glossary**. When a lesson feels dense, play with its figure first and read the text second.
+</Callout>
+
+<Callout type="lens">
+In human–AI interaction, a formal language is a **shared representation** ([Heer, 2019](https://doi.org/10.1073/pnas.1807184115)): a format that both a person and a model can read, write and check. When an assistant turns "highlight the well-connected nodes" into `highlight nodes where degree > 3`, the formal version can be shown to the person, corrected, saved, and executed reliably. Designing that format well, with the right words, the right structure and the right limits, is the theme running through every lesson here.
+</Callout>
+
+## Check yourself
+
+<Question>
+Which step rejects `show nodes where degree ~ 3`, and why?
+
+<Answer>
+Step 2, making words. `~` is not a symbol the language knows, so the text cannot even be split into valid tokens.
+</Answer>
+</Question>
+
+<Question>
+Which step rejects `highlight where nodes`? Why is that a different kind of mistake?
+
+<Answer>
+Step 3, structure. Every word is valid on its own, but the grammar requires a verb, then a target, then an optional filter. The *order* is wrong, not the words.
+</Answer>
+</Question>
+
+<Question>
+Give an example of a formal language you used this week, and one thing it cannot express.
+
+<Answer>
+For example, a spreadsheet formula like `=SUM(A1:A10)`. It cannot express "the cells that look important". Formal languages only express what their rules allow, which is both their strength and their limit.
+</Answer>
+</Question>

@@ -1,0 +1,130 @@
+import { InfoViz } from '../../viz/InfoViz'
+
+export const meta = {
+  title: 'Entropy, cross-entropy & KL',
+  summary: 'Measuring surprise. The loss most classifiers and language models are trained on, and the standard ruler for the side effects of steering.',
+  goals: [
+    'Explain information content as surprise, −log p',
+    'Compute the entropy of a small distribution',
+    'Explain cross-entropy as the standard classification loss',
+    'Interpret KL divergence and explain why it is not symmetric',
+  ],
+  notation: [
+    ['-\\log_2 p(x)', 'minus log base two of p of x', 'The surprise of outcome x, in bits'],
+    ['H(p)', 'entropy of p', 'Average surprise of p: −Σ p(x) log p(x)'],
+    ['H(p, q)', 'cross-entropy of p and q', 'Average surprise when outcomes come from p but you predict with q'],
+    ['D_{\\mathrm{KL}}(p \\,\\|\\, q)', 'K L divergence of p from q', 'Extra surprise from using q instead of p: Σ p log(p / q)'],
+    ['\\log_2,\\ \\ln', 'log base two, natural log', 'Base 2 measures information in bits; ln (base e) in nats'],
+    ['\\mathcal{L}_{\\mathrm{CE}} = -\\log q(y)', 'cross-entropy loss', 'The training loss when the correct answer is y'],
+  ],
+}
+
+How surprised should you be by an outcome? If it was certain, not at all. If it had a 1-in-1000 chance, very. **Information theory** ([Shannon, 1948](https://doi.org/10.1002/j.1538-7305.1948.tb01338.x)) turns "surprise" into a number. That number gives us the loss function used to train almost every classifier and language model, and the standard way to measure what a steering intervention breaks.
+
+## The idea: surprise
+
+The **surprise** of an outcome with probability $p$ is $-\log_2 p$, measured in **bits**. (See [logarithms](#/learn/notation/exponentials-and-logarithms).)
+
+| outcome probability $p$ | surprise $-\log_2 p$ |
+|---|---|
+| $1$ (certain) | $0$ bits |
+| $\frac12$ (a fair coin flip) | $1$ bit |
+| $\frac14$ | $2$ bits |
+| $\frac{1}{1024}$ | $10$ bits |
+
+Each halving of the probability adds one bit of surprise. And surprises of independent events add up, because logs turn multiplication into addition.
+
+## Entropy: average surprise
+
+The **entropy** of a distribution $p$ is how surprised you are **on average**:
+
+<Breakdown
+  tex="H(p) = -\sum_x p(x) \log_2 p(x)"
+  parts={[
+    ['-\\log_2 p(x)', 'the surprise of outcome x'],
+    ['p(x) \\cdot \\dots', 'weighted by how often x actually happens'],
+    ['\\sum_x', 'added over all outcomes: the average surprise'],
+  ]}
+/>
+
+**Worked example.** A fair coin: $H = \frac12 \cdot 1 + \frac12 \cdot 1 = 1$ bit. A coin that lands heads 90% of the time: $H = -0.9\log_2 0.9 - 0.1\log_2 0.1 \approx 0.9 \cdot 0.152 + 0.1 \cdot 3.32 \approx 0.47$ bits. The biased coin is more predictable, so it carries less surprise.
+
+<Callout type="plain">
+Entropy measures how unpredictable something is. A sure thing has entropy 0. A fair choice among $n$ options has the maximum, $\log_2 n$ bits.
+</Callout>
+
+## Cross-entropy: surprise with a wrong guess
+
+Now suppose outcomes really come from $p$, but you **believe** they come from a model $q$. You feel surprise $-\log_2 q(x)$ but outcomes still happen as often as $p$ says. Your average surprise is the **cross-entropy**:
+
+<Breakdown
+  tex="H(p, q) = -\sum_x p(x) \log_2 q(x)"
+  parts={[
+    ['p(x)', 'how often x really happens'],
+    ['-\\log_2 q(x)', 'how surprised your model q is when x happens'],
+    ['H(p, q)', 'your average surprise using q in a world that follows p'],
+  ]}
+/>
+
+Guessing wrong can only make you more surprised on average, so $H(p, q) \ge H(p)$. The extra is the **Kullback–Leibler (KL) divergence** ([Kullback & Leibler, 1951](https://doi.org/10.1214/aoms/1177729694)):
+
+<Breakdown
+  tex="D_{\mathrm{KL}}(p \,\|\, q) = H(p, q) - H(p) = \sum_x p(x) \log_2 \frac{p(x)}{q(x)}"
+  parts={[
+    ['H(p, q)', 'your surprise with the model q'],
+    ['H(p)', 'the surprise you could not avoid, even with the perfect model'],
+    ['D_{\\mathrm{KL}}(p \\,\\|\\, q)', 'the extra surprise caused by q being wrong; 0 exactly when q = p'],
+  ]}
+/>
+
+<InfoViz />
+
+<Callout type="try">
+1. Drag the aqua $q$ bars until they match the blue $p$ bars. The orange KL segment shrinks to nothing, and cross-entropy equals entropy.
+2. Drag $q$ for "cat" down to almost zero while $p$ still gives it a high probability. KL jumps up.
+3. Compare the two KL readouts. $D_{\mathrm{KL}}(p\,\|\,q)$ and $D_{\mathrm{KL}}(q\,\|\,p)$ are usually different numbers.
+</Callout>
+
+<Callout type="warn">
+KL divergence is **not symmetric**: $D_{\mathrm{KL}}(p \,\|\, q) \ne D_{\mathrm{KL}}(q \,\|\, p)$ in general. It is especially large when $q$ gives almost no probability to something $p$ says happens often. So it is a "divergence", not a true distance.
+</Callout>
+
+## The training loss of a classifier
+
+During training, the "true" distribution for one example is certain: all probability on the correct answer $y$. So $p(y) = 1$ and every other $p(x) = 0$. The cross-entropy sum then has only one term left:
+
+$$
+\mathcal{L} = -\log q(y)
+$$
+
+**The loss is the model's surprise at the correct answer.** If the model gave the correct answer probability $0.5$, the loss is $1$ bit; if $0.01$, about $6.6$ bits. Minimizing it pushes $q(y)$ toward $1$. Image classifiers, language models predicting the next word, and policies imitating expert moves are all trained this way. For language models you will also see **perplexity** ([Jelinek et al., 1977](https://doi.org/10.1121/1.2016299)), $2^{\mathcal{L}}$ (or $e^{\mathcal{L}}$ in nats): roughly, how many options the model is torn between on average.
+
+<Callout type="steer">
+A good steering intervention changes the target behavior **and little else**. The standard way to measure "little else" is the KL divergence between the model's output distributions with and without steering, on inputs that have nothing to do with the target. Small KL means few side effects. [Arditi et al. (2024)](https://arxiv.org/abs/2406.11717), for example, reject a candidate refusal direction if removing it changes the outputs on harmless prompts by a KL of $0.1$ or more.
+</Callout>
+
+## Check yourself
+
+<Question>
+What is the entropy of a fair four-sided die, in bits?
+
+<Answer>
+Each side has $p = \frac14$ and surprise $-\log_2 \frac14 = 2$ bits. The average of four 2s is $2$ bits. This is also $\log_2 4$, the maximum for four options.
+</Answer>
+</Question>
+
+<Question>
+A model gives the correct class probability $0.25$. What is the cross-entropy loss in bits?
+
+<Answer>
+$-\log_2 0.25 = 2$ bits.
+</Answer>
+</Question>
+
+<Question>
+Why does $D_{\mathrm{KL}}(p \,\|\, q)$ become huge when $q(x) \approx 0$ for some $x$ that has $p(x) > 0$?
+
+<Answer>
+That term is $p(x)\log\frac{p(x)}{q(x)}$. As $q(x)$ approaches $0$, the fraction grows without limit, and so does its log. The model is enormously surprised by something that actually happens.
+</Answer>
+</Question>

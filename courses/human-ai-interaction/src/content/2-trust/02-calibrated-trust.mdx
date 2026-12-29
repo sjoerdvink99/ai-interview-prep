@@ -1,0 +1,123 @@
+import { CalibrationViz } from '../../viz/trust/CalibrationViz'
+
+export const meta = {
+  title: 'Trust that matches',
+  summary: 'More trust is not the goal. The goal is trust that fits what the system can really do.',
+  goals: [
+    'Define trust in a way that separates it from reliance',
+    'Explain what calibrated trust means',
+    'Tell misuse, disuse and abuse apart',
+    'Say what gives people good reasons to trust',
+  ],
+  terms: [
+    ['Trust', 'Being willing to depend on something when it could hurt you if it fails.', 'Lending your car to a friend'],
+    ['Reliance', 'What you actually do. You follow the system or you do not.', 'You take the route it suggests'],
+    ['Calibrated trust', 'Trust that matches what the system can do.', 'You trust it with sums and not with law'],
+    ['Misuse', 'Relying on a system when you should not.', 'Driving into a lake because the map said so'],
+    ['Disuse', 'Not using a system that would have helped.', 'Switching off an alarm that is usually right'],
+  ],
+  papers: ['lee-see-2004', 'mayer-1995', 'jacovi-2021', 'parasuraman-riley-1997'],
+}
+
+"How do we get users to trust our AI?" is a common question in product meetings. It is the wrong question. If the AI is wrong a third of the time, a user who trusts it has a problem.
+
+## The idea in plain words
+
+You trust your dentist with your teeth and not with your taxes. You trust a new babysitter a little at first, and more after a few good evenings. Good trust depends on the person, the task and what you have seen.
+
+Trust in a machine should work in the same way. It should go up when the system deserves it, and down when it does not. [Lee and See (2004)](https://doi.org/10.1518/hfes.46.1.50_30392) call this **calibration**, like a scale that shows the right weight.
+
+## See it
+
+<CalibrationViz />
+
+<Callout type="try">
+
+1. The point starts in the red area. The system can do 40%, and you trust it for 80%. Drag it down to the diagonal.
+2. Now move it to the right. The system got better and your trust did not follow. You are in the yellow area, and you do work for nothing.
+3. A marketing campaign moves the point straight up. Which side do you end up on?
+
+</Callout>
+
+You can reach the green band in two ways. You can improve the system, or you can help people see it as it is. Lee and See make the second one a design goal. They speak of **appropriate reliance**, and not of more reliance.
+
+## Trust is not reliance
+
+**Trust** is an attitude in your head. **Reliance** is what you do. They often go together, and sometimes they do not. You may rely on a system you do not trust because you have no time. You may trust it and still do the work yourself because you enjoy it.
+
+This matters when you measure. A question like "do you trust this system?" does not tell you what a person will do. The lesson on [measuring experience](#/learn/research/measuring-experience) has more on this.
+
+## What trust is made of
+
+A well-known definition comes from research on trust between people. [Mayer, Davis and Schoorman (1995)](https://doi.org/10.5465/amr.1995.9508080335) say that trust is the willingness to be **vulnerable** to someone. Without a risk there is no need for trust. They name three grounds for it.
+
+- **Ability.** Can they do it?
+- **Benevolence.** Do they want good things for me?
+- **Integrity.** Do they keep to rules that I accept?
+
+[Jacovi et al. (2021)](https://arxiv.org/abs/2010.07487) apply this to AI and add a useful distinction. Trust is **warranted** when it comes from what the system can really do, and **unwarranted** when it comes from something else, such as a friendly voice or a nice design.
+
+## Four ways it goes wrong
+
+[Parasuraman and Riley (1997)](https://doi.org/10.1518/001872097778543886) gave names to the problems.
+
+| Word | Meaning | Example |
+| --- | --- | --- |
+| Use | You choose to use it | You turn on cruise control |
+| Misuse | You rely on it too much | You stop looking at the road |
+| Disuse | You rely on it too little | You ignore an alarm that rang falsely too often |
+| Abuse | Someone automates a task without thinking of the people | A company removes the button to reach a person |
+
+Misuse is often called **overreliance** today, and disuse **underreliance**.
+
+<Callout type="example">
+
+A tool finds errors in contracts. It finds 95% of wrong dates and 40% of unfair clauses. The team says "we trust it" and stops reading.
+
+For dates that is fine. For clauses it is misuse. One level of trust for the whole tool cannot be right, because the tool is good at one thing and bad at another. So show the two numbers separately.
+
+</Callout>
+
+<Callout type="warn">
+
+**Trying to raise trust.** A warm voice, a human name and a confident tone raise trust without making the system better. That moves people into the red area. If your measure of success is a higher trust score, a bad system with good marketing wins.
+
+</Callout>
+
+<Callout type="research">
+
+When you write that a design improves trust, say in which direction. Better is to report trust when the system was right and when it was wrong. A good design makes these two numbers move apart.
+
+</Callout>
+
+<Callout type="plain">
+
+Trust is being willing to depend on something that might fail you. It is good when it matches what the system can do, for each kind of task. Aim for the match, and not for more.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A system improves from 60% to 90%, and people keep using it as before. What is this called?
+
+<Answer>
+Disuse, or underreliance. Trust did not follow the improvement, so people miss help that they could use.
+</Answer>
+</Question>
+
+<Question>
+Give an example of reliance without trust.
+
+<Answer>
+You follow a route planner you find unreliable, because you are lost and have no other choice.
+</Answer>
+</Question>
+
+<Question>
+Why is a friendly avatar a poor way to build trust?
+
+<Answer>
+It says nothing about what the system can do. The trust it creates is unwarranted, and people will rely on wrong answers.
+</Answer>
+</Question>

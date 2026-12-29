@@ -1,0 +1,146 @@
+import { AirBoxViz } from '../../viz/cooling/AirBoxViz'
+import { ComfortViz } from '../../viz/cooling/ComfortViz'
+import { SetpointViz } from '../../viz/cooling/SetpointViz'
+
+export const meta = {
+  title: 'Temperature and humidity',
+  summary: 'Servers are happy at 27 °C, warmer than most offices. The dew point tells you when air turns into water, and a warmer hall saves energy up to a point.',
+  goals: [
+    'Give the recommended temperature range for air-cooled servers and say who sets it',
+    'Explain the dew point with a cold bottle',
+    'Say what goes wrong when air is too damp and when it is too dry',
+    'Explain why a warmer hall saves energy and why too warm does not',
+  ],
+  terms: [
+    ['ASHRAE', 'The American society of heating and cooling engineers. Its ranges for server rooms are used around the world.', 'Recommended air of 18 to 27 °C'],
+    ['Inlet temperature', 'The temperature of the air that enters the front of a server.', '24 °C in the cold aisle'],
+    ['Recommended range', 'The range to aim for every day.', '18 to 27 °C'],
+    ['Allowable range', 'A wider range in which the equipment is tested to work.', '15 to 32 °C for class A1'],
+    ['Relative humidity', 'How full the air is with water, compared with the most it can hold at that temperature.', '50% means half full'],
+    ['Dew point', 'The temperature at which air is full and water starts to appear.', 'Air of 27 °C and 50% has a dew point of about 16 °C'],
+    ['Static electricity', 'Electric charge that builds up on things and jumps over as a spark.', 'The shock from a door handle in winter'],
+  ],
+}
+
+Many people picture a data center as a freezer where you need a coat. Older halls were like that. A modern hall can be as warm as a summer day, and the servers are fine with it. So how warm is too warm, and why does anyone care about the humidity?
+
+## The idea in plain words
+
+Servers are like house plants. They do well in a wide range, and they suffer at the edges. Too hot slows them down. Too damp makes metal corrode. Too dry invites sparks.
+
+The ranges come from **ASHRAE**, the American society of heating and cooling engineers. Its numbers count for the **inlet temperature**, the air at the front of the server. The hot aisle behind it may be far warmer.
+
+ASHRAE gives two ranges in its [2021 guidelines](https://www.ashrae.org/file%20library/technical%20resources/bookstore/supplemental%20files/therm-gdlns-5th-r-e-refcard.pdf), the fifth edition of the book.
+
+- The **recommended range** is 18 to 27 °C. Design and run the hall for this.
+- The **allowable range** is wider. For class A1, the most protected kind of room, it is 15 to 32 °C. Makers test that their machines work there. It is no promise that they last as long.
+
+## Water hides in the air
+
+Temperature is only half the story. Air also carries water you cannot see. Warm air has room for much more of it than cold air.
+
+**Relative humidity** says how full the air is. At 50%, the air holds half of what it could hold at that temperature. Click through to see what happens when you cool the same air down.
+
+<AirBoxViz />
+
+The temperature at which the air is full is the **dew point**. Every surface colder than the dew point gets wet. You see it on a bottle from the fridge. In a data center the bottle is a cold pipe, and there may be electronics under it.
+
+This is why engineers prefer the dew point over relative humidity. The humidity in percent changes with every degree. The dew point stays the same as air moves from the cold aisle to the hot aisle, because the amount of water stays the same.
+
+## The safe zone as a map
+
+Put temperature and humidity on one map, and the ranges become areas. The slanted edges are lines of equal dew point. ASHRAE recommends a dew point between −9 and 15 °C. The relative humidity should stay below 70%, or below 50% if the air contains gases that corrode metal.
+
+<ComfortViz />
+
+<Callout type="try">
+
+1. Start at 24 °C and 45%. This is a good hall. The dew point is 11 °C, so a pipe at 14 °C stays dry.
+2. Raise the humidity to 80%. The dew point jumps to 20 °C. The air is too damp, and the pipe gets wet.
+3. Set 30 °C and 40%. You are in the yellow area. The machines still work, but this is no place to stay.
+4. Set 24 °C and 5%. The air is too dry.
+
+</Callout>
+
+Dry air has its own problem, **static electricity**. When you walk over a carpet in winter, your body charges up, and a spark jumps to the door handle. Such a spark can kill a chip. For years, halls added water to the air to prevent this.
+
+[Research for ASHRAE](https://scholarsmine.mst.edu/ele_comeng_facwork/2568) showed that the risk is small. On ordinary floors, with ordinary shoes, the chance of building up 8,000 volts rises from 0.27% at a humidity of 25% to 0.43% at 8%. So ASHRAE now allows air as dry as 8%. Its key rule is about people. Anyone who touches the inside of a machine wears a **grounded wrist strap**, a bracelet with a wire that drains the charge.
+
+## Why warmer saves energy
+
+A chiller is a big fridge. It works less hard when it does not have to make things so cold. Warmer air also means more hours in which the weather outside does the cooling for free. The [next lesson](#/learn/cooling/chillers-and-heat-rejection) shows both.
+
+There is a limit. When the air gets warm, the small fans inside the servers speed up. You know from the [airflow lesson](#/learn/cooling/airflow) that a faster fan needs far more power.
+
+<SetpointViz />
+
+<Callout type="try">
+
+1. Start at 18 °C. Cooling takes 360 kW.
+2. Go to 27 °C. The chiller uses a quarter less, and the total is about 302 kW.
+3. Go on to 35 °C. The chiller saves even more, but the fans in the servers eat it all. The total is 370 kW.
+4. Look for the lowest total. It is flat around 25 to 27 °C.
+
+</Callout>
+
+<Callout type="example">
+
+A hall has air of 24 °C with a dew point of 11 °C. The cold water pipes run at 7 °C. Will they drip?
+
+- The pipe is colder than the dew point, because 7 is less than 11. **Yes, it gets wet.**
+- The pipe needs insulation, a thick foam sleeve. The outside of the foam then stays close to 24 °C, far above the dew point.
+- The other cure is warmer water. At 15 °C the bare pipe stays dry.
+
+</Callout>
+
+<Callout type="warn">
+
+**Watching only the thermostat on the wall.** The number that counts is the air at the front of each server. The top server in a row can breathe air that is many degrees warmer than the room average. Measure at the top, the middle and the bottom of the racks.
+
+</Callout>
+
+<Callout type="field">
+
+Researchers from Rutgers University and Microsoft studied [nine very large data centers](https://www.usenix.org/conference/fast16/technical-sessions/presentation/manousakis) in 2016. Humidity mattered more for failures than the other conditions. Hard disks failed much more often in damp air, because the electronics on the disk went bad. The authors still favored cooling with outside air. The savings were far larger than the cost of the extra broken disks.
+
+</Callout>
+
+<Callout type="plain">
+
+Aim for air of 18 to 27 °C at the front of the servers. Keep every cold surface warmer than the dew point, or insulate it. A warmer hall saves energy until the fans inside the servers start to race.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Air has a dew point of 14 °C. A water pipe has a temperature of 12 °C. What happens?
+
+<Answer>
+Drops form on the pipe. Its surface is colder than the dew point, so the air next to it cannot hold all its water.
+</Answer>
+</Question>
+
+<Question>
+You heat a closed room from 20 to 30 °C. What happens to the relative humidity and to the dew point?
+
+<Answer>
+The relative humidity falls, because warm air has room for more water. The dew point stays the same, because the amount of water in the air did not change.
+</Answer>
+</Question>
+
+<Question>
+What is the difference between the recommended and the allowable range?
+
+<Answer>
+The recommended range, 18 to 27 °C, is where a hall should normally run. The allowable range, 15 to 32 °C for class A1, is where the machines are tested to work. It is meant for exceptions.
+</Answer>
+</Question>
+
+<Question>
+An operator raises the hall to 33 °C and the chiller uses less power. The electricity bill goes up anyway. Why?
+
+<Answer>
+The fans inside the servers speed up to keep the chips cool. Their power grows with the cube of the speed, and it can grow faster than the chiller saves.
+</Answer>
+</Question>

@@ -1,0 +1,177 @@
+import { LRViz } from '../../viz/LRViz'
+
+export const meta = {
+  title: 'LR parsing (shift–reduce)',
+  summary: 'Bottom-up parsing: shift tokens onto a stack and reduce whenever the top matches a rule. LR parsers handle left recursion and more grammars than LL.',
+  plain: 'A bottom-up parser reads the input word by word and keeps what it has read on a pile. Whenever the top of the pile forms a complete phrase, it replaces those words by the phrase\'s name, the way you might read "the big dog" and think "that is the subject". Shift means read a word and remember it; reduce means recognise a finished phrase and replace it by its name. The tree grows from the leaves upward, and the parser never has to guess a rule before it has seen the whole phrase.',
+  terms: [
+    ['bottom-up parsing', 'Parsing that starts from the tokens and repeatedly groups them into larger phrases until only the start symbol is left.'],
+    ['shift', 'Read the next token and push it onto the stack.'],
+    ['reduce', 'Replace the right side of a rule on top of the stack by the rule\'s left-side nonterminal.'],
+    ['handle', 'The particular phrase on top of the stack that the parser should reduce next.'],
+    ['LR(k)', 'A class of grammars, and the parser for them, that reads Left to right, builds a Rightmost derivation in reverse and uses k tokens of lookahead.'],
+    ['item', 'A grammar rule with a dot marking how much of it the parser has seen so far.'],
+    ['LR state', 'A set of items: all the rules the parser might currently be in the middle of.'],
+    ['shift/reduce conflict', 'A situation where, in the same state and with the same next token, the parser could either shift or reduce.'],
+    ['reduce/reduce conflict', 'A situation where two different rules could be reduced in the same state with the same next token.'],
+    ['SLR(1)', 'Simple LR: the basic way of building LR tables, which reduces by a rule only if the next token is in the FOLLOW set of its left side.'],
+  ],
+  goals: [
+    'Trace a shift–reduce parse',
+    'Read an LR(0) item A → α·β',
+    'Explain what the LR automaton’s states represent',
+    'Explain shift/reduce and reduce/reduce conflicts',
+  ],
+  notation: [
+    ['A \\to \\alpha \\cdot \\beta', 'A goes to alpha dot beta', 'An item: α seen so far, β still expected'],
+    ['\\text{ACTION}[s, a]', 'action table', 'shift sₙ, reduce rₖ, accept, or error'],
+    ['\\text{GOTO}[s, A]', 'goto table', 'Next state after reducing to A'],
+    ['\\text{LR}(k)', 'L-R-k', 'Left-to-right, Rightmost derivation in reverse, k lookahead'],
+    ['\\text{handle}', 'handle', 'The right-hand side on top of the stack that should be reduced next'],
+  ],
+}
+
+**The problem:** build the parse tree from the tokens upward, so that the parser never has to choose a rule before it has seen the whole phrase that rule covers.
+
+## Why bottom-up?
+
+A top-down parser (lesson 3.3) must choose a rule for $E$ *before* it has read the expression, using only the next token. That is why it cannot cope with left recursion and needs rewritten grammars.
+
+A **bottom-up** parser turns this around. It reads tokens first and decides afterwards. It needs just two moves:
+
+- **Shift**: read the next token and remember it, by pushing it onto a stack.
+- **Reduce**: when the top of the stack is a complete phrase, the right side of some rule, replace it by its name, the rule's left side.
+
+Think of reading a sentence and drawing a bracket around each phrase as soon as it is complete: "the big dog" is a noun phrase, "barked loudly" is a verb phrase, together they are a sentence. The brackets form the parse tree, built from the leaves up.
+
+## A first walk-through: id + id
+
+We use the original, left-recursive expression grammar of lesson 2.4. No rewriting needed:
+
+```
+E -> E + T | T
+T -> T * F | F
+F -> ( E ) | id
+```
+
+Here is the parse of `id + id`, showing the stack (top on the right) after each move:
+
+1. Shift `id`. Stack: `id`.
+2. `id` is a complete $F$. Reduce $F \to \texttt{id}$. Stack: $F$.
+3. A lone $F$ is a complete $T$. Reduce $T \to F$. Stack: $T$.
+4. The next token is `+`, so no product is in progress, and this $T$ is a complete $E$. Reduce $E \to T$. Stack: $E$.
+5. Shift `+`. Stack: $E$ `+`.
+6. Shift `id`. Stack: $E$ `+` `id`.
+7. Reduce $F \to \texttt{id}$, then $T \to F$. Stack: $E$ `+` $T$.
+8. The input is finished, so $E + T$ is a complete sum. Reduce $E \to E + T$. Stack: $E$.
+9. Only the start symbol is left and the input is used up: accept.
+
+The phrase on top of the stack that should be reduced next is called the **handle**. Step 8 shows why left recursion is harmless here: by the time the parser decides on $E \to E + T$, the $E$ is already sitting on the stack. Nothing has to be predicted.
+
+Read the reductions from last to first and you get a derivation that always expands the rightmost nonterminal:
+
+$$
+E \Rightarrow E + T \Rightarrow E + F \Rightarrow E + \texttt{id} \Rightarrow T + \texttt{id} \Rightarrow F + \texttt{id} \Rightarrow \texttt{id} + \texttt{id}
+$$
+
+That is the name **LR**: read **L**eft to right, build a **R**ightmost derivation, in reverse. The method comes from [Knuth (1965)](https://doi.org/10.1016/S0019-9958%2865%2990426-2).
+
+## The hard part: when to reduce
+
+Step 4 hid a real decision. With $T$ on the stack, the parser reduced to $E$ because the next token was `+`. If the next token had been `*`, as in `id * id`, reducing would be a mistake: the $T$ is the start of a product, not a finished sum. The parser must shift the `*` instead.
+
+So the parser needs to know *where it is inside the rules*. That is what items and states record.
+
+## Items: a bookmark in a rule
+
+An **item** is a rule with a dot marking how far the parser has got. Everything left of the dot has been seen; everything right of it is still expected:
+
+$$
+E \to E \cdot + T \qquad \text{“I have seen an } E \text{ and expect } + T \text{ next”}
+$$
+
+An item with the dot at the end, such as $T \to T * F\,\cdot$, means the whole rule has been seen: it is ready to reduce.
+
+## States: sets of hypotheses
+
+At any moment the parser may be in the middle of several rules at once. After reading a single `id` and reducing it to $T$, for example, it cannot yet tell whether that $T$ is a whole sum or the start of a product. So an **LR state** is a *set* of items, all the hypotheses still alive. That $T$ situation is this state:
+
+$$
+\{\ E \to T\,\cdot\ ,\quad T \to T \cdot * F\ \}
+$$
+
+Read aloud: "either I have just finished an $E$ made of a $T$, or I am inside a product and expect `*` next". The first item says reduce; the second says shift the `*`. The next token decides.
+
+The states are built with two operations, which mirror the subset construction of lesson 1.3:
+
+- **Closure** (add what you might be starting): if an item has the dot just before a nonterminal $B$, the parser might be at the very beginning of any rule for $B$, so add $B \to \cdot\,\gamma$ for each of $B$'s rules. Repeat until nothing new is added.
+- **Goto** (move past a symbol): from a state, take every item whose dot is just before some symbol $X$, move the dot past $X$, and take the closure. That is the state the parser is in after seeing $X$.
+
+Starting from the item "about to read a whole $E$" and applying goto on every symbol until no new states appear gives the full list of states (textbooks call it the *canonical collection*). Together with the goto moves, it forms a DFA whose alphabet is the grammar's symbols.
+
+## The tables
+
+That DFA is stored as two tables, which the parser consults at every step:
+
+- $\text{ACTION}[s, a]$: in state $s$ with next token $a$, either *shift* (and go to a given state), *reduce* by a given rule, *accept*, or report an error.
+- $\text{GOTO}[s, A]$: after a reduction produces the nonterminal $A$, which state to go to.
+
+The stack in a real LR parser holds states as well as symbols, so the parser always knows which state it is in. A reduction pops one state per symbol of the rule's right side, then uses GOTO to push the state for the new nonterminal.
+
+How does the table decide between reducing and shifting? The simplest method, **SLR(1)** ("simple LR", [DeRemer, 1971](https://doi.org/10.1145/362619.362625)), uses the FOLLOW sets of lesson 3.2: reduce by $A \to \alpha$ only if the next token can follow $A$. In the state above, FOLLOW($E$) is $\{+, ), \text{\textdollar}\}$, which does not contain `*`, so on `*` the parser shifts.
+
+## Try it
+
+The figure shows, from top to bottom: the stack, with state numbers in italics between the symbols; the input tape; the ACTION and GOTO tables, with the current state's row highlighted; and the numbered rules $r_1$ to $r_6$ used in "reduce" entries. On the left, the panel lists the items in the current state and the move about to be made.
+
+<LRViz />
+
+Step through `id * ( id + id )` and watch:
+
+- At step 3, after three moves, the stack holds $T$ in **state 2**, the two-item state above. The next token is `*`, so the table says *shift*, not reduce. Compare this with `id + id` (type it in), where the same state 2 sees `+` and reduces $E \to T$.
+- Each `id` is shifted, then reduced to $F$ and then to $T$, climbing the precedence levels one rule at a time.
+- After `( id + id )` has been reduced to a single $F$, the stack reads $T$ `*` $F$, a complete handle, and the parser reduces $T \to T * F$.
+- When the parse finishes, the tree appears below. It was assembled from the bottom up, one reduction at a time.
+
+## Conflicts
+
+If a table cell receives two actions (shown in red), the grammar is not SLR(1). There are two kinds:
+
+- **Shift/reduce conflict**: one item wants to reduce while another wants to keep reading. The dangling else of lesson 2.4 is the classic case: after `if c then s`, seeing `else`, the parser could finish the short `if` or keep reading the long one.
+- **Reduce/reduce conflict**: two different complete items, and the next token does not tell them apart.
+
+More careful ways of building the tables resolve more conflicts. **LALR(1)** ("look-ahead LR", the method behind the classic tools yacc and Bison) computes more precise lookahead sets for each state instead of using the whole FOLLOW set. [DeRemer and Pennello (1982)](https://doi.org/10.1145/69622.357187) showed how to do this efficiently. **Canonical LR(1)** is more precise still, at the cost of many more states.
+
+<Callout type="formal">
+Every LL(k) grammar is also LR(k), but not the other way round: LR handles strictly more grammars ([Rosenkrantz and Stearns, 1970](https://doi.org/10.1016/S0019-9958%2870%2990446-8)). The languages with LR(1) grammars are exactly the *deterministic context-free languages*, those recognized by deterministic pushdown automata (lesson 2.6). Grammars outside this class, such as ambiguous ones or one for even-length palindromes, need general methods: **GLR** ("generalized LR", which follows every option of a conflict in parallel, [Tomita, 1987](https://aclanthology.org/J87-1004/)), Earley or CYK (lesson 3.6).
+</Callout>
+
+<Callout type="lens">
+An LR state is literally a **set of hypotheses** about what the user is in the middle of saying. That framing carries over to mixed-initiative systems ([Horvitz, 1999](https://doi.org/10.1145/302979.303030)), where people and AI take turns. An agent that keeps its partial interpretations as explicit items ("they might be building a filter, or a sort") can display them, ask about them, and commit only when the evidence decides, just as an LR parser delays its reduce decision until the next token arrives.
+</Callout>
+
+## Check yourself
+
+<Question>
+What does the stack contain after the first move of any parse of `id + id`, and what is the next move?
+
+<Answer>
+The first move shifts `id`, so the stack holds `id`. The next move is a reduce, $F \to \texttt{id}$, because a lone `id` is a complete $F$.
+</Answer>
+</Question>
+
+<Question>
+Why does the parser reduce $T \to F$ after the first `id` of `id * ( id + id )`, but not reduce $E \to T$ when it sees `*` next?
+
+<Answer>
+`*` is not in FOLLOW($E$), and the item $T \to T \cdot * F$ in the same state says to shift `*`. Reducing to $E$ would commit to a finished sum while a product is still in progress.
+</Answer>
+</Question>
+
+<Question>
+Why can an LR parser use the left-recursive rule $E \to E + T$ directly, when an LL parser cannot?
+
+<Answer>
+An LL parser must pick the rule for $E$ before reading anything, and $E \to E + T$ makes it expand $E$ again without consuming a token, forever. An LR parser only applies $E \to E + T$ once $E$, `+` and $T$ are all already on its stack. The decision comes after the phrase has been read, so recursion on the left causes no loop.
+</Answer>
+</Question>

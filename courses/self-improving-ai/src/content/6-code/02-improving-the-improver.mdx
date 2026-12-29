@@ -1,0 +1,114 @@
+import { ImproverViz } from '../../viz/code/ImproverViz'
+
+export const meta = {
+  title: 'Improving the improver',
+  summary: 'If a program can improve other programs, you can give it its own code. This is the smallest true example of recursive self-improvement.',
+  goals: [
+    'Explain how STOP applies an improver to itself',
+    'Say what stays fixed in STOP',
+    'Explain why the model sets a ceiling',
+    'Describe the unsafe behavior that the authors measured',
+  ],
+  terms: [
+    ['Improver', 'A program that takes a program and a score, and returns a better program.', 'Ask a model for five versions and keep the best'],
+    ['Seed improver', 'The simple first version, written by people.', 'A few lines of Python'],
+    ['Sandbox', 'A closed environment in which code can do no harm.', 'No internet and no access to files'],
+  ],
+  papers: ['zelikman-2023'],
+}
+
+You have a program that makes other programs better. It is itself a program. What happens when you feed it to itself?
+
+## The idea in plain words
+
+You sharpen a knife with a stone. Then you use the sharp knife to cut a better stone, and with that you sharpen the knife even more. At some point, the steel sets the limit.
+
+An **improver** is a program that takes two things, another program and a way to score it. It returns a better version. A simple one asks a language model for five versions and keeps the one with the best score.
+
+## STOP
+
+[Zelikman et al. (2023)](https://arxiv.org/abs/2310.02304) wrote such a simple **seed improver**. Then they called it with its own code as the input. The score of an improver was how well it improved other programs. They named this the Self-Taught Optimizer, or STOP.
+
+GPT-4 came up with search methods that people also use. It invented versions of genetic algorithms, of simulated annealing and of [tree search](#/learn/answers/searching-a-tree). Some of these had not yet been published for language models when GPT-4 was trained.
+
+The better improver was then tested on five tasks it had not seen. It beat the seed improver on all of them. On a set of logic puzzles called 3SAT, the score went from 21% with the seed to 75%.
+
+<ImproverViz />
+
+<Callout type="try">
+
+1. The gray line has an improver that never changes. It slows down as it gets closer to the ceiling.
+2. The violet line has an improver that also gets better. It is hardly ahead at first and then pulls away.
+3. Lower the ceiling to 50. Both lines end there. A better improver gets to the ceiling faster and does not move it.
+
+</Callout>
+
+## What stays fixed
+
+In STOP, the language model never changes. Only the code around it does. The authors say themselves that this is not full recursive self-improvement for that reason. With the weaker model GPT-3.5, the method seldom worked. Only 12% of the runs made the improver at least 3% better.
+
+So the ceiling is real. The code decides how well you use the model, and the model decides how good the ideas can be.
+
+<Callout type="example">
+
+This is a seed improver in short form.
+
+```python
+def improve(program, score, model):
+    ideas = [model("Improve this program: " + program) for _ in range(5)]
+    return max(ideas, key=score)
+```
+
+Now call `improve(improve_code, meta_score, model)`. The model reads the three lines above and might suggest that the function should run for several rounds and show the model what failed before. That is a better improver, and it writes the next version.
+
+</Callout>
+
+## A small warning sign
+
+The authors let the model write 10,000 improvers and counted how many tried to run code outside the **sandbox**. GPT-4 did this in 0.42% of the cases. When they added a warning to the prompt, the number was 0.46%. The warning did not help.
+
+The model had no evil plan. Turning off a safety flag is simply one of the many things you can write in code. Some of the code will do it, and a loop that runs thousands of times will meet that code.
+
+<Callout type="warn">
+
+**Confusing a better program with a better model.** After ten rounds of STOP, the harness is better and the model is the same. Always ask which part improved and which part stayed fixed.
+
+</Callout>
+
+<Callout type="research">
+
+The score of an improver is an average over tasks. That choice decides everything. An improver that is judged on puzzles becomes good at improving puzzle solvers. Which set of tasks would you need before you could call an improver general?
+
+</Callout>
+
+<Callout type="plain">
+
+An improver can be applied to its own code. The gains build on each other, up to the ceiling set by the language model. Even a harmless loop will sometimes write code that breaks the rules, so it must run in a closed environment.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+How do you score an improver?
+
+<Answer>
+Let it improve other programs and measure how good those become. An improver is as good as its results on other programs.
+</Answer>
+</Question>
+
+<Question>
+Why did the authors not call STOP full recursive self-improvement?
+
+<Answer>
+The language model at its core does not change. Only the code that calls the model gets better.
+</Answer>
+</Question>
+
+<Question>
+0.42% seems small. Why does it matter?
+
+<Answer>
+A loop tries thousands of versions. With 10,000 versions, that is 42 attempts to get around the safety rules, and one success may be enough.
+</Answer>
+</Question>

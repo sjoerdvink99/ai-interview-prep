@@ -1,0 +1,115 @@
+import { ArchiveViz } from '../../viz/code/ArchiveViz'
+
+export const meta = {
+  title: 'Agents that rewrite themselves',
+  summary: 'A coding agent can edit its own code. The best systems keep a family tree of all versions instead of only the best one.',
+  goals: [
+    'Explain why coding agents are the natural place for self-improvement',
+    'Compare keeping the best version with keeping an archive',
+    'Explain why a good agent is not always a good parent',
+    'List the main results and what they cost',
+  ],
+  terms: [
+    ['Coding agent', 'An agent that reads, writes and runs code.', 'Fixes a bug in a repository'],
+    ['Archive', 'The collection of all earlier versions, any of which may become a parent.', 'A tree with 80 agents'],
+    ['Clade', 'An agent together with everything that descends from it.', 'A branch of the family tree'],
+    ['SWE-bench', 'A benchmark of real bugs from open source projects.', 'Fix this issue so that the tests pass'],
+  ],
+  papers: ['robeyns-2025', 'zhang-2025', 'wang-2025', 'weng-2026'],
+}
+
+STOP improved a small program. Today's coding agents fix bugs in projects with thousands of files. An agent is also a project with files. So give it the task to fix itself.
+
+## The idea in plain words
+
+Most tools cannot repair themselves. A hammer cannot hit its own head. A coding agent is different, because its skill is changing code, and it is made of code. When it gets better at coding, it also gets better at changing itself.
+
+[Robeyns et al. (2025)](https://arxiv.org/abs/2504.15228) showed that this works. Their agent SICA took the best version so far, let it look through the results of all earlier versions, and asked it to improve itself. On a selection of tasks from **SWE-bench**, it went from 17% to 53%. It gave itself better tools for editing files, for example.
+
+## Keep the best or keep them all?
+
+SICA always continues from the best version. That sounds sensible. [Novelty search](#/learn/tasks/never-running-out) gives you a reason to doubt it.
+
+<ArchiveViz />
+
+<Callout type="try">
+
+1. With **Best only**, go to round 12. The score stops at 28, because no child of the best agent is better.
+2. Switch to **Keep all**. For seven rounds, it is no better.
+3. In round 8, a child of a weak agent reaches 38. In round 10, the score is 47. That branch began with an agent that scored lower than its parent.
+
+</Callout>
+
+## The Darwin Gödel Machine
+
+[Zhang et al. (2025)](https://arxiv.org/abs/2505.22954) keep every version that still works in an **archive**. In each round, they choose parents from it. Agents with high scores are chosen more often, and so are agents with few children. Every agent keeps a chance.
+
+After 80 rounds, the score on SWE-bench went from 20% to 50%. The authors also ran two simpler versions.
+
+- One always built on the latest version. It ended at a lower score.
+- One had a fixed agent make all the changes, as in [ADAS](#/learn/prompts/designing-agents). It improved at first and then slowed down.
+
+So both parts matter, the archive and the self-change.
+
+It is expensive. One run took about two weeks.
+
+## A good agent may be a bad parent
+
+[Wang et al. (2025)](https://arxiv.org/abs/2510.21614) noticed that an agent with a high score can have weak children, and the other way around. They judge an agent by its whole **clade**, which is the agent and all its descendants. Their Huxley-Gödel Machine reached 56.7% on a set of 60 tasks, where the Darwin Gödel Machine reached 53.3%. It used less than half of the computing time.
+
+[Weng et al. (2026)](https://arxiv.org/abs/2602.04837) saw another waste. In a tree, a branch never learns what another branch found. They let a group of agents share their experience and make the next group together. They report 71.0% on SWE-bench Verified, against 56.7% for the best earlier method.
+
+<Callout type="example">
+
+Two agents want to be parents.
+
+- Agent A scores 30. Its three children score 24, 26 and 27.
+- Agent B scores 22. Its three children score 29, 33 and 35.
+
+By its own score, A wins. By the average of its clade, A has $(30 + 24 + 26 + 27)/4 = 26.8$ and B has $(22 + 29 + 33 + 35)/4 = 29.8$. B may have made a change that does not help yet and makes later changes easier.
+
+</Callout>
+
+<Callout type="warn">
+
+**Comparing numbers across papers.** SWE-bench has several versions, and most papers use their own selection of tasks and their own language model. 53% in one paper can be less than 50% in another. Compare only within a table.
+
+</Callout>
+
+<Callout type="research">
+
+An archive is a rich data set about design. Each edge is a change, and you know its effect and its descendants. Which kinds of changes pay off late? If you could describe changes in a common language, you could learn this across many runs.
+
+</Callout>
+
+<Callout type="plain">
+
+A coding agent can improve its own code, because coding is its skill. Keep all versions, since a weak one may start the best branch. Judge a parent by its descendants, and remember that one run can take weeks.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is a coding agent better suited for rewriting itself than an agent that writes poems?
+
+<Answer>
+The skill it improves is the same skill it needs to improve itself. A better poet is not better at changing its own code.
+</Answer>
+</Question>
+
+<Question>
+What is the disadvantage of an archive?
+
+<Answer>
+It costs more. Many rounds go into branches that lead nowhere, and you only know that afterward.
+</Answer>
+</Question>
+
+<Question>
+The Darwin Gödel Machine borrows its name from Schmidhuber's design. What did it replace?
+
+<Answer>
+The proof. The original changes itself only after it has proved that the change helps. The new one makes the change and tests it on a benchmark.
+</Answer>
+</Question>

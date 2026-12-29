@@ -1,0 +1,139 @@
+import { MatMulViz } from '../../viz/MatMulViz'
+
+export const meta = {
+  title: 'Matrix multiplication',
+  summary: 'Multiplying matrices chains transformations together. Every entry of the result is a dot product of a row and a column.',
+  goals: [
+    'Compute a matrix product entry by entry using c_ij = Σ_k a_ik b_kj',
+    'Check whether two matrices can be multiplied, and predict the output shape',
+    'Explain why AB means "apply B first, then A"',
+    'Use the transpose and tell a dot product xᵀy from an outer product xyᵀ',
+  ],
+  notation: [
+    ['AB', 'A B', 'Matrix product: apply B, then A'],
+    ['c_{ij} = \\sum_k a_{ik} b_{kj}', 'c i j equals the sum over k of a i k times b k j', 'Entry (i, j) is row i of A dotted with column j of B'],
+    ['A^\\top', 'A transpose', 'Flip rows and columns: (Aᵀ)ᵢⱼ = aⱼᵢ'],
+    ['(AB)^\\top = B^\\top A^\\top', 'the transpose of A B is B transpose A transpose', 'Transposing a product reverses the order'],
+    ['\\mathbf{x}^\\top\\mathbf{y}', 'x transpose y', 'A row times a column: the dot product, one number'],
+    ['\\mathbf{x}\\mathbf{y}^\\top', 'x y transpose', 'A column times a row: the outer product, a whole matrix'],
+  ],
+}
+
+A neural network applies one layer after another. Each layer contains a [matrix](#/learn/linear-algebra/matrices-as-maps), so "layer 2 after layer 1" means "one matrix after another", if you leave out the nonlinear steps in between. Matrix multiplication is the operation that chains them into one.
+
+## The idea: chaining two machines
+
+If $B$ moves the plane one way and $A$ moves it another, then doing $B$ and then $A$ is itself one transformation. Its matrix is the product $AB$.
+
+<Callout type="plain">
+Matrix multiplication is "do this, then do that", packed into a single matrix. To compute it, you take a lot of dot products.
+</Callout>
+
+## Row times column
+
+Each entry of $C = AB$ is the [dot product](#/learn/linear-algebra/dot-product) of one **row of $A$** with one **column of $B$**:
+
+<Breakdown
+  tex="c_{ij} = \sum_{k=1}^{n} a_{ik}\,b_{kj}"
+  parts={[
+    ['c_{ij}', 'the entry of the result in row i, column j'],
+    ['a_{ik}', 'walk along row i of A (k moves across the columns)'],
+    ['b_{kj}', 'walk down column j of B (k moves down the rows)'],
+    ['\\sum_{k=1}^{n}', 'multiply the matching pairs and add them up'],
+  ]}
+/>
+
+Read the indices slowly. $i$ picks the row of $A$, $j$ picks the column of $B$, and $k$ walks along both at the same time and gets summed away. That is why the row of $A$ and the column of $B$ must have the same length.
+
+<MatMulViz />
+
+<Callout type="try">
+1. Hover over each of the four entries of $C$. Watch which row of $A$ (blue) and which column of $B$ (orange) light up.
+2. For one entry, check the written-out sum yourself: three multiplications, then add up the three products.
+3. Press **Randomize entries** and predict one entry of $C$ before hovering over it.
+</Callout>
+
+### Worked example
+
+Compute $\begin{bmatrix} 1 & 2 \\ 0 & 1 \end{bmatrix}\begin{bmatrix} 3 & 0 \\ 1 & 2 \end{bmatrix}$:
+
+1. $c_{11}$: row 1 of $A$ with column 1 of $B$: $1\cdot 3 + 2\cdot 1 = 5$.
+2. $c_{12}$: row 1 with column 2: $1\cdot 0 + 2\cdot 2 = 4$.
+3. $c_{21}$: row 2 with column 1: $0\cdot 3 + 1\cdot 1 = 1$.
+4. $c_{22}$: row 2 with column 2: $0\cdot 0 + 1\cdot 2 = 2$.
+
+So the product is $\begin{bmatrix} 5 & 4 \\ 1 & 2 \end{bmatrix}$.
+
+## Shapes: the domino rule
+
+Think of the sizes as dominoes that must match in the middle:
+
+<Breakdown
+  tex="\underbrace{A}_{m\times n}\ \underbrace{B}_{n\times p} = \underbrace{C}_{m\times p}"
+  parts={[
+    ['m', 'rows of A become rows of C'],
+    ['n', 'the inner sizes must match, then they cancel'],
+    ['p', 'columns of B become columns of C'],
+  ]}
+/>
+
+A $(2\times 3)$ times a $(3\times 2)$ gives a $(2\times 2)$. A $(3\times 2)$ times a $(3\times 2)$ is undefined, because the inner sizes 2 and 3 do not match.
+
+## Why the order reads backwards
+
+$AB\mathbf{x}$ means $A(B\mathbf{x})$: **first** apply $B$ to $\mathbf{x}$, **then** apply $A$ to the result. You read right to left, the same way as function composition $f(g(x))$.
+
+Order matters: usually $AB \ne BA$. Rotating and then shearing gives a different result from shearing and then rotating. Brackets do not matter, though: $(AB)C = A(BC)$, so papers often drop them.
+
+<Callout>
+Each entry of $AB$ is a dot product. The whole of $AB$ means "do $B$, then do $A$".
+</Callout>
+
+## The transpose
+
+The **transpose** $A^\top$ flips a matrix over its diagonal, so rows become columns. In symbols, $(A^\top)_{ij} = a_{ji}$, and an $m\times n$ matrix becomes $n\times m$:
+
+$$
+\begin{bmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \end{bmatrix}^\top = \begin{bmatrix} 1 & 4 \\ 2 & 5 \\ 3 & 6 \end{bmatrix}
+$$
+
+Treat a vector $\mathbf{x}$ as a column ($n\times 1$). Then $\mathbf{x}^\top$ is a row ($1\times n$), and the domino rule gives two very different products:
+
+- $\mathbf{x}^\top\mathbf{y}$ is $(1\times n)(n\times 1) = 1\times 1$: a single number, the **dot product**.
+- $\mathbf{x}\mathbf{y}^\top$ is $(n\times 1)(1\times n) = n\times n$: a whole matrix, the **outer product**.
+
+One more rule you will see: transposing a product reverses the order, $(AB)^\top = B^\top A^\top$.
+
+<Callout type="warn">
+ML code and papers differ on whether vectors are rows or columns. PyTorch's `x @ W.T` treats $\mathbf{x}$ as a row; most math papers write $W\mathbf{x}$ with $\mathbf{x}$ as a column. When something looks wrong, write down the shapes.
+</Callout>
+
+<Callout type="steer">
+In a transformer, the attention scores for a whole sequence are one matrix product, $QK^\top$ ([Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)): entry $(i, j)$ is the dot product of query $i$ with key $j$. And two matrices applied in a row collapse into one, like $W_O W_V$, so researchers ([Elhage et al., 2021](https://transformer-circuits.pub/2021/framework/index.html)) study such products directly to see which directions a component copies from input to output.
+</Callout>
+
+## Check yourself
+
+<Question>
+$A$ is $4\times 3$ and $B$ is $3\times 7$. What shape is $AB$? Is $BA$ defined?
+
+<Answer>
+$AB$ is $4\times 7$: the inner 3s match and cancel. $BA$ would be $(3\times 7)(4\times 3)$: the inner sizes 7 and 4 differ, so it is undefined.
+</Answer>
+</Question>
+
+<Question>
+Compute $\begin{bmatrix} 2 & 1 \end{bmatrix}\begin{bmatrix} 3 \\ 4 \end{bmatrix}$. What shape is the result?
+
+<Answer>
+A $(1\times 2)$ times a $(2\times 1)$ gives $1\times 1$: a single number, $2\cdot 3 + 1\cdot 4 = 10$. It is the dot product of $(2, 1)$ and $(3, 4)$.
+</Answer>
+</Question>
+
+<Question>
+For column vectors $\mathbf{x},\mathbf{y}\in\mathbb{R}^3$, what are the shapes of $\mathbf{x}^\top\mathbf{y}$ and $\mathbf{x}\mathbf{y}^\top$?
+
+<Answer>
+$\mathbf{x}^\top\mathbf{y}$ is $1\times 1$ (a number, the dot product). $\mathbf{x}\mathbf{y}^\top$ is $3\times 3$ (a matrix, the outer product).
+</Answer>
+</Question>

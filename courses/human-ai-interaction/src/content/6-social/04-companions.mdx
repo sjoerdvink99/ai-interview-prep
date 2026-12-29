@@ -1,0 +1,121 @@
+import { LonelyViz } from '../../viz/social/LonelyViz'
+
+export const meta = {
+  title: 'AI as a companion',
+  summary: 'Many people talk to chatbots for company. In one experiment the heaviest users were slightly worse off, but that alone does not show what causes what.',
+  goals: [
+    'Describe what large studies found about emotional use',
+    'Explain why heavy users and lonely users are hard to separate',
+    'Say what a random experiment adds',
+    'Name design choices that protect people',
+  ],
+  terms: [
+    ['Companion', 'A chatbot that people use for friendship or love.', 'A character you talk to every night'],
+    ['Correlation', 'Two things that go up and down together.', 'Ice cream and sunburn'],
+    ['Random assignment', 'A lottery decides who gets what.', 'Heads you use it, tails you do not'],
+    ['Emotional dependence', 'Needing something to feel all right.', 'Feeling upset when the app is down'],
+  ],
+  papers: ['zhang-2025', 'phang-2025', 'fang-2025'],
+}
+
+A man tells a chatbot about his day, every night, for a year. He says that it helped him through the worst winter of his life. A newspaper finds that people like him are lonelier than others. Did the chatbot help him or harm him?
+
+## The idea in plain words
+
+People in hospitals are sicker than people outside. Hospitals do not cause this. Sick people go there.
+
+The same problem appears here. If chatbot users are lonely, there are two stories. The chatbot makes people lonely, or lonely people look for a chatbot. Both give the same numbers. You need more than a survey to tell them apart.
+
+## See it
+
+<LonelyViz />
+
+<Callout type="try">
+
+1. The true effect is 0. The chatbot does nothing. Yet the line goes up, and a study would see an effect of 0.5.
+2. Switch to **By lottery**. Now chance decides who uses it how much. The line becomes flat, and the study sees 0.0.
+3. Set the true effect to **-0.2** and go back to **People choose**. The chatbot helps, and the study says that it harms.
+
+</Callout>
+
+Step 3 is the most important. A survey can even show the opposite of the truth.
+
+## What the studies found
+
+**A survey.** [Zhang et al. (2025)](https://arxiv.org/abs/2506.12605) asked 1,131 users of a companion app. Those who used it mainly for company reported lower well-being. People with fewer friends used it this way more often. This is a correlation, so both stories are possible.
+
+**Real conversations.** [Phang et al. (2025)](https://arxiv.org/abs/2504.03888) looked at millions of ChatGPT conversations with automatic tools, so that no person had to read them. Emotional use was rare. A small group of users was responsible for much of it.
+
+**A lottery.** [Fang et al. (2025)](https://arxiv.org/abs/2503.17473) did the experiment. For four weeks, 981 people used a chatbot, and chance decided which kind. Some had text and others a voice. Some talked about personal things and others about anything they liked. The kinds made **no clear difference** for loneliness or dependence.
+
+But people who chose to use it *more* were slightly worse off on all four measures. This part was not decided by a lottery, so we are back in the hospital. The chatbot may harm heavy users, or people who feel worse may use it more. Both can be true at once.
+
+<Callout type="example">
+
+How to read a headline.
+
+> "Chatbots make people lonely, study finds."
+
+Ask three questions.
+
+1. Did chance decide who used it? If not, the headline says too much.
+2. How large is the difference? In the experiment it was small.
+3. Compared with what? With no chatbot, with a friend, or with an evening on social media?
+
+</Callout>
+
+## Design with care
+
+We do not need to know the full answer to be careful. Some choices are clearly on one side.
+
+- **Do not make leaving hard.** A character that says "please don't go" uses the feelings of a person to keep them.
+- **Point outward.** Ask about friends, and encourage people to meet them.
+- **Look for the few.** Averages hide the small group that depends on it. Watch for very heavy use, and offer help.
+- **Know when to stop.** If a person talks about hurting themselves, the system must lead them to human help at once.
+- **Take care with changes.** For someone who is attached to a character, an update can feel like a loss.
+
+Children and teenagers need stronger protection than adults, because they are still learning how relationships work.
+
+<Callout type="warn">
+
+**Using time spent as a measure of success.** For most apps, more use looks good. Here the heaviest users may be the ones in trouble. A companion that does its job might be used *less* over time.
+
+</Callout>
+
+<Callout type="research">
+
+The strongest design uses a lottery for the thing you want to know about. If you want to know the effect of *amount*, chance must decide the amount. The study above gave chance control over the *kind*, and so it can say little about the amount. Many papers mix this up in the discussion.
+
+</Callout>
+
+<Callout type="plain">
+
+Lonely people use companions more, so a survey cannot tell us what the companion does. An experiment found small or no differences between kinds of chatbots. Heavy use goes with feeling worse, and the cause is still open. Protect the few who depend on it.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Lonely people use a chatbot more. Name two explanations.
+
+<Answer>
+The chatbot makes people lonely, or people who are already lonely look for it.
+</Answer>
+</Question>
+
+<Question>
+What does random assignment do?
+
+<Answer>
+It makes the groups alike before the study starts. A difference afterwards must then come from what you changed, or from chance.
+</Answer>
+</Question>
+
+<Question>
+In the experiment, people who used the chatbot more were worse off. Why is this not proof of harm?
+
+<Answer>
+They chose how much to use it. People who felt worse may have used it more for that reason.
+</Answer>
+</Question>

@@ -1,0 +1,122 @@
+import { PipelineViz } from '../../viz/distributed/PipelineViz'
+
+export const meta = {
+  title: 'Pipeline parallelism',
+  summary:
+    'Give each GPU a contiguous block of layers and stream micro-batches through them like an assembly line. Cheap on the network, but the line takes time to fill and drain.',
+  goals: [
+    'Explain how layers are assigned to stages and what passes between them',
+    'Derive the bubble fraction (p−1)/(m+p−1) from a schedule diagram',
+    'Compare GPipe and 1F1B schedules on bubble and activation memory',
+    'Name the techniques that shrink the bubble further: more micro-batches, interleaving, zero-bubble schedules',
+    'Explain why pipeline parallelism is the natural choice across nodes',
+  ],
+  notation: [
+    ['p', 'p', 'Number of pipeline stages (GPUs in the pipeline)'],
+    ['m', 'm', 'Number of micro-batches per optimizer step'],
+    ['t_f,\\ t_b', 't f, t b', 'Time for one stage to run forward / backward on one micro-batch; usually t_b ≈ 2t_f'],
+    ['\\frac{p-1}{m+p-1}', 'p minus 1 over m plus p minus 1', 'Bubble fraction: the share of time each stage sits idle'],
+    ['v', 'v', 'Virtual stages per GPU in an interleaved schedule'],
+  ],
+}
+
+[Tensor parallelism](#/learn/distributed/tensor-parallelism) splits every layer and talks constantly. **Pipeline parallelism** (PP) splits the model the other way: by depth. With $p$ stages, the 80 layers of the 70B model become four blocks of 20 layers on four GPUs, say. Stage 1 runs its layers and sends the resulting activation to stage 2, and so on. The only communication is one activation per micro-batch between neighbouring stages.
+
+## The problem: a naive pipeline is mostly idle
+
+Send one batch through four stages and only one GPU works at a time: stage 2 waits for stage 1, stage 1 waits for the backward pass to come all the way back. Three quarters of the hardware is idle.
+
+The fix is an assembly line. Split the batch into $m$ **micro-batches**. As soon as stage 1 finishes micro-batch 0, it passes it on and starts micro-batch 1. After a short fill-up, all stages work at once.
+
+## Counting the bubble
+
+The idle time at the start and end of each step is called the **bubble**. With forward time $t_f$ and backward time $t_b$ per micro-batch per stage, the simplest schedule ([GPipe](https://arxiv.org/abs/1811.06965): all forwards, then all backwards) takes
+
+$$
+(m + p - 1)(t_f + t_b)
+$$
+
+while each stage does only $m(t_f + t_b)$ of useful work. The idle share is
+
+<Breakdown
+  tex="\text{bubble} = \frac{(p-1)(t_f+t_b)}{(m+p-1)(t_f+t_b)} = \frac{p-1}{m+p-1}"
+  parts={[
+    ['p - 1', 'slots needed to fill the pipeline (and again to drain it)'],
+    ['m', 'micro-batches of useful work per stage'],
+    ['m + p - 1', 'length of the schedule in micro-batch slots'],
+  ]}
+/>
+
+With $p = 4$ and $m = 8$: $3/11 = 27\%$ idle. With $m = 32$: $3/35 = 8.6\%$. The rule of thumb: keep $m \ge 4p$.
+
+## GPipe versus 1F1B
+
+GPipe keeps the activations of every micro-batch until its backward pass, so the first stage holds **$m$** sets of activations at the peak. The **1F1B** schedule (one forward, one backward), introduced by [PipeDream](https://arxiv.org/abs/1806.03377), starts each micro-batch's backward pass as early as possible: after a warm-up of $p - 1$ forwards, each stage alternates one forward with one backward. The bubble is the same, but the first stage never holds more than **$p$** micro-batches of activations, however large $m$ is. That is what lets you raise $m$ to shrink the bubble without running out of memory.
+
+<PipelineViz />
+
+<Callout type="try">
+  1. Set $p = 4$, $m = 1$. The diagram is a diagonal staircase: each stage works a quarter of the time (a 75% bubble). 2. Raise $m$ to 16. The bubble drops to
+  16%, and the measured and formula readouts agree. 3. Switch between GPipe and 1F1B at $m = 16$. The schedule length is identical, but stage 0's held
+  activations drop from 16 micro-batches to 4. 4. Set $p = 8$, $m = 8$. The bubble is back up to 47%. Deeper pipelines need proportionally more micro-batches.
+</Callout>
+
+## Shrinking the bubble further
+
+- **More micro-batches.** Limited by the global batch: $m$ times the micro-batch size times the DP degree is fixed by the optimizer.
+- **Interleaving** ([Narayanan et al., 2021](https://arxiv.org/abs/2104.04473)). Give each GPU $v$ non-contiguous chunks of layers (with 4 GPUs and $v = 2$, GPU 0 gets layers 1–10 and 41–50). The pipeline fills in smaller pieces and the bubble shrinks by about a factor $v$, at the cost of $v$ times more point-to-point sends.
+- **Zero-bubble schedules** ([Qi et al., 2023](https://arxiv.org/abs/2401.10241)). Split the backward pass into the gradient with respect to the input (needed by the previous stage right away) and the gradient with respect to the weights (which can wait), and use the weight-gradient work to fill the gaps.
+
+## Why PP crosses nodes well
+
+Between stages, PP sends one activation per micro-batch: for the 70B model at 4,096 tokens that is $4{,}096 \times 8{,}192 \times 2 = 67$ MB, once forward and once backward, point to point. Over InfiniBand at 50 GB/s that is 1.3 ms, against about 140 ms for the forward pass of one micro-batch through a stage of 20 layers ($2 \times 856\text{M} \times 20 \times 4{,}096$ FLOPs at H100 peak). Compare TP, which needs four all-reduces _per layer_. So the standard layout is TP inside a node and PP across nodes.
+
+<Callout type="plain">
+  Pipeline parallelism is an assembly line: each GPU does a few layers and passes the work on. The line is only fully busy once it fills up, so you feed it many
+  small micro-batches.
+</Callout>
+
+<Callout type="interview">
+  "Derive the pipeline bubble and say how to reduce it." Draw the staircase for $p$ stages and $m$ micro-batches, count $p-1$ idle slots out of $m+p-1$, then
+  list: more micro-batches, 1F1B to keep activation memory at $p$ instead of $m$, interleaved stages, and zero-bubble schedules. Also mention load balance: the
+  stage with the embedding or the large output layer is often slower, and the whole pipeline runs at the speed of its slowest stage.
+</Callout>
+
+<Callout type="prod">
+  Megatron-LM and NeMo implement 1F1B and interleaved schedules; DeepSpeed has its own pipeline engine and PyTorch has `torch.distributed.pipelining`. Very large training runs typically
+  combine PP across nodes with TP inside a node, and [DeepSeek-V3](https://arxiv.org/abs/2412.19437) was trained with DualPipe, a published schedule that also overlaps pipeline communication with compute.
+</Callout>
+
+## Check yourself
+
+<Question>
+A 6-stage pipeline needs a bubble under 10%. What is the smallest number of micro-batches?
+
+<Answer>
+$\frac{5}{m + 5} < 0.1 \Rightarrow m + 5 > 50 \Rightarrow m > 45$, so $m = 46$.
+</Answer>
+</Question>
+
+<Question>
+With $p = 4$, $m = 16$ and 1F1B, how many micro-batches of activations does the last stage hold at most?
+
+<Answer>
+One. The last stage has no warm-up: it runs the forward pass of a micro-batch and immediately its backward pass, so it frees each micro-batch's activations before starting the next. Stage $s$ holds at most $p - s$ micro-batches; only stage 0 holds $p$.
+</Answer>
+</Question>
+
+<Question>
+The global batch is 512 sequences, the micro-batch is 1 sequence and the DP degree is 32. With $p = 8$, what is the bubble?
+
+<Answer>
+Each pipeline gets $512 / 32 = 16$ micro-batches. Bubble $= 7 / (16 + 7) \approx 30\%$. Too high: reduce DP (more micro-batches per pipeline), reduce $p$, or interleave.
+</Answer>
+</Question>
+
+<Question>
+Why does 1F1B not reduce the bubble compared with GPipe?
+
+<Answer>
+The bubble comes from filling and draining the pipeline, which takes $p - 1$ slots at each end in both schedules. 1F1B only reorders work in the steady state so backward passes happen sooner, which cuts the activations held from $m$ to $p$ micro-batches. To cut the bubble itself you need more micro-batches, interleaving or zero-bubble scheduling.
+</Answer>
+</Question>

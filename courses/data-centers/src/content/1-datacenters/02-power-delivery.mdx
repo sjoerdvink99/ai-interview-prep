@@ -1,0 +1,153 @@
+import { Flow } from '@core/viz/Flow'
+import { PowerChainViz } from '../../viz/datacenters/PowerChainViz'
+
+export const meta = {
+  title: 'Power delivery',
+  summary: 'Electricity arrives at more than 100,000 volts and ends in a chip at less than one. Follow it through every machine on the way, and see what gets lost and what happens when the grid fails.',
+  goals: [
+    'Follow electricity from the grid to the chip and name each machine',
+    'Explain why the voltage stays high until the last few centimeters',
+    'Work out how much power is lost on the way',
+    'Explain N, N+1 and 2N in plain words',
+    'Explain why new AI racks move to 800 volts',
+  ],
+  terms: [
+    ['Substation', 'The place where a site connects to the high-voltage grid.', 'A fenced yard with large transformers'],
+    ['Transformer', 'A machine that changes the voltage of AC power.', 'From 34,500 V down to 415 V'],
+    ['Switchgear', 'Large switches that send power along a path or cut it off.', 'The fuse box of the building'],
+    ['UPS', 'Uninterruptible power supply. Batteries that take over at once when the grid fails.', 'It covers the seconds until the generators run'],
+    ['Generator', 'An engine that makes electricity on the site.', 'A diesel engine as big as a truck'],
+    ['Busway', 'A rail above the racks that carries power along a row.', 'Racks plug into it from below'],
+    ['Power shelf', 'A drawer in the rack that turns AC into DC for all servers.', 'From 415 V AC to 54 V DC'],
+    ['Regulator', 'A small converter beside the chip for the last step down.', 'From 54 V to 0.8 V'],
+    ['Efficiency', 'The share of power that gets through a machine.', '98% means that 2% turns into heat'],
+    ['Redundancy', 'Having spare equipment, so that one failure does not stop the site.', 'N+1 is one spare, 2N is two of everything'],
+  ],
+}
+
+The power line outside a large data center carries more than 100,000 volts. The chip inside runs on less than one. If you connected them directly, the chip would be gone in an instant. What stands in between?
+
+## The idea in plain words
+
+Think of water that comes down from a mountain lake. It starts high up with a lot of push. On its way it passes one lock after another, and each lock lowers it a little. At the bottom it flows gently into thousands of gardens.
+
+Electricity goes down in steps like that too. Each step is a machine that lowers the voltage. Each machine also turns a little of the power into heat. And because the chips must never go dark, the building keeps a reserve tank of its own. Click on each step.
+
+<Flow
+  caption="The path of the power through a modern data center. The first six steps belong to the building, and the last two sit inside the rack."
+  nodes={[
+    { name: 'Substation', value: '138,000 V', detail: 'The site connects to the high-voltage grid here. Large transformers lower the voltage to 13,000 to 35,000 volts for the trip around the site. Many big AI sites build their own.' },
+    { name: 'Transformer', value: '415 V', detail: 'Near each hall another transformer lowers the voltage again, to 480 volts in North America and 400 to 415 volts in Europe.' },
+    { name: 'Switchgear', detail: 'Large switches send the power along the right path. They cut off a part that has a fault, like the fuse box at home.' },
+    { name: 'UPS', value: 'seconds', detail: 'Batteries take over at once when the grid fails. They carry the load for seconds to minutes, until the generators run.' },
+    { name: 'Generators', value: 'hours', detail: 'Engines on diesel, and more and more on gas, can run the site for hours or days. A site of 100 MW has dozens of them. They mostly stand still and are tested about once a month.' },
+    { name: 'Busway', value: '415 V', detail: 'A rail above the racks carries the power along the row. Some sites use cabinets on the floor instead, called PDUs, short for power distribution units.' },
+    { name: 'Power shelf', value: '54 V', detail: 'A drawer in the rack turns AC into DC. A thick copper bar down the back of the rack brings it to every server. Older servers each had their own supply of 12 volts.' },
+    { name: 'Regulator', value: '0.8 V', detail: 'A tiny converter right beside the chip takes the last step down. It loses about 10%, more than any other step.' },
+  ]}
+/>
+
+Two short names come back often. The **UPS**, short for uninterruptible power supply, is the set of batteries. The **regulator** is the last converter beside the chip.
+
+## Why the voltage stays high for so long
+
+You saw the reason in [electricity from scratch](#/learn/basics/electricity-from-scratch). High voltage needs less current, and less current makes less heat in the wires. So the voltage stays high for as long as possible.
+
+The last step shows how extreme it gets. A GPU of 1,000 watts at 0.8 volts needs 1,000 / 0.8 = 1,250 amps. That is about 140 kettles' worth of current. It can only travel a few centimeters, so the last converter sits right beside the chip.
+
+## What gets lost on the way
+
+The **efficiency** of a machine is the share of power that gets through. To find the efficiency of the whole chain, multiply the steps.
+
+<Callout type="example">
+
+A modern chain has these steps. Substation 99.5%, transformer 98.5%, UPS 98%, busway 99.5%, power shelf 97% and regulator 90%.
+
+- **Multiply them.** 0.995 × 0.985 × 0.98 × 0.995 × 0.97 × 0.90 ≈ **0.834**. About 83 of every 100 watts arrive.
+- **To deliver 100 MW** to the chips, the site must draw 100 / 0.834 ≈ **120 MW**.
+- **The other 20 MW** turns into heat, and the cooling must carry that away too. In a year it is 20 MW × 8,760 hours ≈ 175 GWh, as much as about 17,000 US homes use.
+
+These percentages are typical values, not measurements of one site.
+
+</Callout>
+
+<PowerChainViz />
+
+<Callout type="try">
+
+1. Start with modern AC and 100 MW. The site draws about 120 MW. The longest rose part is the regulator, beside the chip.
+2. Switch to older AC. The loss grows to about 34 MW. Only 75% arrives.
+3. Switch to 800 V DC. There are fewer steps, and the loss falls to about 17 MW.
+4. Under spare equipment, go from N to 2N. The amount of backup doubles for the same computers.
+
+</Callout>
+
+The dashed line in the figure matters. Losses above it belong to the building. Losses below it happen inside the rack, so they count as computer power, although they compute nothing. Remember this for [the lesson on PUE](#/learn/datacenters/pue-and-efficiency).
+
+## Spare parts for everything
+
+A data center that loses power loses all its work at once. So it buys spares. This is called **redundancy**, and it has its own short code. **N** is the number of machines you need.
+
+- **N** is exactly enough. If one fails, some computers go dark.
+- **N+1** is one extra. If you need four battery units, you buy five.
+- **2N** is two of everything, on two separate paths. Each server has two plugs, one for each path.
+
+More spares cost more money and more space. A bank pays for 2N. A building only for AI training sometimes takes less, because a training job can [save its work and start again](#/learn/datacenters/failures-at-scale). [Redundancy and tiers](#/learn/reliability/redundancy-and-tiers) lets you break these designs yourself.
+
+## Why new racks move to 800 volts
+
+A rack of 120 kW at 54 volts needs 120,000 / 54 ≈ 2,200 amps. That takes thick bars of copper. A rack of 1 MW would need about 18,500 amps, and that is not practical. At 800 volts the 120 kW rack needs only 150 amps.
+
+So NVIDIA and its partners are moving to 800 volts DC. It saves copper and skips some conversions. The price is new safety equipment, because high-voltage DC is dangerous to work on. [Inside the rack](#/learn/power/inside-the-rack) goes deeper.
+
+<Callout type="warn">
+
+**Thinking that batteries run the data center for hours.** The batteries only cover the gap until the generators run. That gap lasts seconds to minutes. The generators do the long work.
+
+</Callout>
+
+<Callout type="field">
+
+NVIDIA [wrote in 2025](https://developer.nvidia.com/blog/nvidia-800-v-hvdc-architecture-will-power-the-next-generation-of-ai-factories/) that a rack of 1 MW at 54 volts would need up to 200 kg of copper. It plans full production of 800-volt sites from 2027. Big power machines are also hard to get. During the building wave of 2024 to 2026, large transformers, switchgear and gas turbines took years to arrive. That delays new sites as much as the grid connection does.
+
+</Callout>
+
+<Callout type="plain">
+
+Electricity comes in at very high voltage and goes down in steps to less than one volt at the chip. Each step turns a little into heat, so 15 to 25% never reaches the chip. Batteries and generators, often two of each, keep everything running when the grid fails.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A rack uses 120 kW. You raise the voltage from 54 to 800 volts. How many times smaller is the current, and how many times smaller is the heat in the same wire?
+
+<Answer>
+The current is 800 / 54 ≈ 14.8 times smaller. It falls from about 2,200 to 150 amps. The heat depends on the current squared, so it is about 220 times smaller.
+</Answer>
+</Question>
+
+<Question>
+A chain has steps of 99%, 98%, 95%, 97% and 90%. What share arrives, and how much must the site draw to deliver 50 MW?
+
+<Answer>
+0.99 × 0.98 × 0.95 × 0.97 × 0.90 ≈ 0.805. The site draws 50 / 0.805 ≈ 62 MW, and about 12 MW becomes heat.
+</Answer>
+</Question>
+
+<Question>
+The grid fails. Which machine takes over first, and which one takes over next?
+
+<Answer>
+The batteries of the UPS take over at once. The generators start and carry the load after that, for hours or days if needed.
+</Answer>
+</Question>
+
+<Question>
+What does 2N protect against that N+1 does not?
+
+<Answer>
+N+1 has one spare machine, but all machines still share some parts, such as a switchboard. If a shared part fails, everything stops. 2N has two separate paths, so a whole path can fail. It costs twice the equipment.
+</Answer>
+</Question>

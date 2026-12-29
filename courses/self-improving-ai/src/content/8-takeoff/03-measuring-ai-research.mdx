@@ -1,0 +1,114 @@
+import { HorizonViz } from '../../viz/takeoff/HorizonViz'
+
+export const meta = {
+  title: 'Measuring AI that does AI research',
+  summary: 'Benchmarks show that agents can do longer and longer tasks. First measurements inside a company suggest that research is already speeding up.',
+  goals: [
+    'Compare four benchmarks for AI research',
+    'Explain what a time horizon is',
+    'Compute how a horizon grows with a doubling time',
+    'Tell a measured result from a self-report',
+  ],
+  terms: [
+    ['Time horizon', 'The length of the tasks, measured in human working time, that an AI finishes half of the time.', '50 minutes'],
+    ['Doubling time', 'How long it takes until a quantity has doubled.', '7 months'],
+    ['Replication', 'Repeating the experiments of a paper to see if the result holds.', 'Building the code from the text alone'],
+  ],
+  papers: ['wijk-2024', 'chan-2024', 'starace-2025', 'kwa-2025', 'metr-2026-rate', 'metr-2026-update'],
+}
+
+The last two lessons were arguments. This one is about data. Can AI already do AI research, and how would you know?
+
+## The idea in plain words
+
+To see if an apprentice is ready, you give tasks that get longer and freer. First one cut, then a chair, then a whole kitchen. Many people can make a good cut. The kitchen shows whether someone can plan, notice mistakes and keep going for weeks.
+
+Benchmarks for AI research do the same.
+
+| Benchmark | The task | Result when it came out |
+| --- | --- | --- |
+| [MLE-bench](https://arxiv.org/abs/2410.07095) (2024) | 75 competitions in machine learning | At least a bronze medal in 16.9% |
+| [RE-Bench](https://arxiv.org/abs/2411.15114) (2024) | 7 open research problems, compared with experts | With 2 hours, agents scored 4 times higher than experts. With 32 hours, experts scored twice as high as agents |
+| [PaperBench](https://arxiv.org/abs/2504.01848) (2025) | Build 20 research papers again from their text, which is called **replication** | 21.0% of the graded points |
+
+RE-Bench shows the pattern. Agents are fast at the start, and experts keep improving when they have more time.
+
+## The length of a task
+
+[Kwa et al. (2025)](https://arxiv.org/abs/2503.14499) turned this into one number. They timed how long skilled people need for many tasks. The **time horizon** of a model is the length of the tasks that it finishes half of the time. For the best model of early 2025, it was about 50 minutes. Since 2019, it had doubled about every 7 months.
+
+<HorizonViz />
+
+<Callout type="try">
+
+1. With a doubling every 7 months, move to month 24. The horizon is 9 hours, a bit more than one working day.
+2. Switch to 3.6 months. At month 24, it is about two working weeks.
+3. The two lines start at the same point. A small difference in the **doubling time** becomes a very large one.
+
+</Callout>
+
+The shorter number comes from an update by [METR in November 2026](https://metr.org/blog/2026-11-20-q4-2026-capability-update/). On a new and harder set of tasks combined with the old one, the horizon doubled about every 3.6 months. The same report says that the models show worse judgment when there is no clear and fast feedback. It also says that all of this is getting harder to measure, because few tasks are long enough.
+
+The lesson [Time horizons](/courses/ai-evaluation/#/learn/agents/time-horizons) explains the method and its weaknesses.
+
+## Inside a company
+
+Benchmarks are not real research. In 2026, [METR looked inside one company](https://metr.org/blog/2026-11-05-anthropic-ai-rd-acceleration-assessment/), Anthropic. They report the following.
+
+- Since October 2025, progress has been about twice as fast as before. Their main measure gives a factor of 1.9, with a range from 1.5 to 2.8.
+- They attribute most of this to AI, with a lot of uncertainty.
+- Employees estimated that AI makes them about 12 times faster. The measured speedup of the whole is much smaller.
+
+The gap between 12 and 2 fits [Amdahl's law](#/learn/takeoff/what-slows-it-down), and it fits the finding that people overestimate their speed. Parts of the evidence are not public, so others cannot check them.
+
+<Callout type="example">
+
+A horizon of 50 minutes doubles every 7 months. When does it reach a working day of 8 hours?
+
+8 hours are 480 minutes, and $480/50 = 9.6$. That is $\log_2 9.6 = 3.3$ doublings, and $3.3 \times 7 = 23$ months. With 3.6 months per doubling, it takes 12 months.
+
+</Callout>
+
+<Callout type="warn">
+
+**Reading 50% as "can do".** A horizon of 8 hours means that half of such tasks fail. It also covers tasks with a clear goal. Real research is full of tasks where nobody can say if they are finished.
+
+</Callout>
+
+<Callout type="research">
+
+What is missing is a measure of judgment. Did the agent choose a good experiment? Did it notice that a result was too good? One idea is to hide known mistakes in projects and count how often the agent sees them.
+
+</Callout>
+
+<Callout type="plain">
+
+AI agents do longer research tasks each year, and one outside study found that progress in one company has about doubled in speed. The weak spots are judgment and tasks without quick feedback. Trust measurements more than feelings.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What does the result of RE-Bench tell you about giving agents more time?
+
+<Answer>
+It helps them less than it helps people. Agents were far ahead after 2 hours and behind after 32 hours.
+</Answer>
+</Question>
+
+<Question>
+A model has a time horizon of 4 hours. What happens with tasks of 10 minutes?
+
+<Answer>
+It finishes most of them. The horizon is the point at which it succeeds half of the time, and shorter tasks go better.
+</Answer>
+</Question>
+
+<Question>
+Staff say 12 times, the measurement says 2 times. How can both be honest?
+
+<Answer>
+Staff think of the tasks that AI does well. The measurement covers everything, including waiting and deciding. People also tend to overestimate how much time a tool saves them.
+</Answer>
+</Question>

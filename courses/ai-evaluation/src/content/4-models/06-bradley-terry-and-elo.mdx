@@ -1,0 +1,152 @@
+import { PairwiseViz } from '../../viz/models/PairwiseViz'
+
+export const meta = {
+  title: 'Bradley-Terry and Elo',
+  summary:
+    'Replace the question with an opponent and the Rasch model becomes a ranking system. This is how chat leaderboards turn votes into ratings.',
+  goals: [
+    'Show that Bradley-Terry is the Rasch model with an opponent',
+    'Turn a difference in rating into a chance of winning',
+    'Do one Elo update by hand',
+    'Explain when a ranking cannot describe the votes',
+  ],
+  terms: [
+    ['Bradley-Terry', 'A model where the chance that A beats B depends only on the difference in strength.', 'Equal strength gives 50%'],
+    ['Elo', 'A rating system that uses the same formula and updates after every match.', 'A win over a weaker opponent earns few points'],
+    ['Pairwise comparison', 'A judge sees two answers and picks the better one.', 'A user votes for the left answer'],
+    ['Transitive', 'If A beats B and B beats C, then A beats C.', 'Rock, paper, scissors is not transitive'],
+  ],
+}
+
+There is no answer key for "write a kind letter to my landlord". But if you see two letters, you can say which one is better. How do you get from thousands of such votes to one ranking?
+
+## The idea in plain words
+
+In chess nobody takes a test. Players meet each other. If you beat strong players, you must be strong yourself. If you beat only beginners, we learn little.
+
+In the [Rasch model](#/learn/models/the-rasch-model) a model faces a question. Take the question away and put another model in its place. The difficulty of the task is now the strength of the opponent. This is the model of [Bradley and Terry (1952)](https://doi.org/10.1093/biomet/39.3-4.324). [Zermelo (1929)](https://doi.org/10.1007/BF01180541) had already used the same idea for chess tournaments.
+
+|                | Rasch                        | Bradley-Terry                 |
+| -------------- | ---------------------------- | ----------------------------- |
+| Who faces what | A model and a question       | A model and another model     |
+| Success means  | A right answer               | Winning the vote              |
+| Formula        | $\sigma(\theta_i - \beta_j)$ | $\sigma(\theta_i - \theta_j)$ |
+
+## The formula
+
+<Breakdown
+  tex="P(i \text{ beats } j) = \sigma(\theta_i - \theta_j)"
+  parts={[
+    ['\\theta_i', 'the strength of model i'],
+    ['\\theta_j', 'the strength of model j, which plays the role of the difficulty'],
+    ['\\sigma', 'the same S-shaped curve as in the Rasch model'],
+  ]}
+/>
+
+As before, only differences matter. You may add the same number to all strengths. The Elo scale uses that freedom. Its center is a free choice, and here we put it at 1500. It also stretches the scale so that differences are easier to read.
+
+| Difference in Elo rating | Chance that the higher one wins |
+| ------------------------ | ------------------------------- |
+| 0                        | 50%                             |
+| 100                      | 64%                             |
+| 200                      | 76%                             |
+| 400                      | 91%                             |
+
+## See it
+
+<PairwiseViz />
+
+<Callout type="try">
+
+1. Start with **Fair schedule**. Every pair has 100 votes. Ada leads with a rating of 1614, then Bo with 1516 and Cy with 1371. The share of votes gives the same order.
+2. Switch to **Easy opponents**. Every pair is won at the same rate as before, but Bo now meets weak Cy 1,000 times. Bo wins 67% of all votes and Ada only 65%.
+3. Look at the ratings. Ada still leads with 1615 against 1516. The fit knows who the opponents were.
+4. Switch to **Circle**. Ada beats Bo, Bo beats Cy and Cy beats Ada, each time with 70%. All ratings are 1500 and every prediction is wrong.
+
+</Callout>
+
+## What you get that a win rate does not
+
+A win rate depends on whom you play. Bradley-Terry corrects for that. It also predicts the result of pairs that never met, as long as they are linked through other models.
+
+It has a clear limit. It puts all models on **one line**. Votes that go in a circle do not fit on a line. This happens when people like models for different reasons. The ratings then look normal and hide the problem, so compare the predictions with the votes for every pair.
+
+## Elo updates one match at a time
+
+Bradley-Terry looks at all votes at once. Elo walks through them one by one.
+
+<Breakdown
+  tex="R_i^{\text{new}} = R_i + K\,(y - E_i) \qquad E_i = \frac{1}{1 + 10^{-(R_i - R_j)/400}}"
+  parts={[
+    ['R_i', 'the current rating of model i, with R_j for the opponent'],
+    ['E_i', 'the expected result, which is the chance that i wins'],
+    ['y', 'the real result, 1 for a win and 0 for a loss'],
+    ['K', 'how many points are at stake in one match'],
+  ]}
+/>
+
+The part in brackets is observed minus expected. It is the same rule as in [fitting](#/learn/models/fitting-the-models), applied to a single match.
+
+<Callout type="example">
+
+These ratings are invented. Model A has a rating of 1600 and meets B with 1500. We use $K = 32$.
+
+1. The expected result for A is $1 / (1 + 10^{-100/400}) = 0.64$.
+2. If A wins, it gains $32 \times (1 - 0.64) = 11.5$ points and moves to 1611.5.
+3. If A loses, it changes by $32 \times (0 - 0.64) = -20.5$ points and moves to 1579.5.
+
+Losing to a weaker opponent costs more than winning against one earns.
+
+</Callout>
+
+Elo depends on the order of the matches, and the newest ones count most. That suits chess players, who improve over time. A fixed AI model does not change, so all votes should count equally. Chatbot Arena replaced Elo with Bradley-Terry, or BT. The authors write that ["the BT coefficients are better for the purpose of statistical estimation"](https://arxiv.org/abs/2403.04132).
+
+They also report confidence intervals, and give two models a different rank only when their intervals show a clear difference.
+
+[Read chapter 3 of the textbook](https://aimsbook.org/src/chap3.html)
+
+<Callout type="warn">
+
+**Reading a rating as quality.** A rating says how often voters preferred the answers. Voters can prefer long, friendly or confident answers that are wrong. A rating also says nothing about how good any model is in absolute terms. The best of three weak models still ranks first. The lesson on [how leaderboards mislead](#/learn/judges/how-leaderboards-mislead) goes further.
+
+</Callout>
+
+<Callout type="research">
+
+**Report the pairs too.** Publish the number of votes and the win rate for each pair next to the ratings. Let similar models meet more often, since a vote between equals tells you most. Randomize which answer appears on the left.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+How does Bradley-Terry differ from the Rasch model?
+
+<Answer>
+The mathematics is the same. In Rasch a model faces a question with a difficulty. In Bradley-Terry it faces another model with a strength.
+</Answer>
+</Question>
+
+<Question>
+Model X wins 80% of its votes and model Y wins 60%. Why might Y still be better?
+
+<Answer>
+Y may have faced stronger opponents. A win rate ignores who the opponent was. Bradley-Terry takes it into account.
+</Answer>
+</Question>
+
+<Question>
+Three models beat each other in a circle. What does Bradley-Terry report, and what should you do?
+
+<Answer>
+It gives them equal or nearly equal strengths, which hides the circle. Compare the predicted and the real result for each pair, and look for different kinds of prompts or voters behind it.
+</Answer>
+</Question>
+
+<Question>
+Two models have the same Elo rating and K is 32. How many points does the winner gain?
+
+<Answer>
+16. The expected result is 0.5, so the change is 32 × (1 − 0.5).
+</Answer>
+</Question>

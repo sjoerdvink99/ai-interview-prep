@@ -1,0 +1,137 @@
+import { ClaimViz } from '../../viz/foundations/ClaimViz'
+
+export const meta = {
+  title: 'From score to claim',
+  summary: 'A score is a fact about some questions. A claim says something bigger. Every step from one to the other needs evidence.',
+  goals: [
+    'Tell the difference between a score and a claim',
+    'Order claims from small to large and name the assumption each step adds',
+    'Explain what validity means in plain words',
+    'Rewrite an exaggerated claim so that it matches the evidence',
+  ],
+  terms: [
+    ['Claim', 'What you say is true because of the score.', '"This model can do grade school math"'],
+    ['Construct', 'The thing you want to measure but cannot see directly.', 'Reading skill, reasoning, honesty'],
+    ['Validity', 'How well the evidence supports the claim you make from a score.', 'A spelling test is weak evidence for writing talent'],
+    ['Generalize', 'To hold beyond the exact cases that were tested.', 'Solving new problems, not only the ones in the test set'],
+  ],
+}
+
+"Our model reasons at the level of a graduate student."
+
+Behind a sentence like that there is usually a score on a set of multiple-choice questions. The score may be perfectly correct. The sentence can still be wrong.
+
+## The idea in plain words
+
+Suppose you want to know if someone can cook. You taste one omelet, and it is great.
+
+What do you know now? You know that this omelet was great. You can guess that the next one will be good too. Can this person cook a dinner for six? Run a restaurant? Each step is a bigger claim, and the omelet tells you less and less about it.
+
+A score is the omelet. It is a fact about the questions you asked. The **claim** is what you say because of it. The bigger the claim, the more has to be true besides the score.
+
+How well your evidence supports your claim is called **validity** ([Kane, 2013](https://doi.org/10.1111/jedm.12000)). A test is not valid or invalid by itself. The same test can be good evidence for a small claim and poor evidence for a large one.
+
+## See it
+
+A model answers 90% of 1,000 grade school math questions correctly. Move the slider to make a bigger and bigger claim from that one score.
+
+<ClaimViz />
+
+<Callout type="try">
+
+1. At size 1 you only describe what happened. Almost nothing can go wrong.
+2. At size 2 you talk about questions the model has not seen. What must be true now?
+3. Go from size 3 to 4. Notice how "can do math" quietly became "can reason".
+4. At size 5 the original score hardly helps. You need a completely different study.
+
+</Callout>
+
+## The hidden thing you want to measure
+
+You cannot look inside a model and see "reasoning". You see answers and infer the rest. Something you care about but cannot observe directly is called a **construct** ([Cronbach and Meehl, 1955](https://doi.org/10.1037/h0040957)). Reading skill, honesty and intelligence are constructs. Height is not, because you can measure it with a ruler.
+
+Two things can go wrong between a construct and a test.
+
+- **The test misses part of it.** A math test with only addition says little about math.
+- **The test measures something else too.** A math test in difficult English also measures English.
+
+Module 2 covers both in depth.
+
+<Callout type="example">
+
+[GSM8K](https://arxiv.org/abs/2110.14168) is a set of about 8,500 grade school math problems. Models score high on it. Does that show they understand the problems?
+
+In 2024 [Mirzadeh and colleagues](https://arxiv.org/abs/2410.05229) tested that step. They took GSM8K problems and added a sentence that sounds relevant but changes nothing. Here is a shortened version of one of them.
+
+> Oliver picks 44 kiwis on Friday and 58 on Saturday. On Sunday he picks double the number he picked on Friday, **but five of them were a bit smaller than average**. How many kiwis does he have?
+
+The size of a kiwi does not matter. The answer is 44 + 58 + 88 = **190**. Some models subtracted the five and answered 185.
+
+One small model, Phi-3-mini, fell from about 84% on GSM8K to 18% on the problems with an extra sentence. The high score was real. The claim "it understands these problems" did not hold for that model.
+
+</Callout>
+
+## Match the claim to the evidence
+
+You have two ways to fix a claim that is too big. You can collect more evidence, or you can say less. Saying less is free.
+
+| Too big | Matches the evidence |
+| --- | --- |
+| The model understands law. | The model passes multiple-choice bar exam questions. |
+| The model can replace programmers. | The model fixed 40% of the 500 bugs we tested, without help. |
+| Model A is smarter than model B. | Model A scored higher than model B on these three tests. |
+
+The versions on the right are less exciting. They are also true, and other people can build on them.
+
+<Callout type="warn">
+
+**Naming a test after the thing you hope it measures.** A dataset called "ReasoningBench" does not measure reasoning because of its name. Ignore the name, read 20 items, and write down in your own words what someone needs to do to get them right.
+
+</Callout>
+
+<Callout type="research">
+
+Use this checklist on any paper, including your own.
+
+1. What exactly was measured?
+2. What does the title or abstract claim?
+3. What has to be true to get from 1 to 2?
+4. Which of those things did the authors check?
+
+The gap between 3 and 4 is where most good criticism, and many good research ideas, come from.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What is the difference between a score and a claim?
+
+<Answer>
+A score is a fact about the questions you asked. A claim says something beyond them, such as what the model can do in general. The step between them needs evidence.
+</Answer>
+</Question>
+
+<Question>
+Is GSM8K a valid benchmark?
+
+<Answer>
+The question is incomplete, because validity belongs to a claim and not to a benchmark. GSM8K gives decent evidence that a model can solve problems written in that style. It gives weak evidence that a model reasons well in general.
+</Answer>
+</Question>
+
+<Question>
+What is a construct? Give an example.
+
+<Answer>
+Something you want to measure but cannot observe directly, such as reasoning or honesty. You infer it from behavior, so you need an argument for why the behavior shows it.
+</Answer>
+</Question>
+
+<Question>
+A paper says "our model shows human-level empathy" because people rated its replies as kind. How would you rewrite the claim?
+
+<Answer>
+"People rated our model's replies as kind as replies written by humans." That is what was measured. Empathy involves more than sounding kind in one reply.
+</Answer>
+</Question>

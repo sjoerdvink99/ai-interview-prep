@@ -1,0 +1,128 @@
+import { DesignViz } from '../../viz/research/DesignViz'
+
+export const meta = {
+  title: 'Designing a study with people',
+  summary: 'A fair comparison is most of the work. Decide what you compare, who does what, and in which order.',
+  goals: [
+    'Choose between two groups and one group that does both',
+    'Explain why the order of tasks matters',
+    'Pick the right comparison for an AI system',
+    'Name the parts of a study to decide in advance',
+  ],
+  terms: [
+    ['Between subjects', 'Each person uses one version.', 'Group A gets the tool, group B does not'],
+    ['Within subjects', 'Each person uses all versions.', 'First without, then with'],
+    ['Counterbalance', 'Half of the people start with one version and half with the other.', 'A then B, and B then A'],
+    ['Condition', 'One of the versions that you compare.', 'With explanations'],
+    ['Preregistration', 'Writing down your plan in public before you see the data.', '"We will test 80 people"'],
+  ],
+  papers: ['lai-2023'],
+}
+
+You want to know if a new running shoe is faster. You give it to one friend, and another friend runs in old shoes. The one with the new shoes wins. Was it the shoe?
+
+## The idea in plain words
+
+People differ a lot. Your friend may just be a better runner. There are two ways out.
+
+- Take **many** runners and let a lottery decide who gets which shoe. The differences between people then even out. This is **between subjects**.
+- Let **each** runner use both shoes, and compare each one with themselves. This is **within subjects**. You need fewer people.
+
+The second has a catch. In the second run people are tired, or they know the track. So half of them must start with the new shoe. This is called **counterbalancing**.
+
+## See it
+
+<DesignViz />
+
+<Callout type="try">
+
+1. With two groups of 12, the blue bar goes from about -8 to 18. The true gain is 5, and the study cannot tell it from zero.
+2. Raise the number of participants until the answer is clear. You need more than 160.
+3. Go back to 24 and choose the third design. The same number of people now gives a clear answer.
+4. Choose the second design and set the true gain to **0**. The study finds 4 points that do not exist. That is only practice.
+
+</Callout>
+
+## Which one for AI?
+
+People change when they use an AI. They learn its weak spots, they get used to help, and they remember the answers. If this carries over to the next condition, use two groups. Many studies in this course do, and that is one reason why they have hundreds of participants.
+
+Use one group for both when tasks are short, similar, and do not teach much.
+
+## What do you compare with?
+
+This decides what your study can say.
+
+| Comparison | What you learn |
+| --- | --- |
+| The person without AI | Does help help at all? |
+| The AI alone | Does the person add something? |
+| The best existing tool | Is yours better than what people have? |
+| Your tool without the new part | Is it the new part that works? |
+
+The last one is often missing. If your system has five new features and beats a plain chat, you do not know why.
+
+<Callout type="example">
+
+A study on a tool that shows evidence next to each answer.
+
+- **Question.** Do people reject more wrong answers if the evidence is next to them?
+- **Conditions.** The same tool with and without the evidence, plus a group without AI.
+- **Task.** 20 questions about contracts, of which the AI gets 6 wrong. The wrong ones are spread at random.
+- **Measure.** The share of wrong answers that people reject, and the time.
+- **People.** 150, by lottery in three groups. A small pilot with 8 people comes first.
+- **Decided in advance.** All of this, and the test you will use.
+
+</Callout>
+
+[Lai et al. (2023)](https://arxiv.org/abs/2112.11471) offer a good checklist for such choices, from more than 100 studies.
+
+## Before you start
+
+- **Run a pilot.** A few people will show you that question 3 is unclear.
+- **Pay attention to skill.** Students who play doctor are not doctors.
+- **Decide first.** Write down the question, the number of people and the analysis. If you decide after seeing the data, chance will always give you something nice.
+
+<Callout type="warn">
+
+**Letting the AI be right in every task.** Then following it is always best, and your new design looks great if it makes people follow more. Include wrong answers, about as many as in real use, and look at them separately.
+
+</Callout>
+
+<Callout type="research">
+
+Ask of each choice what a critical reader could say. "They were just more used to the second tool." "The baseline was weak." If you can answer from the design, the study is ready. The [AI Evaluation](/courses/ai-evaluation/#/learn/real-world/randomized-studies) course has more on trials and sample size.
+
+</Callout>
+
+<Callout type="plain">
+
+Make the comparison fair. Use a lottery, mix the order, and compare with something strong. Decide everything before you see the data.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does a study with one group for both conditions need fewer people?
+
+<Answer>
+Each person is compared with themselves. The large differences between people no longer blur the result.
+</Answer>
+</Question>
+
+<Question>
+Everyone used the old tool first and the new tool second. The new one was faster. What else could explain it?
+
+<Answer>
+Practice. People knew the task better the second time. Let half of them start with the new tool.
+</Answer>
+</Question>
+
+<Question>
+Your tool beats a plain chatbot. What do you still not know?
+
+<Answer>
+Which part of your tool made the difference. Compare it with a version of itself without the new part.
+</Answer>
+</Question>

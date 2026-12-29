@@ -1,0 +1,126 @@
+import { CoalescingViz } from '../../viz/kernels/CoalescingViz'
+
+export const meta = {
+  title: 'The CUDA programming model',
+  summary: 'Grids of blocks of threads: how one function is run tens of thousands of times in parallel, and the two rules that decide whether it runs fast.',
+  goals: [
+    'Explain grids, blocks, threads and warps, and how they map onto SMs',
+    'Compute a thread’s global index and the number of blocks needed for an array',
+    'Say what memory coalescing is and compute the efficiency of a strided access pattern',
+    'Explain warp divergence and why branches on thread index can halve throughput',
+  ],
+  notation: [
+    ['\\texttt{threadIdx.x}', 'thread index x', 'Position of a thread inside its block, from 0 to blockDim − 1'],
+    ['\\texttt{blockIdx.x}', 'block index x', 'Position of a block inside the grid'],
+    ['\\texttt{blockDim.x}', 'block dim x', 'Threads per block, at most 1024'],
+    ['i = \\texttt{blockIdx.x}\\cdot\\texttt{blockDim.x} + \\texttt{threadIdx.x}', 'i equals block index times block size plus thread index', 'The global index of a thread: which element it owns'],
+    ['\\lceil n / B \\rceil', 'ceiling of n over B', 'Blocks needed to cover n elements with B threads per block'],
+    ['w = 32', 'warp size', 'Threads that execute one instruction together'],
+  ],
+}
+
+A CPU runs a few threads very fast. A GPU runs a huge number of slow threads at once and hides the latency of each one behind the others. CUDA ([Nickolls et al., 2008](https://doi.org/10.1145/1365490.1365500)) is the programming model that lets you write *one* function, the **kernel**, and have it executed by hundreds of thousands of threads, each working on its own piece of the data.
+
+## Grid, block, thread
+
+The [CUDA Programming Guide](https://docs.nvidia.com/cuda/cuda-programming-guide/) defines the terms below. When you launch a kernel you choose two numbers: how many **blocks**, and how many **threads per block**. Together the blocks form the **grid**.
+
+- A **thread** runs the kernel once, on its own registers.
+- A **block** is a group of up to 1024 threads that run on the same [SM](#/learn/gpus/inside-a-gpu). Threads in a block can share fast on-chip **shared memory** and wait for each other at a barrier (`__syncthreads()`).
+- The **grid** is all the blocks. Blocks are independent: the hardware schedules them onto SMs in any order, as resources free up. That is what lets the same code run on a GPU with 20 SMs or 132.
+
+Inside an SM, threads are executed in groups of 32 called **warps**. A warp issues one instruction at a time for all 32 threads: this is SIMT, single instruction, multiple threads.
+
+## Who does what
+
+Each thread finds its element from its coordinates. For vector addition $c = a + b$ the whole kernel is four lines:
+
+```cuda
+__global__ void add(const float* a, const float* b, float* c, int n) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i < n) c[i] = a[i] + b[i];
+}
+```
+
+Launched as `add<<<blocks, 256>>>(a, b, c, n)`. With $n = 2^{20} = 1{,}048{,}576$ elements and 256 threads per block you need $\lceil 1{,}048{,}576 / 256 \rceil = 4096$ blocks. The `if (i < n)` guard handles the last block when $n$ is not a multiple of 256.
+
+This kernel does one addition per 12 bytes moved, an intensity of about $0.08$ FLOP/byte. On the [roofline](#/learn/gpus/roofline) it sits at the far left: its speed is set entirely by how efficiently it moves bytes. That brings us to the first rule.
+
+## Rule 1: coalesce memory accesses
+
+Memory is not read one float at a time. When a warp issues a load, the hardware gathers all 32 addresses and fetches the **32-byte sectors** that contain them. If the 32 threads read 32 consecutive floats, that is $32 \times 4 = 128$ bytes in exactly 4 sectors: every byte fetched is used. This is a **coalesced** access.
+
+If thread $t$ instead reads element $t \cdot s$, the addresses spread out:
+
+| stride $s$ | sectors fetched | bytes fetched | efficiency |
+| --- | --- | --- | --- |
+| 1 | 4 | 128 | 100% |
+| 2 | 8 | 256 | 50% |
+| 4 | 16 | 512 | 25% |
+| 8 or more | 32 | 1024 | 12.5% |
+
+At stride 8 each thread lands in its own sector and seven-eighths of the bandwidth is wasted. A memory-bound kernel then runs up to 8× slower.
+
+<CoalescingViz />
+
+<Callout type="try">
+1. Start at stride 1: four orange sectors, 100% efficiency.
+2. Step through stride 2, 4 and 8. The efficiency halves each time until every thread has its own sector.
+3. Pick random. Scattered reads, such as each thread looking up one entry of a hash table, behave like a large stride.
+</Callout>
+
+The classic way to hit this by accident is reading a **column** of a row-major matrix: consecutive threads read addresses one full row apart. The fix is to make consecutive threads read consecutive memory, for example by loading a tile into shared memory with coalesced reads and then reading it in whatever order you need. The [next lesson](#/learn/kernels/tiled-matmul) does exactly that.
+
+## Rule 2: avoid divergence inside a warp
+
+Since a warp executes one instruction at a time, a branch where some threads go one way and others go another cannot run both sides at once. The warp runs the `if` side with the other threads masked off, then the `else` side. With `if (threadIdx.x % 2 == 0)` both halves of every warp take turns, so the branch costs the time of both paths. Branching on something that is the same for the whole warp, such as `blockIdx.x` or `threadIdx.x / 32`, costs nothing extra.
+
+## Occupancy in one paragraph
+
+Each SM holds a limited pool of registers and shared memory, split between the blocks resident on it. An H100 SM can keep up to 2048 threads (64 warps) in flight. If each thread uses many registers, or each block a lot of shared memory, fewer warps fit, and the SM has fewer other warps to switch to while one waits on memory. **Occupancy** is the fraction of that maximum that is actually resident. Higher is not always better, since big tiles in registers raise reuse, but very low occupancy usually means stalls.
+
+<Callout type="plain">
+You write the work of one thread. CUDA runs it for every element. Make neighboring threads touch neighboring bytes, and keep the threads of a warp on the same path.
+</Callout>
+
+<Callout type="interview">
+"Write a kernel that adds two vectors" or "transposes a matrix" is a common warm-up. Get the index and the bounds check right, then say unprompted whether the reads and writes coalesce. For the transpose, the naive version coalesces either the reads or the writes but not both; staging a 32×32 tile in shared memory fixes it (pad it to 33 columns to avoid shared-memory bank conflicts).
+</Callout>
+
+<Callout type="prod">
+Few ML engineers write raw CUDA every day. Most custom kernels today are written in [Triton](https://doi.org/10.1145/3315508.3329973) or with libraries like [CUTLASS](https://github.com/NVIDIA/cutlass), which handle coalescing and tiling for you. Knowing the model still matters: it is how you read a profile and see why a kernel reaches 15% of bandwidth instead of 80%.
+</Callout>
+
+## Check yourself
+
+<Question>
+You launch a kernel over $n = 10^6$ elements with 512 threads per block. How many blocks do you need, and how many threads do nothing?
+
+<Answer>
+$\lceil 10^6 / 512 \rceil = \lceil 1953.1 \rceil = 1954$ blocks, which is $1954 \times 512 = 1{,}000{,}448$ threads. The last $448$ fail the `i < n` check and exit.
+</Answer>
+</Question>
+
+<Question>
+A warp reads `x[2 * i]` for float `x`. What fraction of fetched bytes are used?
+
+<Answer>
+The 32 addresses span 64 floats, 256 bytes, which is 8 sectors. Only 128 of those 256 bytes are used: 50%.
+</Answer>
+</Question>
+
+<Question>
+Inside a kernel, `if (threadIdx.x < 16) a(); else b();` with blocks of 256 threads. Which warps diverge?
+
+<Answer>
+Only the first warp (threads 0 to 31): its threads 0 to 15 run `a()` and 16 to 31 run `b()`, so it executes both. The other seven warps all take `b()` and do not diverge.
+</Answer>
+</Question>
+
+<Question>
+Why are blocks not allowed to wait for each other inside a kernel, while threads within a block are?
+
+<Answer>
+All threads of a block are guaranteed to be resident on one SM at the same time, so a barrier among them is safe. Blocks are scheduled in any order and there may be more blocks than can be resident at once, so a block waiting for one that has not been scheduled yet would deadlock.
+</Answer>
+</Question>

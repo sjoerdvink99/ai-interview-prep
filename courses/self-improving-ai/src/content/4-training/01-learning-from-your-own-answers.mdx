@@ -1,0 +1,124 @@
+import { SelfTaughtViz } from '../../viz/training/SelfTaughtViz'
+
+export const meta = {
+  title: 'Learning from your own answers',
+  summary: 'Let a model solve problems, keep the solutions that end in the right answer, and train on them. Then repeat with the better model.',
+  goals: [
+    'Describe the loop of STaR',
+    'Explain why the loop stops at problems that are too hard',
+    'Explain how rationalization helps the model past that point',
+    'Compare an answer key with agreement as a filter',
+  ],
+  terms: [
+    ['Rationale', 'The written steps that lead to an answer.', '"The basket must hold a dog, so ..."'],
+    ['Fine-tuning', 'Training an existing model a bit further on new examples.', 'Training on 5,000 worked solutions'],
+    ['Rationalization', 'Showing the model the right answer and asking for the steps that lead to it.', '"The answer is 42. Explain why."'],
+    ['Majority vote', 'Taking the answer that most tries give.', '7 of 10 tries say 42'],
+  ],
+  papers: ['zelikman-2022', 'huang-2022', 'singh-2023'],
+}
+
+You have 10,000 math problems with answers and no worked solutions. Paying people to write the solutions would take months. The model can already solve some of the problems. Can it write the textbook itself?
+
+## The idea in plain words
+
+A student works through a book with only the final answers in the back. When the answer matches, the student studies the solution again until it is easy. Then problems that were too hard before come within reach.
+
+So far, everything in this course left the weights alone. From here on, the model changes. Training an existing model a bit further is called **fine-tuning**, and the course on foundations explains it in [Fine-tuning](/courses/ai-foundations/#/learn/language-models/fine-tuning).
+
+## STaR
+
+[Zelikman et al. (2022)](https://arxiv.org/abs/2203.14465) named this loop the Self-Taught Reasoner, or STaR.
+
+1. The model writes a **rationale**, which is its reasoning in steps, and an answer for each problem.
+2. Keep the ones with the right answer.
+3. Train the model on them.
+4. Start again with the new model.
+
+This is [expert iteration](#/learn/foundations/search-and-learn) for language. The answer key takes the place of winning a game.
+
+<SelfTaughtViz />
+
+<Callout type="try">
+
+1. Raise the rounds one by one. The green area grows, because each solved problem brings slightly harder ones within reach.
+2. After about 11 rounds, nothing moves. No problem lies in the gap, so there is no step across it.
+3. Turn on **Show the answer when it fails**. The model crosses the gap.
+
+</Callout>
+
+## Getting past the gap
+
+A model learns nothing from a problem that it never solves. The authors saw this too. After some rounds, the loop solves no new problems.
+
+Their solution is **rationalization**. For a failed problem, they show the model the right answer and ask for the steps that lead to it. That is easier than finding the answer. The hint is removed before training, so it looks as if the model had solved the problem alone.
+
+On a test of everyday knowledge, the method worked well.
+
+| Method | Correct |
+| --- | --- |
+| Train only on the answers, without steps | 60.0% |
+| STaR without rationalization | 68.8% |
+| STaR with rationalization | 72.5% |
+| GPT-3 trained on the answers, 30 times larger | 73.0% |
+
+<Callout type="example">
+
+The question is "What can hold a small dog? (a) a swimming pool (b) a basket (c) a backyard".
+
+- The model writes "It must be something to carry a small dog. Baskets are used to carry things. The answer is (b)." The answer matches the key, so this goes into the training set.
+- For another try, it writes "Dogs like gardens, so (c)." The answer is wrong, so this is dropped.
+
+</Callout>
+
+## Without an answer key
+
+[Huang et al. (2022)](https://arxiv.org/abs/2210.11610) had no answers at all. They let the model try each question many times and used a **majority vote**. The rationales that led to the most common answer became training data. A very large model went from 74.4% to 82.1% on math problems.
+
+This works when the model is right more often than it makes any single mistake. If most tries agree on a wrong answer, the model learns that mistake with more confidence.
+
+[Singh et al. (2023)](https://arxiv.org/abs/2312.06585) tested the version with a clear check at a larger scale, on math and code. Training on the model's own correct solutions beat training on solutions written by people.
+
+<Callout type="warn">
+
+**Right answer, wrong reasons.** The filter sees only the final answer. A solution with two errors that cancel out also passes, and the model trains on it. The more a problem can be guessed, the worse this gets.
+
+</Callout>
+
+<Callout type="research">
+
+The filter decides what the model becomes. Checking the end result is cheap and lets bad reasoning through. Checking each step needs steps that a program can read. A formal notation for rationales would make that possible. What would you lose compared with free text?
+
+</Callout>
+
+<Callout type="plain">
+
+A model can write its own training examples if something checks them. Keep the correct solutions, train and repeat. The loop stops at problems it never solves, and showing the answer can help it across.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A model solves none of the problems in a set, even with 100 tries. What does STaR without rationalization teach it?
+
+<Answer>
+Nothing. There is no correct solution to train on. You need easier problems in between or a hint.
+</Answer>
+</Question>
+
+<Question>
+Why is a multiple-choice test with two options a poor filter?
+
+<Answer>
+Half of all guesses are right. Many bad rationales pass and enter the training data.
+</Answer>
+</Question>
+
+<Question>
+When is a majority vote a dangerous teacher?
+
+<Answer>
+When the model has a common misconception. Most tries then give the same wrong answer, and training makes the error stronger.
+</Answer>
+</Question>

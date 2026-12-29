@@ -1,0 +1,137 @@
+import { AuditViz } from '../../viz/validity/AuditViz'
+
+export const meta = {
+  title: 'Auditing GSM8K',
+  summary: 'You go through a famous benchmark with eight checks. At the end you can say what its score supports and what it does not.',
+  goals: [
+    'Apply eight checks to an existing benchmark',
+    'Separate a weakness in the test from a weakness in a claim',
+    'Write a fair conclusion with strengths and limits',
+    'Use the same checks on a benchmark of your own',
+  ],
+  terms: [
+    ['Audit', 'A systematic check of a benchmark against a fixed list.', 'Eight questions, each answered with evidence'],
+    ['GSM8K', 'A set of about 8,500 grade school math word problems.', '7,473 training and 1,319 test problems in the released files'],
+    ['Confounder', 'Something besides the skill that also changes the score.', 'Arithmetic slips in a reasoning test'],
+    ['Error analysis', 'Reading wrong answers and sorting them into types.', 'Misread the text, wrong step, wrong sum'],
+  ],
+}
+
+You now know how to define a skill, choose questions, pick a metric and look for threats. It is time to use all of it on a real benchmark.
+
+GSM8K has appeared in a great many papers about language models. If you had to review it today, what would you say?
+
+## The idea in plain words
+
+When you buy a used car, you do not ask "is it a good car?" You go down a list. Brakes, tires, engine, rust. At the end you know what is fine, what needs work, and what you can use the car for.
+
+An audit of a benchmark is the same. You check one thing at a time and write down what you found. The result is a list of strengths and limits, and not a single verdict.
+
+## The benchmark
+
+[GSM8K](https://arxiv.org/abs/2110.14168) was published in 2021. Human writers made the math word problems. The paper gives rounded sizes of 8,500 in total, 7,500 for training and 1,000 for testing. The [released files](https://huggingface.co/datasets/openai/gsm8k) hold 7,473 training and 1,319 test problems. The answer to each is a number. Here is an invented problem in that style.
+
+> Mia buys 3 boxes of pencils. Each box has 12 pencils. She gives 8 pencils to her brother. How many does she have left?
+
+You multiply 3 by 12 to get 36, and then subtract 8 to get **28**. The final number is compared with the key.
+
+## See it
+
+The eight checks come from [Bean and colleagues](https://arxiv.org/abs/2511.04703), who reviewed 445 benchmarks and then applied their own list to GSM8K. Make a guess for each check before you read what they found.
+
+<AuditViz />
+
+<Callout type="try">
+
+1. Click a row, choose a rating, and read the finding.
+2. Do all eight. Which findings surprised you?
+3. Disagree with at least one of our ratings. The findings come from the paper, but the ratings are a judgment.
+
+</Callout>
+
+## The three findings that matter most
+
+**Other skills are mixed in.** To solve a problem you read a story, plan the steps and do the sums. If a model fails, the final number does not tell you which part went wrong. The authors gave the model a calculator, which removes many slips in the sums. The other two parts stay mixed. You could label how much reading, logic and arithmetic each problem needs, and then report a score for each.
+
+**The questions have been public since 2021.** There was no canary string and no private set. On GSM1k, a new set in the same style, some models dropped by [up to 8 points](https://arxiv.org/abs/2405.00332). The lesson on [contamination](#/learn/validity/contamination) explains why that points to memory.
+
+**Small changes can break the answer.** GSM8K has one version of each problem. [Mirzadeh and colleagues](https://arxiv.org/abs/2410.05229) turned 100 of the test problems into templates and made 50 versions of each, which gives 5,000 problems. Adding one sentence that does not matter caused drops of up to 65 points. The normal score cannot show you this.
+
+<Callout type="example">
+
+A paper says, "Our model scores 92% on GSM8K, so it can reason mathematically." You write the review.
+
+1. **What was measured?** The final number on 1,319 grade school problems.
+2. **What is claimed?** Mathematical reasoning in general.
+3. **What supports the step?** The problems need several steps, and people wrote them with care.
+4. **What is missing?** Harder math, proofs, new problems, and versions with small changes.
+5. **What do you ask for?** Results on GSM1k and on changed versions, a look at the errors, and a smaller claim.
+
+Your rewritten claim could be "The model solves 92% of grade school word problems from a public test." You can stand behind that sentence.
+
+</Callout>
+
+## The verdict
+
+Bean and colleagues end positively. They call GSM8K "a generally valid benchmark for measuring performance on grade school maths questions."
+
+Read the second half of that sentence again. It is valid for grade school math questions. It says nothing about reasoning in general. Most of the criticism of GSM8K is really criticism of claims that went further than this.
+
+There is one more practical limit. GPT-4 already scored [92% in 2023](https://arxiv.org/abs/2303.08774). There is little room left at the top, so GSM8K is a poor choice for ranking the best models today.
+
+<Callout type="warn">
+
+**Using an audit to dismiss a benchmark.** Every benchmark fails some checks. The useful question is whether the weaknesses affect the claim you want to make. For "this small model can do simple word problems", GSM8K still works.
+
+</Callout>
+
+<Callout type="research">
+
+Run this audit on the benchmark in your own project. Copy the eight checks into a table and give each one a sentence of evidence.
+
+1. We define the skill.
+2. We measure that skill and as little else as possible.
+3. Our questions represent the skill.
+4. We discuss the limits of any data we reuse.
+5. We prepared for contamination.
+6. We compare models with proper statistics.
+7. We studied the errors.
+8. We explain why the score shows the skill.
+
+The table takes an afternoon and belongs in your appendix. The empty rows tell you what to do next. Check 6 is the topic of the [next module](#/learn/statistics/error-bars), and check 7 returns in [error analysis](#/learn/research/error-analysis).
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why did the authors of GSM8K give the model a calculator?
+
+<Answer>
+To remove mistakes in the sums. Without them, the score says more about choosing the right steps.
+</Answer>
+</Question>
+
+<Question>
+Is it a problem that GSM8K contains only grade school math?
+
+<Answer>
+Not for claims about grade school math. It becomes a problem when someone uses the score to claim something about mathematics or reasoning in general.
+</Answer>
+</Question>
+
+<Question>
+What can changed versions of a problem show that the normal score cannot?
+
+<Answer>
+Whether the model still solves the problem when names, numbers or irrelevant details change. If the score falls, the model relied on something other than the method.
+</Answer>
+</Question>
+
+<Question>
+You have one day to improve GSM8K. What would you do?
+
+<Answer>
+There are several good answers. Reading 100 wrong answers and sorting them by type is cheap and shows what the score hides. Writing a small private set is another. Say which check your choice improves.
+</Answer>
+</Question>

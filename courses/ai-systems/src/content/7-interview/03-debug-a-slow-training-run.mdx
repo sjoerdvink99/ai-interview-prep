@@ -1,0 +1,139 @@
+import { TrainingDebugViz } from '../../viz/interview/TrainingDebugViz'
+
+export const meta = {
+  title: 'Debug: a slow training run',
+  summary: '“Our training job runs at half the speed we expected. How do you find out why?” A systematic answer: compute the ideal, measure, attribute every millisecond, fix the biggest bucket first.',
+  goals: [
+    'Compute the ideal step time and model FLOP utilization (MFU) of a training run by hand',
+    'Explain the difference between MFU and hardware FLOP utilization (HFU)',
+    'Read a step-time breakdown and map each bucket to its likely causes and fixes',
+    'Walk through a prioritized debugging checklist out loud',
+  ],
+  notation: [
+    ['6ND', 'six N D', 'Training FLOPs for N parameters over D tokens: 2ND forward, 4ND backward'],
+    ['\\mathrm{MFU}', 'model FLOP utilization', 'Useful model FLOPs per second divided by the hardware peak'],
+    ['\\mathrm{HFU}', 'hardware FLOP utilization', 'Like MFU, but also counting recomputed FLOPs from activation checkpointing'],
+    ['t_{\\text{ideal}} = 6ND_{\\text{step}} / (G \\pi)', 't ideal', 'Step time if all G GPUs ran at peak doing only model FLOPs'],
+    ['G', 'G', 'Number of GPUs'],
+  ],
+}
+
+A slow training run burns money every hour, so this question tests whether you can find the cause quickly instead of guessing. The answer has a clear shape: establish what "fast" should be, measure where the time actually goes, then fix the largest waste first and measure again.
+
+## 1. Clarify
+
+- **Slow compared with what?** A previous run, a published benchmark, or a back-of-envelope estimate?
+- **What changed?** New code, a bigger model, more nodes, a new cluster, a different data source?
+- **The setup.** We assume an 8B model trained with FSDP on 64 H100s (8 nodes of 8), BF16 mixed precision, 256 sequences of 4,096 tokens per step: about 1.05 M tokens.
+
+## 2. Compute the ideal
+
+Training costs about $6N$ FLOPs per token ([counting FLOPs](#/learn/napkin-math/counting-flops)):
+
+$$
+6 \times 8 \times 10^9 \times 1.05 \times 10^6 \approx 5.0 \times 10^{16} \text{ FLOPs per step}
+$$
+
+64 H100s at 989 TFLOP/s give $6.3 \times 10^{16}$ FLOP/s, so a perfect step takes about **0.80 s**. The run measures 2.66 s per step:
+
+<Breakdown
+  tex="\mathrm{MFU} = \frac{6 N \cdot \text{tokens per second}}{G \cdot \pi} = \frac{0.80 \text{ s}}{2.66 \text{ s}} \approx 30\%"
+  parts={[
+    ['6N', 'model FLOPs per token, counting only what the model mathematically needs'],
+    ['G \\cdot \\pi', 'the cluster peak: GPUs times dense BF16 FLOP/s'],
+    ['30\\%', 'below the roughly 38 to 48% that large dense BF16 runs report on this hardware'],
+  ]}
+/>
+
+**MFU** ([Chowdhery et al., 2022](https://arxiv.org/abs/2204.02311)) counts only the FLOPs the model needs. **HFU** ([Korthikanti et al., 2022](https://arxiv.org/abs/2205.05198)) also counts work done twice, such as the forward pass recomputed by [activation checkpointing](#/learn/napkin-math/counting-memory). A run can have high HFU and low MFU: busy GPUs doing redundant work. Report MFU.
+
+## 3. Measure, do not guess
+
+Profile a few steps on several ranks, not just rank 0 (PyTorch profiler or Nsight Systems). On the timeline, look for:
+
+- **Gaps** where no GPU kernel runs: the GPU waits on the CPU, the data loader or another rank.
+- **Communication kernels** (NCCL all-gather, reduce-scatter, all-reduce) that run *alone* instead of overlapping with compute.
+- **Thousands of tiny kernels** with gaps between them: launch overhead.
+- **Uneven step times across ranks**: a straggler.
+
+Then attribute the whole step to buckets.
+
+## See it
+
+<TrainingDebugViz />
+
+<Callout type="try">
+1. Before any fix, the step takes 2.66 s and MFU is 30%. The readout names the biggest waste: exposed communication.
+2. Fix communication first. Then follow the readout, always fixing the largest remaining bucket.
+3. Apply only the launch-overhead fix. It is real, but it moves MFU by about one point. Fixing small things first is the classic way to spend a week and change nothing.
+4. Apply all fixes. The step drops to about 1.31 s and MFU to about 61%; the remaining gap is mostly the 70% kernel efficiency of the compute itself. Published BF16 runs on H100s stay below 50%, because real fixes do not remove this much waste.
+</Callout>
+
+## 4. The buckets and what causes them
+
+**Data loader stalls** (GPU idle at the start of the step). Too few loader workers, slow decoding or tokenization on the fly, remote storage latency. Test by training on synthetic in-memory data: if the step gets faster, the pipeline is the problem. Fix with more workers, prefetching, pinned memory and pre-tokenized shards.
+
+**Exposed communication** ([collectives](#/learn/distributed/collectives), [ZeRO and FSDP](#/learn/distributed/zero-and-fsdp)). Gradient reduce-scatter and parameter all-gathers should overlap with backward and forward compute. Check that overlap and prefetching are on, bucket sizes are sensible, and the topology is right: [tensor parallelism](#/learn/distributed/tensor-parallelism) must stay inside the NVLink domain, only data-parallel traffic should cross InfiniBand ([interconnects](#/learn/gpus/interconnects)). Run a bandwidth test (such as [nccl-tests](https://github.com/NVIDIA/nccl-tests)) between nodes: a misconfigured fabric that falls back to TCP can cut bandwidth by 10×.
+
+**Stragglers.** Collectives wait for the slowest rank, so one bad GPU slows all 64. Compare per-rank step times; look for thermal throttling, a degraded NIC, ECC errors or a noisy neighbor. Fix by draining the node.
+
+**Recomputation and memory** ([counting memory](#/learn/napkin-math/counting-memory)). Full activation checkpointing redoes the forward pass, adding about a third to compute. If memory allows, checkpoint selectively (only the cheap-to-recompute, memory-heavy parts such as attention internals), or free memory elsewhere with more sharding.
+
+**Kernels and overhead** ([kernel fusion](#/learn/kernels/kernel-fusion), [compilers and graphs](#/learn/kernels/compilers-and-graphs), [FlashAttention](#/learn/kernels/flash-attention)). Unfused elementwise ops, a non-fused attention implementation, launch overhead from many small kernels, and matrix shapes that are not multiples of 64 or 128 all lower kernel efficiency.
+
+**Precision mistakes** ([number formats](#/learn/gpus/number-formats)). Part of the model silently running in FP32 (or TF32 disabled) can halve throughput on its own. Check dtypes of the big matmuls.
+
+**Parallelism layout** ([pipeline parallelism](#/learn/distributed/pipeline-parallelism), [parallelism planning](#/learn/distributed/parallelism-planning)). With pipeline stages, too few micro-batches leave a large bubble. A plan that worked on 8 nodes can be wrong on 64.
+
+## 5. The checklist, in order
+
+1. Compute the expected MFU and the measured one. Is the gap real?
+2. Profile several ranks. Attribute the step to buckets.
+3. Fix the largest bucket. Measure again. Repeat.
+4. Re-check after scaling up: problems such as stragglers and exposed communication grow with the number of nodes.
+
+<Callout type="plain">
+Work out how fast the job should be, look at a timeline of where each step really spends its time, and fix the biggest chunk of wasted time first. Then look again.
+</Callout>
+
+<Callout type="interview">
+The strongest answers start with arithmetic: "8B parameters, a million tokens per step, 64 H100s, so the ideal step is 0.8 s; we see 2.7 s, so MFU is 30%." Then name the tool you would use to attribute time, and go through buckets in order of size, saying how you would confirm each one (synthetic data for the loader, nccl-tests for the fabric, per-rank timings for stragglers). Mentioning MFU versus HFU shows you know how teams report this.
+</Callout>
+
+<Callout type="prod">
+Large training teams track MFU and per-rank step time on dashboards for the whole run, alert on drops, and automatically drain nodes whose step times drift. At thousands of GPUs, hardware faults and stragglers are not rare events but a daily routine ([Jiang et al., 2024](https://arxiv.org/abs/2402.15627)), so checkpointing and fast restarts matter as much as raw speed.
+</Callout>
+
+## Check yourself
+
+<Question>
+A 70B model trains on 512 H100s at 2,000 tokens per second per GPU. What is the MFU?
+
+<Answer>
+Useful FLOP/s per GPU: $6 \times 70 \times 10^9 \times 2000 = 8.4 \times 10^{14}$, or 840 TFLOP/s. Divided by 989 TFLOP/s peak gives about 85%, which is implausibly high for a BF16 run. First ask about the precision. An FP8 run has a peak of 1,979 TFLOP/s, and against that peak it reaches a plausible 42%. If the run is BF16, recheck the measurement: perhaps tokens are double-counted, or the GPU count is wrong.
+</Answer>
+</Question>
+
+<Question>
+With full activation checkpointing, the profiler reports 60% HFU. What is the MFU, assuming recomputation is the only extra work?
+
+<Answer>
+Full checkpointing redoes the forward pass: $2N$ extra on top of $6N$, so hardware does $8N$ per token. Only $6N$ counts for MFU: $60\% \times 6/8 = 45\%$.
+</Answer>
+</Question>
+
+<Question>
+Step time is fine on 1 node but grows 40% when you go to 8 nodes, with the same per-GPU batch. Where do you look?
+
+<Answer>
+Inter-node communication and stragglers: the per-GPU work is unchanged, so the extra time comes from collectives over InfiniBand or from waiting on the slowest of more ranks. Check whether communication overlaps with compute, whether tensor parallelism accidentally spans nodes, run nccl-tests between nodes, and compare per-rank step times.
+</Answer>
+</Question>
+
+<Question>
+GPU utilization in `nvidia-smi` shows 100%, but MFU is 25%. How can both be true?
+
+<Answer>
+`nvidia-smi` utilization is [the share of time *any* kernel is running](https://docs.nvidia.com/deploy/nvml-api/api/structnvmlUtilization__t.html), not how efficiently. A GPU busy with communication kernels, memory-bound elementwise ops or recomputation shows 100% while doing few useful FLOPs. MFU is the honest measure.
+</Answer>
+</Question>

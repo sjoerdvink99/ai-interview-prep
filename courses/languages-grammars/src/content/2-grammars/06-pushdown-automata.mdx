@@ -1,0 +1,114 @@
+import { PdaViz } from '../../viz/PdaViz'
+
+export const meta = {
+  title: 'Pushdown automata',
+  summary: 'Give a finite automaton a stack and it can match nested structure. PDAs are the machines for context-free languages.',
+  plain: 'A pushdown automaton is a finite automaton that also carries a stack, like a pile of plates where you can only add or remove the top plate. Every time an opening bracket goes by it adds a plate, and every closing bracket takes one off. That one pile is exactly enough memory to check nesting, which makes these machines the counterpart of context-free grammars.',
+  terms: [
+    ['stack', 'A pile of symbols where you can only add to the top (push) or remove from the top (pop), so the last thing in is the first thing out.'],
+    ['push', 'Put a symbol on top of the stack.'],
+    ['pop', 'Remove the symbol on top of the stack.'],
+    ['pushdown automaton', 'A finite automaton extended with a stack; abbreviated PDA.'],
+    ['stack alphabet', 'The set of symbols that may be written on the stack, which can differ from the input alphabet.'],
+    ['bottom marker', 'A special stack symbol pushed first, so the machine can tell when the stack is otherwise empty.'],
+    ['configuration', 'A snapshot of a running machine: its current state, the input still to read and the current stack contents.'],
+    ['deterministic PDA', 'A pushdown automaton that never has a choice of move; it recognizes fewer languages than the nondeterministic kind.'],
+  ],
+  goals: [
+    'Read a PDA transition a, X → Y',
+    'Trace a PDA configuration (state, remaining input, stack)',
+    'Explain why the stack is exactly enough memory for nesting',
+    'State the theorem: CFGs and (nondeterministic) PDAs are equivalent',
+  ],
+  notation: [
+    ['P = (Q, \\Sigma, \\Gamma, \\delta, q_0, F)', 'P is the six-tuple', 'A pushdown automaton'],
+    ['\\Gamma', 'gamma', 'The stack alphabet'],
+    ['\\Sigma_\\varepsilon', 'sigma epsilon', 'The input alphabet plus ε, meaning “read nothing”'],
+    ['a, X \\to Y', 'read a, pop X, push Y', 'A PDA transition label'],
+    ['(q, w, \\gamma)', 'configuration', 'State, unread input, stack contents (top first)'],
+    ['\\vdash', 'yields (one move)', 'One step between configurations'],
+  ],
+}
+
+Lesson 1.5 showed that no finite automaton recognizes $a^n b^n$: it has only finitely many states, so it cannot count arbitrarily high. Grammars handle it easily (lesson 2.1). Which machine matches grammars?
+
+## What memory does nesting need?
+
+A counter would do for $a^n b^n$. But for nested brackets of several kinds, like `( [ { } ] )`, a counter is not enough. You must remember *which* bracket to close next, and they close in the reverse order they opened.
+
+That is exactly a **stack**: a pile where you can only **push** (put something on top) or **pop** (take the top thing off). The last thing pushed is the first thing popped, just as the last bracket opened is the first one closed.
+
+## The machine
+
+A **pushdown automaton** (PDA) is a nondeterministic finite automaton (lesson 1.2) with a stack attached. Each move may read one input symbol, look at and pop the top of the stack, and push something new.
+
+An edge labelled $a, X \to Y$ means: *read $a$ from the input, pop $X$ from the stack, push $Y$*. Any of the three may be $\varepsilon$, meaning "don't read", "don't pop" or "don't push". The special symbol `$` is pushed first, as a **bottom marker**, so the machine can tell when the stack is otherwise empty.
+
+## The formal definition
+
+In words: a PDA has states, an input alphabet, a separate **stack alphabet** $\Gamma$ (gamma), a transition function, a start state and accept states. The transition function takes the current state, an input symbol (or nothing) and a stack symbol to pop (or nothing), and returns a set of possible moves, each a next state and a symbol to push (or nothing).
+
+$$
+P = (Q, \Sigma, \Gamma, \delta, q_0, F), \qquad \delta : Q \times \Sigma_\varepsilon \times \Gamma_\varepsilon \to \mathcal{P}(Q \times \Gamma_\varepsilon)
+$$
+
+Here $\Sigma_\varepsilon$ is "the input alphabet plus $\varepsilon$", and $\mathcal{P}(\cdot)$ is "the set of all subsets of", which is how nondeterminism is written: there may be several possible moves, or none.
+
+A **configuration** is a snapshot $(q, w, \gamma)$: the current state, the input still unread, and the stack written top first. The symbol $\vdash$ means "becomes, in one move".
+
+## Watch the stack count
+
+The figure shows the machine as a state diagram, the input tape below it, and the stack and current configuration in the panel. Step forward and watch the stack: it grows while the first half is read and shrinks while the second half is checked.
+
+<PdaViz />
+
+## Reading the three machines
+
+- **aⁿbⁿ**: in state `q`, push an `A` for every `a`. The first `b` moves the machine to state `r`, where it pops one `A` per `b`. State `r` has no rule for `a`, so once the b's start, an `a` gets the machine stuck: `abab` is rejected. If the bottom marker `$` shows up exactly when the input ends, the counts matched, and the machine moves to its accept state.
+- **Balanced ( )**: push on `(`, pop on `)`. The stack height is the current nesting depth.
+- **w wᴿ** (a string followed by its reverse, that is, an even-length palindrome): push the first half and match the second half against it. But where is the middle? The machine cannot know, so it *guesses* with an $\varepsilon$-move, and the simulator tries every guess. Unlike finite automata, where nondeterminism adds no power, **nondeterministic PDAs are strictly more powerful than deterministic ones**: no deterministic PDA recognizes even-length palindromes ([Ginsburg and Greibach, 1966](https://doi.org/10.1016/S0019-9958%2866%2980019-0)).
+
+## Equivalence with grammars
+
+**Theorem.** A language is context-free (has a context-free grammar) if and only if some PDA recognizes it ([Schützenberger, 1963](https://doi.org/10.1016/S0019-9958%2863%2990306-1)).
+
+One direction is a direct construction worth knowing, because it is the seed of a real parser. Keep the unfinished part of a sentential form on the stack, and loop:
+
+- if the top is a nonterminal $A$, pop it and push the right side of some rule $A \to \alpha$ (guessing which rule);
+- if the top is a terminal, it must match the next input symbol: pop it and read the symbol.
+
+This "expand or match" loop is the **top-down parser** of lesson 3.3, which removes the guessing by peeking at the next token.
+
+<Callout type="idea">
+Recursion and stacks are two faces of one idea. A grammar uses self-reference in its rules, a PDA uses an explicit stack, and a recursive program uses the call stack (the computer's own record of which functions are waiting to finish). If the stack is the only unbounded memory, all three give exactly the power of context-free languages.
+</Callout>
+
+<Callout type="lens">
+Nesting is how people structure complex intent: sub-tasks inside tasks, filters inside groups, clauses inside clauses. A representation that cannot nest (no stack) forces users to flatten what they mean. Good structured interfaces usually *show* the stack too: breadcrumbs, indentation and collapsible regions all display how deep the current context is and what still has to be closed.
+</Callout>
+
+## Check yourself
+
+<Question>
+On the balanced-parentheses machine, what is on the stack after reading `(()` ?
+
+<Answer>
+Two symbols are pushed for the two `(` and one is popped for the `)`, so the stack holds one `(` above the bottom marker `$`. The nesting depth at that point is 1.
+</Answer>
+</Question>
+
+<Question>
+Trace the configurations of the aⁿbⁿ PDA on `ab`.
+
+<Answer>
+$(p, ab, \varepsilon) \vdash (q, ab, \text{\textdollar}) \vdash (q, b, A\text{\textdollar}) \vdash (r, \varepsilon, \text{\textdollar}) \vdash (f, \varepsilon, \varepsilon)$: all input read in an accept state, so accept.
+</Answer>
+</Question>
+
+<Question>
+Why can't one stack recognize $a^n b^n c^n$?
+
+<Answer>
+Matching the b's against the a's pops the stack empty, so nothing is left to match the c's against. The pumping lemma for context-free languages ([Bar-Hillel et al., 1961](https://doi.org/10.1524/stuf.1961.14.14.143)) turns this intuition into a proof.
+</Answer>
+</Question>

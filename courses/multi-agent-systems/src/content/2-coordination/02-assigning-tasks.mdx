@@ -1,0 +1,117 @@
+import { AssignmentViz } from '../../viz/coordination/AssignmentViz'
+import { ContractViz } from '../../viz/coordination/ContractViz'
+
+export const meta = {
+  title: 'Who does what',
+  summary: 'A manager can choose an agent for each task, or let the agents bid. Both need a good idea of what each agent can do.',
+  goals: [
+    'Describe the four steps of the contract net',
+    'Explain why giving tasks away one by one can give a poor plan',
+    'Choose between fixed roles, a manager and bidding for a given team',
+    'Say why the bids of language models need a check',
+  ],
+  terms: [
+    ['Contract net', 'A way to share out work in which a manager announces a task, agents bid, and the best bid wins.', 'Asking three plumbers for a price'],
+    ['Bid', 'The price or time an agent offers for a task.', '3 minutes'],
+    ['Greedy choice', 'Taking the best option for the current step without looking ahead.', 'Giving task 1 to the fastest agent'],
+    ['Role', 'A fixed job description for an agent.', 'Tester'],
+  ],
+}
+
+You have three tasks and three agents. One agent is the fastest at two of the tasks. Who gets what?
+
+## The idea in plain words
+
+There are three ways to decide who does what.
+
+- **Fixed roles.** The tester always tests. This is simple, and it works when the same kinds of tasks come back every day.
+- **A manager chooses.** One agent knows the team and gives each task to someone.
+- **The agents bid.** The manager says what is needed, and the agents say what they can offer.
+
+You know the third way from daily life. You ask a few plumbers for a price and pick one. You do not need to know who is free this week, because the plumbers tell you.
+
+## The contract net
+
+Reid Smith described the bidding way [in 1980](https://www.reidgsmith.com/The_Contract_Net_Protocol_Dec-1980.pdf) and called it the **contract net**.
+
+<ContractViz />
+
+Three things make it strong.
+
+- The manager does not need a list of who can do what.
+- A busy or broken agent simply does not bid.
+- An agent that wins a large task can become a manager itself and announce parts of it.
+
+It also has a price. Every task costs a round of messages. For a task of ten seconds, the talking can take longer than the work.
+
+## One by one is not always best
+
+A manager often gives away tasks in the order they arrive. Each task goes to the best agent that is still free. That is a **greedy choice**. It looks smart at every step, and it can still give a poor plan.
+
+<AssignmentViz />
+
+<Callout type="try">
+
+1. The first plan gives task 1 to agent 1, because 2 minutes is the lowest number in that row. The total is 15 minutes.
+2. Give task 1 to agent 2 instead. Agent 1 is now free for task 2.
+3. The total drops to 11 minutes, although task 1 got a slower agent.
+
+</Callout>
+
+<Callout type="example">
+
+Task 1 takes 2 minutes with agent 1 and 3 minutes with agent 2. Task 2 takes 3 minutes with agent 1 and 8 minutes with agent 2.
+
+One by one, agent 1 takes task 1 and agent 2 is left with task 2. That is $2 + 8 = 10$ minutes. The other way round is $3 + 3 = 6$ minutes. Losing 1 minute on the first task saves 5 on the second.
+
+</Callout>
+
+If you know all tasks before you start, look at them together. The [Hungarian method](https://doi.org/10.1002/nav.3800020109) finds the best plan when each agent gets one task. If tasks keep arriving, you cannot, and one by one is a fair choice.
+
+## Bids from language models
+
+The contract net expects honest and well-informed bids. A language model often does not know how well it will do. In a [2025 study](https://arxiv.org/abs/2512.24661) every tested model was too confident about its own success.
+
+Base the choice on facts where you can.
+
+- **What it can reach.** Does this agent have the tool, the data and the permission?
+- **What it did before.** How often did it solve this kind of task in your own tests?
+- **What it costs.** A small model that solves the task is better than a large one that also solves it.
+
+<Callout type="warn">
+
+**Inventing roles that change nothing.** A "senior architect" and a "careful engineer" that share the same model, tools and information are one agent with two names. A role is useful when it brings different tools, different information or a different permission.
+
+</Callout>
+
+<Callout type="plain">
+
+Fixed roles fit daily work, a manager fits a small team, and bidding fits a team that changes all the time. Look at all tasks together when you can. Trust test results more than what an agent says about itself.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+In the contract net, what happens when an agent crashes before the announcement?
+
+<Answer>
+Nothing special. It does not bid, so another agent gets the task. The manager never needed to know about the crash.
+</Answer>
+</Question>
+
+<Question>
+Your team handles thousands of tiny tasks of one second each. Is bidding a good idea?
+
+<Answer>
+No. The messages can easily take longer than the tasks. Use fixed roles or a simple queue from which free agents take the next task.
+</Answer>
+</Question>
+
+<Question>
+All your agents run on the same model and have the same tools. One of them is called "expert reviewer". Does assigning reviews to it help?
+
+<Answer>
+Little. The name does not add knowledge. In a [study of 162 roles](https://arxiv.org/abs/2311.10054), a role in the prompt did not make answers to factual questions better. Give the reviewer something the others lack, such as the test results or the original request.
+</Answer>
+</Question>

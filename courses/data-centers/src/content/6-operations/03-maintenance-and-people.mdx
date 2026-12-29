@@ -1,0 +1,136 @@
+import { LockViz } from '../../viz/operations/LockViz'
+import { ServiceViz } from '../../viz/operations/ServiceViz'
+import { ShiftsViz } from '../../viz/operations/ShiftsViz'
+
+export const meta = {
+  title: 'Maintenance and people',
+  summary: 'Someone is awake in the building at every hour. Their checklists, padlocks and spare parts keep it running.',
+  goals: [
+    'Work out how many people it takes to keep one chair filled day and night',
+    'Compare waiting for a breakdown, swapping by calendar and swapping by condition',
+    'Explain how a padlock keeps a technician alive',
+    'Say why a written procedure matters most when there is no time to read it',
+  ],
+  terms: [
+    ['Preventive maintenance', 'Replacing or servicing a part on a fixed schedule, before it breaks.', 'A new fan every 12 months'],
+    ['Predictive maintenance', 'Replacing a part when measurements show that it is wearing out.', 'A new fan when the old one starts to shake'],
+    ['Lockout', 'Putting your own padlock on a switch so nobody can turn the machine on while you work on it.', 'A red padlock on a breaker'],
+    ['Procedure', 'A written list of steps for one job, checked by others before it is used.', 'How to restart the chillers'],
+    ['Remote hands', 'Technicians on site who do small jobs for customers who are far away.', 'Pressing a button on a server for a client abroad'],
+  ],
+}
+
+A data center looks like a building full of machines. Yet at four in the morning on New Year's Day, somebody is there. How many people do you need to make sure of that?
+
+## The idea in plain words
+
+Think of a hospital ward. Patients do not stop being ill at five o'clock, so nurses work in shifts. Every shift hands over to the next, and the important steps are written down.
+
+A data center works the same way. A week has 168 hours. One person works about 40 of them, and part of that goes to leave, illness and training. So one chair takes several people.
+
+<ShiftsViz />
+
+<Callout type="try">
+
+1. Set the time away to 0. One chair still needs 5 people, because 168 / 40 is 4.2 and you cannot hire a fifth of a person.
+2. Go back to 15% and raise the people on site to 2. You now need 10.
+3. Set 3 people on site. That takes 15 people, just to have three awake at any time.
+
+</Callout>
+
+The team is small for the size of the building. A state study in Virginia found [about 50 full-time workers](https://jlarc.virginia.gov/pdfs/reports/Rpt598.pdf) in a typical data center of 250,000 square feet. That is 23,000 square meters, or more than three soccer fields. About half of them work for contractors. Some do **remote hands**. They swap a disk or press a button for a customer who may be on another continent.
+
+## Fix it when, exactly?
+
+Every fan, pump and filter wears out. You can choose when to deal with it:
+
+- **Wait for failure.** You use the whole life of the part, but it picks the moment.
+- **By calendar.** This is **preventive maintenance**. You swap parts on a fixed date, even good ones.
+- **By condition.** This is **predictive maintenance**. You measure, and you swap the part when it starts to wear.
+
+<ServiceViz />
+
+<Callout type="try">
+
+1. Start with "wait for failure". Six fans break by surprise in four years.
+2. Choose "by calendar" at 12 months. One breakdown is left, but you replace 13 fans and use only 62% of their life.
+3. Move the calendar to 6 months. No breakdowns, but 28 fans go in the bin after using less than a third of their life.
+4. Choose "by condition". No breakdowns and only 6 swaps. This works because the warning always comes in time here. Real sensors miss some.
+
+</Callout>
+
+Most sites mix the three. A lamp may burn out. An oil filter follows the calendar. A large chiller gets sensors.
+
+## A padlock and a list
+
+Maintenance is dangerous. The cables carry enough current to kill, and pumps can start without warning. The most important safety tool costs a few dollars. It is a padlock.
+
+<LockViz />
+
+This is **lockout**. In the United States [a federal rule requires it](https://www.ecfr.gov/current/title-29/section-1910.147). Each person uses their own lock and keeps their own key. If three people work on the pump, three locks hang on the switch.
+
+The second tool is the **procedure**, a written list of steps. One person reads a step aloud, and another does it and confirms. It feels slow. It also stops you from opening the wrong breaker in a row of forty that look the same.
+
+Robots are starting to help. Some [drive through the halls with heat cameras](https://datacenterfrontier.com/hyperscale/article/55352697/how-robotics-is-re-engineering-data-center-construction-and-operations) and look for warm spots and leaks. They watch well. People still do most of the repairs.
+
+<Callout type="example">
+
+The Uptime Institute asks operators about their outages every year. In [its 2026 report](https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2026.AnnualOutageAnalysis.pdf), 59% of those who answered name staff not following procedures as one of the most common human causes. Another 36% name procedures that were wrong.
+
+Respondents could pick up to three causes, so the shares add up to more than 100%. The lesson is in the pair. Writing the list is half the work. Keeping it correct and using it is the other half.
+
+</Callout>
+
+<Callout type="warn">
+
+**Blaming the person who made the mistake.** If one tired technician can take down a hall with one wrong switch, the design and the procedure failed first. Good teams ask what made the mistake easy, and then change that.
+
+</Callout>
+
+<Callout type="field">
+
+On August 30, 2023, lightning caused a dip in the power near a Microsoft data center in Sydney. Thirteen chillers did not restart by themselves. [Microsoft's review](https://azure.status.microsoft/en-us/status/history/?trackingId=VVTQ-J98) describes how the team on site went to the roof and restarted them one after the other, in the order they stood.
+
+The last five chillers cooled two halls. By the time the team reached them, their water was too warm for them to start, and the two halls overheated. Microsoft found that the team would have been large enough if it had started with the chillers that carried the most load. It changed the procedure to say so.
+
+</Callout>
+
+<Callout type="plain">
+
+One chair filled day and night takes about five people. Parts can be replaced after they fail, by calendar or by condition. Padlocks protect the people, and written steps protect the building.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does one position take about five people and not three, when there are three shifts in a day?
+
+<Answer>
+Three shifts of 8 hours cover one day, but the week has seven days. That is 168 hours, and one person works about 40. With leave and illness you end up near five.
+</Answer>
+</Question>
+
+<Question>
+You replace every fan after 6 months and never have a breakdown. What is the downside?
+
+<Answer>
+You throw away parts that still had most of their life left, and every swap is work in which something can go wrong.
+</Answer>
+</Question>
+
+<Question>
+Your colleague went to lunch and left a padlock on the breaker of a pump you need. May you cut it off?
+
+<Answer>
+No. The lock says that a person may be working on the pump. Call your colleague. Only the owner of the lock should remove it, and sites have a strict procedure for the rare case that they cannot.
+</Answer>
+</Question>
+
+<Question>
+What should the team in Sydney have done differently on the roof?
+
+<Answer>
+They should have started with the chillers that carried the most load, before that water got too warm. The procedure did not tell them that, so it was changed.
+</Answer>
+</Question>

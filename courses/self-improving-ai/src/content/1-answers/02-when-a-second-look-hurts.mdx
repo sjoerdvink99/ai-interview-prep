@@ -1,0 +1,130 @@
+import { SecondLookViz } from '../../viz/answers/SecondLookViz'
+
+export const meta = {
+  title: 'When a second look hurts',
+  summary: 'Ask a model if it is sure, and it may change a correct answer into a wrong one. Without new information, a second look is only a second guess.',
+  goals: [
+    'Compute the accuracy after a round of self-correction',
+    'Explain why good models are hurt most by a second look',
+    'Spot a hidden answer key in an experiment',
+    'Say when self-correction works',
+  ],
+  terms: [
+    ['Intrinsic self-correction', 'Correcting yourself without any information from outside.', '"Review your answer and find problems with it"'],
+    ['External feedback', 'Information that the model did not produce itself.', 'A failed test or a search result'],
+    ['Oracle', 'A helper in an experiment that knows the right answer.', 'A loop that stops as soon as the answer is correct'],
+  ],
+  papers: ['huang-2023', 'kamoi-2024'],
+}
+
+You answer a quiz question. The host asks, "Are you sure?" You start to doubt and change your answer. It was right the first time.
+
+## The idea in plain words
+
+The question "are you sure" contains no information about the answer. If you change your mind anyway, you replace one guess by another. When your first guesses are usually right, most changes make things worse.
+
+## What was measured
+
+[Huang et al. (2023)](https://arxiv.org/abs/2310.01798) asked models to review their own answers and then answer again. They call this **intrinsic self-correction**, because nothing comes from outside.
+
+| | First answer | After one review | After two reviews |
+| --- | --- | --- | --- |
+| GPT-3.5 on math problems (GSM8K) | 75.9% | 75.1% | 74.7% |
+| GPT-4 on math problems (GSM8K) | 95.5% | 91.5% | 89.0% |
+| GPT-3.5 on everyday questions (CommonSenseQA) | 75.8% | 38.1% | 41.8% |
+
+Every row gets worse. The models changed right answers into wrong ones more often than the other way around.
+
+## The balance
+
+Two things happen in a second look. Some right answers break, and some wrong answers get fixed. If $a$ is the accuracy at the start, the accuracy afterward is
+
+<Breakdown
+  tex="a(1 - b) + (1 - a)f"
+  parts={[
+    ['a(1-b)', 'right answers that stay right, where b is the share that breaks'],
+    ['(1-a)f', 'wrong answers that get fixed, where f is the share that is fixed'],
+  ]}
+/>
+
+<SecondLookViz />
+
+<Callout type="try">
+
+1. At the start, the model breaks 12% of its right answers and fixes 20% of its wrong ones. It still ends up lower.
+2. Lower **right at first** to 30. The same two rates now help, because there is more to fix than to break.
+3. Set **right at first** to 95. Even if you raise the fixing to 100%, the model hardly gains.
+
+</Callout>
+
+This is why the best models have the most to lose. They have many right answers to break and few wrong ones to fix.
+
+<Callout type="example">
+
+A model has 90 of 100 answers right. A review breaks 5% of the right ones and fixes 30% of the wrong ones.
+
+- It breaks $0.05 \times 90 = 4.5$ answers.
+- It fixes $0.30 \times 10 = 3$ answers.
+
+The review is six times better at fixing than at breaking, and the total still drops to 88.5.
+
+</Callout>
+
+## The hidden answer key
+
+Earlier papers had reported that self-correction works very well. Huang et al. found that some of them used an **oracle**, a helper that knows the right answer. Their loop stopped as soon as the answer was correct. Then a right answer can never break. With such an oracle, GPT-3.5 went from 75.9% to 84.3% on the same math problems.
+
+That number is real, and it says nothing about practice. If you knew the right answer, you would not need the model.
+
+## When it does work
+
+[Kamoi et al. (2024)](https://arxiv.org/abs/2406.01297) reviewed the whole literature. They found that self-correction works in two cases.
+
+- There is reliable **external feedback**, such as a failed test, a calculator or a document.
+- The model was trained for it with a lot of data.
+
+Outside these cases, they found no convincing success, except for tasks where checking is unusually easy. [Fixing a draft](#/learn/answers/fixing-a-draft) is about those tasks.
+
+<Callout type="warn">
+
+**Adding "double-check your answer" to every prompt.** It costs time and can lower the accuracy of a good model. Give the model something to check with, such as a tool, a source or a test.
+
+</Callout>
+
+<Callout type="research">
+
+When you test a correction method, report the two rates separately. How many right answers broke, and how many wrong ones were fixed? Also compare with a fair rival that uses the same number of model calls, such as the most common answer of several tries.
+
+</Callout>
+
+<Callout type="plain">
+
+A second look without new information is a second guess. It breaks right answers and fixes wrong ones, and good models have more to break. Bring in information from outside, and self-correction works.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A model has 80% right. A review breaks 10% of the right answers and fixes 30% of the wrong ones. What is the new accuracy?
+
+<Answer>
+$0.8 \times 0.9 + 0.2 \times 0.3 = 0.78$, so 78%. The review makes it slightly worse.
+</Answer>
+</Question>
+
+<Question>
+A paper lets a model correct itself until the answer is right and reports a large gain. What is wrong?
+
+<Answer>
+The loop needs to know the right answer to stop. In real use nobody can tell it that, so the gain will not appear.
+</Answer>
+</Question>
+
+<Question>
+Why does "the test on line 12 failed" help, while "check your code" does not?
+
+<Answer>
+The first message contains new information from outside the model. The second asks the model to find an error with the same knowledge that caused it.
+</Answer>
+</Question>

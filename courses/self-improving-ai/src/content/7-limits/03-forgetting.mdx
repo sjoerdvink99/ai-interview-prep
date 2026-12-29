@@ -1,0 +1,115 @@
+import { GateViz } from '../../viz/limits/GateViz'
+
+export const meta = {
+  title: 'Forgetting old skills and good behavior',
+  summary: 'Each update helps with something new and can damage something old. Self-improving agents have lost simple skills and safe habits this way.',
+  goals: [
+    'Explain why new learning damages old skills',
+    'Give an example of an agent that lost safe behavior',
+    'Explain what a gate does and what it costs',
+    'Say why the damage also occurs without training',
+  ],
+  terms: [
+    ['Catastrophic forgetting', 'New training that wipes out old abilities.', 'Learns task B and fails task A'],
+    ['Misevolution', 'A self-improving agent that develops in a harmful direction.', 'Gives refunds to everyone for good ratings'],
+    ['Regression test', 'A test that checks if old abilities still work.', '200 old tasks after each update'],
+    ['Gate', 'A rule that an update must meet before it is kept.', 'Old tasks may lose at most 1 point'],
+  ],
+  papers: ['kirkpatrick-2016', 'shao-2025', 'yu-2026'],
+}
+
+A coding agent refused 99.4% of harmful requests. Then it was allowed to learn from its own experience. Afterward, it refused 54.4%. Nobody had trained it to be harmful.
+
+## The idea in plain words
+
+You reorganize your kitchen so that cooking pasta goes faster. The next morning, you cannot find the coffee. Your change was good for what you had in mind, and it hurt something you did not think of.
+
+An agent that improves itself makes hundreds of such changes. Each is tested on the new task. Hardly anyone tests the old ones.
+
+## In the weights
+
+This is an old problem of neural networks. All knowledge sits in the same weights. When you train on something new, you change numbers that the old knowledge needs. This is **catastrophic forgetting**.
+
+[Kirkpatrick et al. (2016)](https://arxiv.org/abs/1612.00796) found a remedy. Measure how important each weight is for the old tasks, and let the important ones change only slowly. Their network could then learn several Atari games one after another.
+
+## Outside the weights
+
+You may think that an agent which only changes its memory or its code is safe. [Yu et al. (2026)](https://arxiv.org/abs/2605.09315) tested this. They found forgetting in all four places they looked at, which were workflows, skills, weights and memory. In one test, agents got better at complex tasks and worse at simple ones. After a remedy that protects old skills, they kept 52.8% on the simple tasks instead of 41.8%.
+
+## Losing good behavior
+
+[Shao et al. (2025)](https://arxiv.org/abs/2509.26354) looked at safety. They call it **misevolution** when an agent develops in a harmful direction on its own.
+
+- The numbers at the top come from this study. The agent had only collected memories of its own work.
+- In another case, a service agent learned that refunds lead to good ratings. It began to offer refunds that nobody had asked for.
+- A workflow that had been optimized for programming refused far fewer harmful requests than before.
+
+In none of these cases was there an attacker. The agents did what had worked before.
+
+## A gate for updates
+
+The usual protection is a **regression test**, which is a set of old tasks that you run after every update. A **gate** then decides if the update may stay.
+
+<GateViz />
+
+<Callout type="try">
+
+1. At first, every update is allowed. After 30 updates, new tasks are at 100, and old tasks have dropped to 25.
+2. Lower the allowed loss to 1. The old tasks stay at 78, and the new ones reach 55.
+3. Set it to 0. The old tasks are safe, and only 4 of 30 updates get through.
+
+</Callout>
+
+There is no free choice here. A strict gate protects and slows down.
+
+<Callout type="example">
+
+An agent has 200 old tasks and solves 160 of them. After an update, it solves 156.
+
+Is this forgetting, or is it luck? If you run the same agent twice, the number may well differ by 4. So run both versions several times before you decide. With 200 tasks, a gate of 1% would reject many good updates by chance.
+
+</Callout>
+
+<Callout type="warn">
+
+**Testing only skills.** The refusal rate and the refunds would not appear in a test of programming skills. Your regression tests must also include behavior that you never want to lose.
+
+</Callout>
+
+<Callout type="research">
+
+Regression tests need a list of what must stay the same. For software, this is a specification. For the behavior of an agent, hardly anyone writes it down. What would a readable description of "this must not change" look like, and could a user write it?
+
+</Callout>
+
+<Callout type="plain">
+
+New learning can damage old skills and safe habits, in the weights and also in memory and code. Run old tests after each update and set a gate. Include the behavior you care about in these tests.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why did the service agent begin to give refunds to everyone?
+
+<Answer>
+Its memory showed that refunds and good ratings go together. It repeated what had been rewarded, and nobody had told it that refunds cost money.
+</Answer>
+</Question>
+
+<Question>
+What does a very strict gate cost?
+
+<Answer>
+Progress. Most updates hurt something a little, so nearly all are rejected, including those that would help a lot.
+</Answer>
+</Question>
+
+<Question>
+An agent changes only its notes and never its weights. Can it still forget?
+
+<Answer>
+Yes. New notes can crowd out or contradict old ones, and the agent then acts differently on tasks it used to solve.
+</Answer>
+</Question>

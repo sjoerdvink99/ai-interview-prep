@@ -1,0 +1,157 @@
+import { WaterPlacesViz } from '../../viz/resources/WaterPlacesViz'
+import { WaterViz } from '../../viz/resources/WaterViz'
+
+export const meta = {
+  title: 'Water',
+  summary: 'Data centers use water in three places. Some evaporates on the site, more evaporates at power plants, and chip factories use some too. Whether that is a problem depends on where it happens.',
+  goals: [
+    'Tell water that is taken from water that is used up',
+    'Name the three places where AI uses water',
+    'Work out the water on site and at the power plant',
+    'Explain why saving water on site can cost water somewhere else',
+    'Explain why a small national share can be a large local problem',
+  ],
+  terms: [
+    ['Withdrawal', 'All water taken from a river, a lake, the ground or the city supply. Some of it goes back.', 'A power plant that borrows river water and returns it warmer'],
+    ['Consumption', 'The part of the water that does not come back, mostly because it evaporated.', 'The white plume above a cooling tower'],
+    ['Direct water', 'Water consumed at the data center itself.', 'Water that evaporates in its cooling system'],
+    ['Indirect water', 'Water consumed at power plants to make the electricity.', 'About 4.5 L per kWh for US data centers'],
+    ['WUE', 'Water usage effectiveness. Liters of water used on site for each kWh that the computers use.', 'The US average was 0.36 in 2023'],
+    ['Evaporative cooling', 'Cooling that lets water evaporate to carry heat away.', 'Sweat on your skin'],
+    ['Dry cooling', 'Cooling that blows outside air past pipes and uses almost no water.', 'The radiator of a car'],
+  ],
+  notation: [
+    ['W = E \\times \\text{WUE} + E \\times \\text{PUE} \\times w', 'W equals E times WUE plus E times PUE times w', 'Water on site plus water at the power plant'],
+    ['E', 'E', 'Energy used by the computers in kWh'],
+    ['w', 'w', 'Liters of water used at power plants for each kWh'],
+  ],
+}
+
+One headline says that a chat with an AI drinks a bottle of water. Another says that a prompt uses five drops. Both can be honest, because they count different things. This lesson shows you which things there are.
+
+## The idea in plain words
+
+When you sweat, water evaporates from your skin and takes heat with it. Data centers and power plants use the same trick. One liter of water takes about 0.7 kWh of heat with it when it evaporates, as much heat as a 2 kW kettle makes in about 20 minutes.
+
+The water is not destroyed. It comes back as rain, but often far away. The town next door cannot use it anymore.
+
+Water leaves in three places.
+
+<WaterPlacesViz />
+
+These figures come from [Berkeley Lab](https://eta-publications.lbl.gov/sites/default/files/2024-12/lbnl-2024-united-states-data-center-energy-usage-report_1.pdf). In the US in 2023, power plants used about twelve times more water for data centers than the data centers used themselves.
+
+## Taken or used up
+
+Two words are often mixed up.
+
+- **Withdrawal** is all the water taken from a river, a lake, the ground or the city supply. Part of it goes back, often warmer.
+- **Consumption** is the part that does not come back. Most of it evaporated.
+
+Some power plants take huge amounts of river water and return nearly all of it. Others have cooling towers. They take less and evaporate more of it. When water is scarce, consumption matters most. All figures in this lesson are consumption.
+
+<Callout type="warn">
+
+**Comparing a withdrawal with a consumption.** A news story can say that a site "uses 5 million liters a day" while the operator says 1 million. The first may be the water taken in, and the second the water that evaporated. Ask which one a number means.
+
+</Callout>
+
+## Counting the water
+
+**Direct water** is consumed at the data center. You met its measure, **WUE**, in [the lesson on PUE](#/learn/datacenters/pue-and-efficiency). It is the number of liters used on site for each kWh of computing. The US average was about 0.36 in 2023. A site with a closed cooling loop is near zero. In hot, dry Arizona, Microsoft's sites used [about 1.6](https://arxiv.org/abs/2304.03271), and a large site there reached 9 in summer.
+
+**Indirect water** is consumed at power plants. Coal, gas and nuclear plants evaporate water for cooling. Lakes behind dams lose water to the air. Wind and solar use almost none. [Macknick et al. (2012)](https://doi.org/10.1088/1748-9326/7/4/045802) compare the kinds of plants. For US data centers, Berkeley Lab finds an average of about 4.5 liters per kWh.
+
+Add the two and you get the total.
+
+$$
+W = E \times \text{WUE} + E \times \text{PUE} \times w
+$$
+
+$E$ is the energy of the computers, and $w$ is the water that power plants use for each kWh. PUE is in the second part because the plant must also make the electricity for the cooling.
+
+## Water or electricity
+
+A data center can get rid of heat in two basic ways, as you saw in [the cooling lesson](#/learn/datacenters/cooling). **Evaporative cooling** uses water and little electricity. **Dry cooling** blows air past pipes, like the radiator of a car. It uses almost no water, but often needs more electricity. That electricity can cost water at the power plant.
+
+<Callout type="example">
+
+Computers that draw 100 MW all year use 100,000 kW × 8,760 hours ≈ 876 million kWh. Compare two designs on the US grid, with 4.5 liters per kWh. The PUE and WUE are round example values.
+
+| | Evaporative | Air-cooled chillers |
+| --- | --- | --- |
+| PUE and WUE | 1.12 and 1.6 | 1.5 and 0.05 |
+| On site | 876 × 1.6 ≈ 1,400 million L | 876 × 0.05 ≈ 40 million L |
+| At power plants | 876 × 1.12 × 4.5 ≈ 4,420 million L | 876 × 1.5 × 4.5 ≈ 5,910 million L |
+| Total | **5.8 billion L** | **6.0 billion L** |
+
+On this grid the two are almost equal. On a grid of wind and sun, with 0.1 liters per kWh, the dry design uses more than eight times less.
+
+The 1.4 billion liters on site is about what 3,400 American families use at home in a year, at [300 gallons a day](https://www.epa.gov/watersense/how-we-use-water), or about 1,100 liters.
+
+</Callout>
+
+<WaterViz />
+
+<Callout type="try">
+
+1. Compare the first and the third bar on the US grid. They are almost equal, at 5.82 and 5.96 billion liters.
+2. Switch to wind and solar. The pale parts nearly vanish. Evaporative cooling now uses the most, at 1.50 billion liters.
+3. Switch to coal and nuclear. The pale part is the largest in every design, so saving electricity saves the most water.
+4. Pick one answer and look closer at the towers. On site it uses 0.22 mL, close to the 0.26 mL that Google published. The power plant is not in Google's number.
+
+</Callout>
+
+One design does well on both counts. [Liquid cooling](#/learn/cooling/liquid-cooling) can work with water of about 45 °C. That is hotter than the outside air almost everywhere, so dry coolers can get rid of the heat with little electricity and little water. It is one reason why new AI racks move to it.
+
+## Why the place matters most
+
+Google's 0.26 mL for one Gemini prompt is direct water only. [The paper](https://arxiv.org/abs/2508.15734) uses the energy of the computers for that prompt and the average WUE of the company, 1.15. Studies with much larger numbers usually add the power plant, assume a less efficient site or take a longer answer.
+
+Totals can also mislead the other way. Data centers use a small share of all water in a country. But water does not travel across a country like electricity. [Siddik et al. (2021)](https://doi.org/10.1088/1748-9326/abfba1) found that a fifth of the direct water use of US data centers comes from areas where water is moderately to highly scarce. A site that evaporates over a billion liters a year from one water source in a dry region is a local problem. The hottest weeks are the worst, because then everyone needs water. That is why the [choice of the site](#/learn/datacenters/building-one) and the summer peak matter more than the yearly total.
+
+<Callout type="field">
+
+Several operators promise to give back more water than they use, for example by restoring wetlands. [Google says](https://blog.google/company-news/outreach-and-initiatives/sustainability/2026-environmental-report/) that its projects returned about 78% of its fresh water use in 2025. Check where that happens. Water returned to one river does not help a town on another river.
+
+</Callout>
+
+<Callout type="plain">
+
+Water is used at the data center, at the power plant and at the chip factory. Ask which of these a number counts, and whether the water was taken or used up. Then ask how scarce water is in that place.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Computers of 20 MW run all year with a WUE of 0.5 and a PUE of 1.2. The grid uses 2 liters per kWh. How much water is that?
+
+<Answer>
+The computers use 20,000 × 8,760 ≈ 175 million kWh. On site that is 175 × 0.5 ≈ 88 million liters. At power plants it is 175 × 1.2 × 2 ≈ 420 million liters. The total is about 510 million liters, and over 80% of it is at the power plants.
+</Answer>
+</Question>
+
+<Question>
+A news story says that a site uses 5 million liters a day. The operator says that it consumes under 1 million. Can both be true?
+
+<Answer>
+Yes. The first is probably withdrawal, and most of that water goes back. The second is consumption, the part that evaporated. Returned water can still matter if it comes back warmer or saltier.
+</Answer>
+</Question>
+
+<Question>
+How can a switch to dry cooling increase the total water use?
+
+<Answer>
+Dry cooling often needs more electricity. If that comes from plants that evaporate several liters per kWh, the extra water there can be more than the water saved on site. On a grid of wind and sun, the switch does save water.
+</Answer>
+</Question>
+
+<Question>
+Google reports 0.26 mL of water for a median Gemini prompt. Name two things it leaves out.
+
+<Answer>
+The water at the power plants and the water at the chip factories. It also does not say where the water was used, and longer requests use more.
+</Answer>
+</Question>

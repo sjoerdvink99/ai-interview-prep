@@ -1,0 +1,134 @@
+import { BaselineViz } from '../../viz/building/BaselineViz'
+
+export const meta = {
+  title: 'Human baselines',
+  summary: '"Better than humans" means nothing until you know which humans, how hard they tried, and under what conditions.',
+  goals: [
+    'Explain why a score needs reference points',
+    'Name four choices that change a human baseline',
+    'Read a "human-level" claim critically',
+    'Plan a small human baseline for your own test',
+  ],
+  terms: [
+    ['Baseline', 'A score you compare against.', 'Random guessing gets 25% with four options'],
+    ['Human baseline', 'How well people do on the same test.', 'Experts get 65% on GPQA'],
+    ['Chance level', 'The score you get by guessing.', '50% on yes or no questions'],
+    ['Ceiling', 'The highest score that is realistic.', 'Below 100% if some answer keys are wrong'],
+  ],
+}
+
+A model scores 39% on a very hard science test. Is that good?
+
+You cannot tell. If people get 90%, it is poor. If people get 34%, it is impressive. The same number needs something next to it before it means anything.
+
+## The idea in plain words
+
+Your friend runs 5 kilometers in 25 minutes. Is that fast?
+
+Compared with most people, yes. Compared with an Olympic runner, no. If someone says "faster than humans", your first question should be "which humans?"
+
+Test scores work the same way. The people you compare with are part of the result.
+
+## See it
+
+These reference scores come from two real benchmarks with four answer options per question. Set a score for your model and read the headline you could write.
+
+<BaselineViz />
+
+<Callout type="try">
+
+1. The model starts at 39%, the score GPT-4 got in the GPQA paper. It beats the people who are not specialists in the topic, who got 34%.
+2. Raise it to 66%. It now beats the specialists too.
+3. Switch to MMLU and keep 66%. It beats online crowd workers by a wide margin and is still far below the expert estimate of 89.8%.
+4. Lower it to 25%. The model does no better than guessing.
+
+</Callout>
+
+"Beats people" is true in step 1 and in step 3. The two sentences describe very different achievements.
+
+## Where the numbers come from
+
+**GPQA** has hard questions in biology, physics and chemistry. [Its authors](https://arxiv.org/abs/2311.12022) tested two groups on an extended set of 546 questions. The main set keeps 448 of those. Experts in the field of the question got 65%. Skilled people from other fields got 34%, even with more than 30 minutes per question and full web access. When the experts' clear mistakes were set aside, their score was 74%.
+
+**MMLU** covers 57 school and professional subjects. [Its authors](https://arxiv.org/abs/2009.03300) report 34.5% for online crowd workers without special training. The expert number, 89.8%, is an estimate and not the result of experts taking the whole test.
+
+So there are several "human scores" for each test. Any of them can appear in a headline. [Tedeschi and colleagues](https://arxiv.org/abs/2305.08414) describe how such comparisons between people and models go wrong.
+
+## Four choices that change the baseline
+
+1. **Who.** Crowd workers, students and specialists get very different scores.
+2. **Conditions.** Time limits, web access and tools all matter. Did the model have the same?
+3. **Effort.** Someone paid per question may rush. Someone paid for correct answers tries harder.
+4. **How you combine people.** The average person, the best person and a group vote are three different baselines.
+
+<Callout type="example">
+
+Three doctors each answer 70% of the questions correctly. Their mistakes are independent.
+
+- **One doctor** scores 70%.
+- **A majority vote** is right when at least two are right. All three are right with chance 0.7 × 0.7 × 0.7 = 0.343. Exactly two are right with chance 3 × 0.7 × 0.7 × 0.3 = 0.441. Together that is **78%**.
+
+A model with 75% beats the single doctor and loses to the group. Both statements are true. Which one matters depends on how the decision is made in the hospital.
+
+In practice doctors make some of the same mistakes, so a real group gains less than this.
+
+</Callout>
+
+## Always add the simple baselines
+
+People are not the only useful reference. These cost almost nothing.
+
+- **Guessing.** With four options you get 25% for free.
+- **Always the same answer.** If 80% of the answers are "no", always saying "no" gets 80%.
+- **A small or older model.** If it scores nearly the same, your test may be too easy.
+- **A model that sees only part of the question.** If it still does well, the question leaks its answer. The lesson on [shortcuts](#/learn/validity/shortcuts) explains this check.
+
+Human baselines are often missing. Among 445 benchmarks reviewed by [Bean and colleagues](https://arxiv.org/abs/2511.04703), 32% compared the results with a human score.
+
+<Callout type="warn">
+
+**Reading "above the human baseline" as "can replace the human".** The test covers what fits in a test. A radiologist also talks with patients, notices an odd history and knows when to ask a colleague. The baseline is about the questions and not about the job.
+
+</Callout>
+
+<Callout type="research">
+
+You can add a small human baseline to most projects. Ask at least three people who fit the group you want to talk about. Give them the same information and tools as the model, a random part of the items, and a reason to try. Report who they were, the time they had, how they were paid and the spread between them.
+
+Then read the items that people got wrong. Some will turn out to have a wrong answer key, and you improve the test for free.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A paper says "our model exceeds human performance". Name three things you want to know.
+
+<Answer>
+Who the people were, what time and tools they had, and whether the number is for an average person, the best person or a group.
+</Answer>
+</Question>
+
+<Question>
+A model scores 55% on yes or no questions. How impressed are you?
+
+<Answer>
+Not very. Guessing gets 50%. You also want to know how many questions there were, because a small lead over guessing can be luck.
+</Answer>
+</Question>
+
+<Question>
+Why can experts score well below 100% on a test in their own field?
+
+<Answer>
+They make slips, some questions are outside their exact topic, and some answer keys or questions are wrong. That is why 100% is often not a realistic ceiling.
+</Answer>
+</Question>
+
+<Question>
+People had 1 minute per question without web access. The model could search the web. What is wrong with comparing the scores?
+
+<Answer>
+The conditions differ, so you cannot tell if the gap comes from skill or from access to the web. Give both the same tools, or say clearly what you compared.
+</Answer>
+</Question>

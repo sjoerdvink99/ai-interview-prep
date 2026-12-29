@@ -1,0 +1,129 @@
+import { FlockViz } from '../../viz/learning/FlockViz'
+import { HideAndSeekViz } from '../../viz/learning/HideAndSeekViz'
+
+export const meta = {
+  title: 'Behavior nobody planned',
+  summary: 'Simple agents that follow simple rules can together do something that no rule mentions. That can be beautiful, useful or a problem.',
+  goals: [
+    'Explain emergent behavior with an example',
+    'Show how three local rules make a flock',
+    'Describe how competition alone can lead to new tricks',
+    'Name three habits that help you notice unplanned behavior early',
+  ],
+  terms: [
+    ['Emergent behavior', 'Behavior of a group that no single member was told to show.', 'A traffic jam'],
+    ['Local rule', 'A rule that uses only what an agent can see nearby.', 'Fly the same way as your neighbors'],
+    ['Arms race', 'Each side improves because the other side did.', 'Locks and burglars'],
+  ],
+}
+
+A hundred thousand starlings turn in the evening sky as if they were one animal. No bird leads, and no bird has a plan. Who decides where the flock goes?
+
+## The idea in plain words
+
+Think of a traffic jam. No driver wants one, and no driver makes one. One car brakes a little, the next one brakes a little more, and a kilometer back everyone stands still. The jam is real, but you will not find it in any single car. [Sugiyama and colleagues](https://doi.org/10.1088/1367-2630/10/3/033001) saw such jams form on a circular track with no obstacle at all.
+
+This is **emergent behavior**. It belongs to the group, and nobody planned it. The physicist Philip Anderson summed up the idea as ["more is different"](https://doi.org/10.1126/science.177.4047.393).
+
+## Three rules make a flock
+
+In 1986 Craig Reynolds made artificial birds that he called [boids](https://www.red3d.com/cwr/boids/). Each one follows three **local rules**, about the birds close to it. His [1987 paper](https://doi.org/10.1145/37401.37406) describes them.
+
+- **Keep some distance.** Do not bump into anyone.
+- **Fly the same way.** Turn toward the average direction of your neighbors.
+- **Stay together.** Move toward the middle of your neighbors.
+
+<FlockViz />
+
+<Callout type="try">
+
+1. Press Play. The last two rules are off, so every bird goes its own way.
+2. Raise "fly the same way" to 1. After a while most birds agree on one direction, and nobody chose it.
+3. Raise "stay together" to 1. Loose groups become flocks.
+4. Set "keep some distance" to 0. The flocks shrink into tight clumps.
+
+</Callout>
+
+Look at how small the change was. You moved one number about neighbors, and the whole field behaved differently. The rule and the result live at different levels. That is why you cannot always predict a group by reading its rules. You have to run it.
+
+## Tricks from competition
+
+Emergent behavior can also come from learning. In 2019 OpenAI let agents play [hide and seek](https://arxiv.org/abs/1909.07528). Hiders were rewarded for staying out of sight, and seekers for seeing them. The world had boxes, walls and ramps, and nobody said what those were for.
+
+<HideAndSeekViz />
+
+<Callout type="try">
+
+1. Click through the six phases from left to right.
+2. Notice how the sides take turns. Every trick of one side creates a problem for the other, and that problem leads to the next trick.
+3. Read phase 5 again. The seekers found a use of the simulation that its makers had not foreseen.
+
+</Callout>
+
+This is an **arms race**. The game itself became the teacher. It took a lot of practice, and the last two phases came after 380 million rounds.
+
+<Callout type="example">
+
+A small effect per agent can be a large effect for the group. Suppose every agent that receives a rumor passes it on to two others.
+
+- After 1 step, 2 new agents know it.
+- After 5 steps, $2^5 = 32$ new agents hear it in that step.
+- After 10 steps, it is $2^{10} = 1{,}024$.
+
+If each agent passes it on to only one other, it is 1 new agent in every step. The difference between one and two is the difference between a whisper and a flood. The same is true for a wrong fact in a shared memory.
+
+</Callout>
+
+## A small town of agents
+
+In 2023 a team from Stanford and Google filled a small virtual town with [25 agents](https://arxiv.org/abs/2304.03442) based on a language model. Each agent had a memory, thought about what it remembered, and made plans for the day.
+
+The researchers gave one agent the wish to hold a Valentine's Day party. They did nothing else. After two days in the game, 13 of the 25 agents had heard about it. Of the 12 invited, 5 came to the party at the right time.
+
+It is a nice result, and a modest one. The other 7 did not show up. Emergent behavior is not magic, and it is rarely tidy.
+
+## When you do not want it
+
+The same mechanism has a dark side. Agents can start to [agree with each other](#/learn/multi-agent/collusion) for no good reason, or copy a mistake until everyone believes it. No single agent looks wrong. Three habits help.
+
+- **Watch the group.** Measure things that no single agent shows, such as how often agents agree and how many messages they send.
+- **Grow step by step.** Go from 3 agents to 10 before you go to 100, because new behavior can appear with size.
+- **Keep a stop button.** You must be able to pause the whole group at once.
+
+<Callout type="warn">
+
+**Calling every surprise intelligent.** Birds in the figure do not know that they are a flock. When a group of agents does something clever, look for the simple rule behind it before you credit it with a plan.
+
+</Callout>
+
+<Callout type="plain">
+
+A group can do things that no member was told to do. Local rules can make a flock, and competition can produce new tricks. You cannot read this from the rules, so run the group, watch it as a whole and grow it slowly.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A flock turns left. Which bird decided that?
+
+<Answer>
+None of them. Each bird reacted to its neighbors, and the turn is the sum of all those small reactions.
+</Answer>
+</Question>
+
+<Question>
+You tested your agent alone for a month, and it was fine. Why test ten of them together?
+
+<Answer>
+Some behavior exists only in a group, such as copying each other's mistakes or using up a shared limit. You cannot see it in one agent.
+</Answer>
+</Question>
+
+<Question>
+Why did the hide and seek agents keep getting better without new rewards?
+
+<Answer>
+Each side was the challenge for the other. When hiders found a new trick, seekers had a new problem to solve, and the other way round.
+</Answer>
+</Question>

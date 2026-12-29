@@ -1,0 +1,116 @@
+import { WatermarkViz } from '../../viz/eu/WatermarkViz'
+
+export const meta = {
+  title: 'Transparency duties',
+  summary:
+    'The AI Act’s rules for AI that talks to people or makes content: say it is AI, mark synthetic output so machines can detect it, label deepfakes, and tell people when their emotions are being read. How marking works in practice, from statistical watermarks to signed content credentials, and why every method can be stripped.',
+  goals: [
+    'List the four transparency duties in Article 50 and say whether each falls on providers or deployers',
+    'Explain the exceptions, such as obvious chatbots, artistic deepfakes and edited text',
+    'Explain how a statistical text watermark is detected, and why detection needs enough text',
+    'Compare watermarks and content credentials, and explain how each can be removed',
+    'State when the duties apply, including the Omnibus grace period for marking',
+  ],
+  terms: [
+    ['Deepfake', 'AI-generated or manipulated image, audio or video that resembles real people, places or events and would falsely appear authentic', 'A fake video of a politician'],
+    ['Machine-readable marking', 'A signal embedded in or attached to content that software can detect, showing it was AI-generated', 'A watermark or signed metadata'],
+    ['Watermark', 'A hidden pattern built into the content itself, invisible to people but detectable by a key holder or detector', 'Google DeepMind’s SynthID'],
+    ['Green list', 'In a text watermark, the random subset of words the generator is nudged towards at each step', 'A quarter of the vocabulary, reseeded every token'],
+    ['z-score', 'How many standard deviations a count is above what chance would give; large values mean chance is an unlikely explanation', 'z = 4: about 3 in 100,000 by chance'],
+    ['Content credentials (C2PA)', 'An open standard for cryptographically signed metadata recording how a piece of media was made and edited', 'A camera or image generator signing its output'],
+    ['Provenance', 'The record of where a piece of content came from and how it was changed', 'Made with a generator, then cropped'],
+  ],
+}
+
+The [risk pyramid](#/learn/eu/how-the-act-works) has a “limited risk” tier, and [Article 50 of the AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) is what fills it. It is a short article with a large reach: it applies to every chatbot and every image, audio, video and text generator offered in the EU, from **2 August 2026**. Its goal is modest and practical: people should know when they are dealing with a machine, and content made by machines should be recognisable as such.
+
+## The idea in plain words
+
+Four rules. If an AI talks to you, it must say so. If an AI makes images, sound, video or text, the output must carry a hidden mark that software can detect. If someone publishes a deepfake, or AI-written text meant to inform the public, they must say it is AI-made. And if a system reads your emotions or sorts you by biometric traits, you must be told. The first two fall on the **provider** who builds the system; the last two on the **deployer** who uses it.
+
+## The four duties
+
+| duty | who | what | main exceptions |
+| --- | --- | --- | --- |
+| **AI interaction** | provider | design systems that interact with people so they are told it is AI | when it is obvious to a reasonably well-informed person; authorised law enforcement uses |
+| **marking synthetic content** | provider | mark generated audio, images, video and text in a machine-readable, detectable way; methods must be effective, interoperable, robust and reliable as far as technically feasible | assistive editing that does not substantially change the input |
+| **emotion recognition and biometric categorisation** | deployer | inform the people exposed | authorised law enforcement uses |
+| **deepfakes and public-interest text** | deployer | disclose that a deepfake is AI-made; disclose AI-generated text published to inform the public on matters of public interest | lighter disclosure for evidently artistic, satirical or fictional work; text that went through human review with someone holding editorial responsibility |
+
+The information must be clear and given at the latest at the first interaction or exposure. Breaking these duties can cost up to **€15 million or 3%** of worldwide annual turnover (Article 99). The duties also stack with others: a high-risk chatbot must meet both the [high-risk requirements](#/learn/eu/high-risk-systems) and Article 50.
+
+## From law to practice: the Code of Practice
+
+“Machine-readable and detectable” does not say how. The [**Code of Practice on transparency of AI-generated content**](https://digital-strategy.ec.europa.eu/en/policies/code-practice-ai-generated-content), finalised in June 2026, does that work for marking and labelling, much as the [GPAI Code](#/learn/eu/general-purpose-models) does for model duties. It is voluntary, and following it is a way to show compliance. Its starting point is that no single technique is robust enough, so it expects providers to layer several, such as signed metadata and watermarks in the content itself.
+
+## How marking works
+
+There are two main families:
+
+- **Content credentials.** The [C2PA standard](https://c2pa.org/), backed by Adobe, Microsoft, the BBC and others, attaches cryptographically signed metadata to a file: who or what made it, and how it was edited. The signature cannot be forged, but the metadata can simply be dropped. A screenshot, re-encoding or a platform that strips metadata on upload removes it.
+- **Watermarks.** A pattern is woven into the content itself. For images and audio, small changes in pixels or frequencies; for text, a statistical bias in word choice. Google DeepMind’s SynthID covers images, audio, video and text; its text version was [published in *Nature* in 2024](https://doi.org/10.1038/s41586-024-08025-4) and open-sourced.
+
+**How a text watermark works** ([Kirchenbauer et al. 2023](https://arxiv.org/abs/2301.10226)). Before choosing each word, the generator uses the previous word to seed a random split of the vocabulary into a “green” quarter and the rest, and adds a small bonus δ to green words. Text reads normally, but green words become more common. A detector with the key recounts: in $T$ tokens with green-list share $\gamma$, human text has about $\gamma T$ green tokens by chance, so the green count $G$ gives
+
+$$z = \frac{G - \gamma T}{\sqrt{T\gamma(1-\gamma)}}.$$
+
+**Worked example.** With $\gamma = 0.25$ and $\delta = 1$, a watermarked token is green with probability about 0.48. For 200 tokens, $G \approx 95$ against 50 expected, and $z \approx (95 - 50)/6.1 \approx 7.4$: far beyond chance. For 30 tokens, $z \approx 2.9$: not enough to accuse anyone. Watermarks need text of some length.
+
+The weakness is just as clear. Paraphrase the text, by hand or with another model, and every replaced word is green only by chance; because each word also seeds the next word’s list, each edit breaks two counts. [Krishna et al. (2023)](https://arxiv.org/abs/2303.13408) showed that paraphrasing also defeats AI-text detectors that look for model style without a watermark. Detection without a watermark is unreliable: OpenAI [withdrew its own AI-text classifier](https://openai.com/index/new-ai-classifier-for-indicating-ai-written-text/) in 2023 for low accuracy.
+
+## See it
+
+<WatermarkViz />
+
+<Callout type="try">
+1. With the defaults (200 tokens, δ = 1), read the z-score: about 7, a confident detection. Now shorten the text to 30 tokens. Short texts, such as a single review or comment, are hard to judge.
+2. Turn off “generated with the watermark”. The green share drops to 25% and z hovers near 0: this is what human text looks like.
+3. Turn the watermark back on and raise paraphrasing to 0.3. About half the green signal is gone; find how many tokens you now need to reach z = 4.
+4. Raise δ to 3. Detection gets easy, but in a real model a large bias forces awkward word choices and hurts text quality. Watermark strength is a trade-off.
+</Callout>
+
+<Callout type="plain">
+Under the EU AI Act, chatbots must say they are AI, generators must mark their output so software can detect it, and people who publish deepfakes or AI-written news must say so. Marking uses signed metadata, which is easily stripped, and watermarks hidden in the content, which survive more but can be weakened by editing or paraphrasing. No method is perfect, so the law asks for robustness “as far as technically feasible” and the Code of Practice combines several.
+</Callout>
+
+<Callout type="now">
+Article 50 has applied since **2 August 2026**. The [Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) gave generators already on the market before that date until **2 December 2026** to add machine-readable marking. That grace period has ended, so the duty now covers all of them. The Code of Practice on transparency of AI-generated content was finalised in June 2026. Elsewhere: China has [required visible labels](https://www.cac.gov.cn/2025-03/14/c_1743654684782215.htm) and hidden machine-readable marks on AI-generated content since September 2025 ([China](#/learn/global/china)), and California’s AI Transparency Act ([SB 942](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240SB942), in force since August 2026) requires generative AI providers to embed hidden disclosures and offer a free tool to check for them. A September 2026 amendment ([SB 1000](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB1000)) dropped the original limit to providers with more than a million users. The US has no federal labelling duty.
+</Callout>
+
+<Callout type="debate">
+Is mandatory marking worth it if marks can be removed? **Yes,** say supporters: most content is never deliberately laundered, so marks catch the bulk of casual misuse and help platforms, journalists and researchers; removal takes effort and leaves traces; and provenance for authentic content (a camera signing its photos) may matter as much as marking fakes. **Not much,** say sceptics: the actors who matter most, such as state propaganda operations or fraudsters, will strip marks or use open-weights models without them; false confidence in “no watermark found” could make things worse; and labels may lead people to distrust authentic content too, a problem sometimes called the [liar’s dividend](https://doi.org/10.2139/ssrn.3213954).
+</Callout>
+
+## Check yourself
+
+<Question>
+A news site publishes a market report written by an AI system and checked and edited by a journalist who takes editorial responsibility. A political party posts a realistic AI-made video of its opponent. Which must disclose AI use?
+
+<Answer>
+The party must: the video is a deepfake, and its deployer must disclose that it is AI-generated. The news site need not under the public-interest text rule, because the text went through human review and someone holds editorial responsibility. The provider of the system that made either output must still have marked it in a machine-readable way.
+</Answer>
+</Question>
+
+<Question>
+A watermarked text of 400 tokens has 160 green tokens, with γ = 0.25. Compute z. Is the watermark detected at a threshold of 4?
+
+<Answer>
+Expected green count by chance is 100, and the standard deviation is $\sqrt{400 \times 0.25 \times 0.75} \approx 8.7$. So $z \approx (160 - 100)/8.7 \approx 6.9$, well above 4: detected.
+</Answer>
+</Question>
+
+<Question>
+Why are C2PA content credentials and watermarks complementary rather than alternatives?
+
+<Answer>
+Credentials carry rich, verifiable information (who made it, which tool, which edits) with a signature that cannot be forged, but they sit in metadata and disappear on screenshots or re-uploads. Watermarks live in the content and survive many of those transformations, but carry little information and can be weakened by editing, paraphrasing or regeneration. Using both covers more failure modes.
+</Answer>
+</Question>
+
+<Question>
+Which Article 50 duties fall on providers and which on deployers?
+
+<Answer>
+Providers: design AI that interacts with people so they are told it is AI, and mark synthetic content in a machine-readable way. Deployers: inform people exposed to emotion recognition or biometric categorisation, and disclose deepfakes and AI-generated text published to inform the public on matters of public interest.
+</Answer>
+</Question>

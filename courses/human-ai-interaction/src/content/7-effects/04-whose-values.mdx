@@ -1,0 +1,129 @@
+import { JuryViz } from '../../viz/effects/JuryViz'
+
+export const meta = {
+  title: 'Whose values?',
+  summary: 'People disagree, and an AI must still give one answer. Someone decides whose view counts, often without saying so.',
+  goals: [
+    'Name three sources of bias in a computer system',
+    'Explain how one average can hide harm to a group',
+    'Describe how a jury makes the choice of voices visible',
+    'Tell real participation from asking for an opinion',
+  ],
+  terms: [
+    ['Bias', 'A system treats some people unfairly, again and again.', 'A camera that sees some faces badly'],
+    ['Aggregate', 'One number for everyone together.', '90% correct on average'],
+    ['Pluralism', 'Making room for different values.', 'Showing two sides of a question'],
+    ['Participation', 'People who are affected have a say in the design.', 'Patients help choose the goal'],
+  ],
+  papers: ['gordon-2022', 'friedman-1996', 'buolamwini-2018', 'sorensen-2024', 'delgado-2023', 'shen-2024'],
+}
+
+Is this joke offensive? You ask ten people. Seven say no and three say yes. The three are the ones the joke is about. The system stores one label. "Not offensive."
+
+## The idea in plain words
+
+When a group decides by majority, small groups lose every time, also on the questions that concern only them. In a family you would notice this. In a data set nobody does. The three votes disappear on the day the label is saved.
+
+An AI trained on these labels does not have "no opinion". It has the opinion of the majority of those who were asked.
+
+## See it
+
+<JuryViz />
+
+<Callout type="try">
+
+1. The joke gets 5.2 votes with two seats for the targeted group. It stays online.
+2. Give this group **4** seats. Now it is removed. The comment and the people did not change. Only the choice of who decides did.
+3. Try the threat. Everyone agrees, so the seats do not matter. The choice of voices matters only where people disagree.
+
+</Callout>
+
+[Gordon et al. (2022)](https://arxiv.org/abs/2202.02950) built this idea as **jury learning**. The model does not learn one answer. It learns how each single rater would vote. The person who runs the site must then say which kinds of people sit on the jury. In their study, the juries that moderators chose were more diverse, and 14% of the decisions came out differently.
+
+There is no neutral jury. Without this tool someone also chooses it, and nobody can see it.
+
+## Three places where bias comes from
+
+[Friedman and Nissenbaum (1996)](https://doi.org/10.1145/230538.230561) sorted it out thirty years ago.
+
+- **It was there before.** The system copies unfair patterns from the world.
+- **It comes from the technique.** A list in alphabetical order favors people whose name starts with A.
+- **It appears in use.** The world or the users change, and the system no longer fits.
+
+## Look inside the average
+
+[Buolamwini and Gebru (2018)](https://proceedings.mlr.press/v81/buolamwini18a.html) tested three commercial systems that guess gender from a photo. For men with lighter skin the error was at most 0.8%. For women with darker skin it went up to 34.7%.
+
+The overall numbers of these systems looked fine. The problem became visible only when the authors split the results by **both** skin and gender. This is the reason to report numbers per group.
+
+## What should a model do when people disagree?
+
+[Sorensen et al. (2024)](https://arxiv.org/abs/2402.05070) describe three options.
+
+- **Show the range.** Present the reasonable answers next to each other.
+- **Let it be steered.** The user or community chooses a perspective.
+- **Match the population.** Give answers in the same proportions as people would.
+
+None of them fits every question. A question about facts should not get a range of answers.
+
+## Who has a say?
+
+You can also ask people before the system exists. [Delgado et al. (2023)](https://arxiv.org/abs/2310.00907) looked at projects that call themselves participatory and talked to 12 authors. In most, people were *asked for input* on small parts, such as the look of a screen. Few could change the goal or stop the project.
+
+A related view comes from [Shen et al. (2025)](https://arxiv.org/abs/2406.09264). Alignment goes both ways. AI should fit people, and people need support to understand it, question it and adapt.
+
+<Callout type="example">
+
+A city wants an AI to order requests for repairs.
+
+- **Asked.** Residents vote on the color of the app.
+- **Involved.** Residents help decide what counts as urgent.
+- **In charge.** A council of residents can change the rules each year, or end the project.
+
+All three can be called participation in a report. Ask what people could *change*.
+
+</Callout>
+
+<Callout type="warn">
+
+**Treating disagreement as noise.** If raters disagree, the usual cure is a majority vote. Sometimes they made a mistake. Sometimes they see something that others do not. Look at who disagrees before you throw it away.
+
+</Callout>
+
+<Callout type="research">
+
+Report who your participants and raters were, how you combined their answers, and where they disagreed. For a study with users, ask which groups are missing from your sample. Many of the findings in this course come from people in a few rich countries.
+
+</Callout>
+
+<Callout type="plain">
+
+An AI always speaks with someone's voice. Make visible whose voice it is, look at groups and not only at averages, and give those who are affected the power to change something.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A system has 95% accuracy. Why can it still be unfair?
+
+<Answer>
+The errors may fall mostly on one group. The average hides this until you split the results.
+</Answer>
+</Question>
+
+<Question>
+In the figure, why do the seats not matter for the threat?
+
+<Answer>
+Both groups agree that it should be removed. The composition matters only when they disagree.
+</Answer>
+</Question>
+
+<Question>
+A company asks patients which logo they like and calls it participatory design. What would you ask?
+
+<Answer>
+What the patients could change about the goal, the data or the rules. A logo is input on a detail.
+</Answer>
+</Question>

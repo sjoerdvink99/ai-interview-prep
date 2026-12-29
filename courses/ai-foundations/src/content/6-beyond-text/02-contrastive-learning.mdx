@@ -1,0 +1,109 @@
+import { ContrastiveViz } from '../../viz/ContrastiveViz'
+
+export const meta = {
+  title: 'Connecting images and words',
+  summary: 'Pull a picture and its caption together, push all other captions away, and images and text end up in one shared space.',
+  goals: [
+    'Explain contrastive learning with matching and non-matching pairs',
+    'Compute how strongly an image picks its own caption',
+    'Explain how a model can sort pictures into classes it was never trained on',
+    'Name one thing this training does not teach well',
+  ],
+  notation: [
+    ['s_{ij}', 's sub i j', 'The similarity between image i and caption j'],
+    ['\\tau', 'tau', 'A temperature that sets how strict the comparison is'],
+  ],
+}
+
+The word *dog* and a photo of a dog have nothing in common as data. One is a few letters, the other a million pixels. How can a computer learn that they mean the same thing? The internet helps, because it is full of pictures with captions.
+
+## The idea in plain words
+
+Imagine a party game. There are four photos and four captions on the table. You have to match them. At first you guess. Each time you are told which pairs were right, and you adjust.
+
+**Contrastive learning** is this game, played with millions of pairs. The model has two parts. One turns a picture into an arrow, the other turns a text into an arrow. Two rules move the arrows.
+
+- **Pull** a picture and its own caption together.
+- **Push** the picture away from all other captions.
+
+## See it
+
+<ContrastiveViz />
+
+<Callout type="try">
+1. At the start, the arrows point in random directions. The table on the right has high values in random places.
+2. Slide the training slowly to 100%. Each blue arrow finds its orange partner, and the pairs move away from each other.
+3. Look at the table. The high values end up on the diagonal, where every image meets its own caption.
+</Callout>
+
+## The loss
+
+You know both ingredients already. The similarity is a [dot product](/courses/interpretability/#/learn/linear-algebra/dot-product) between two arrows of length 1. A [softmax](#/learn/neural-networks/softmax) turns each row of similarities into probabilities. The loss asks for a high probability for the right caption. It is known as InfoNCE ([van den Oord et al., 2018](https://arxiv.org/abs/1807.03748)).
+
+<Breakdown
+  tex="p(\text{caption } i \mid \text{image } i) = \frac{e^{s_{ii}/\tau}}{\sum_j e^{s_{ij}/\tau}}"
+  parts={[
+    ['s_{ii}', 'similarity between an image and its own caption'],
+    ['s_{ij}', 'similarity between the image and caption j'],
+    ['\\tau', 'the temperature: a small value makes small differences count for more'],
+    ['\\sum_j', 'a sum over all captions in the batch'],
+  ]}
+/>
+
+<Callout type="example">
+A dog photo has similarity $0.8$ with "a dog" and $0.2$ with "a car". Take $\tau = 0.2$.
+
+1. Divide by $\tau$. That gives $4$ and $1$.
+2. Exponentiate. $e^4 \approx 54.6$ and $e^1 \approx 2.7$.
+3. Divide by the sum. $54.6 / 57.3 \approx 0.95$. The photo picks the right caption with 95%.
+</Callout>
+
+The same is done in the other direction, where every caption has to find its image.
+
+## Sorting pictures without training for it
+
+A normal image classifier knows a fixed list of classes. To add *zebra*, you need photos of zebras and new training. With a shared space, you only need words.
+
+1. Write a caption for each class, such as "a photo of a zebra" and "a photo of a horse".
+2. Turn the captions into arrows.
+3. Turn the photo into an arrow and pick the nearest caption.
+
+This is called **zero-shot** classification, because the model saw zero labeled examples for the task.
+
+<Callout type="real">
+**CLIP** ([Radford et al., 2021](https://arxiv.org/abs/2103.00020)) did this with 400 million image and text pairs from the internet. Without a single labeled example from ImageNet, it matched the accuracy of the original [ResNet-50](https://arxiv.org/abs/1512.03385), which was trained on more than a million of them. Models like CLIP are used to search photos with words, and they gave the first popular image generators their understanding of a prompt ([Ramesh et al., 2022](https://arxiv.org/abs/2204.06125)).
+</Callout>
+
+<Callout type="warn">
+Matching a caption often needs only the right objects. "A dog chases a man" and "a man chases a dog" contain the same ones. Models trained this way often confuse such pairs ([Yuksekgonul et al., 2022](https://arxiv.org/abs/2210.01936)), and they are weak at counting ([Paiss et al., 2023](https://arxiv.org/abs/2302.12066)).
+</Callout>
+
+<Callout type="plain">
+Matching pairs attract and the others repel. After millions of pairs, pictures and words with the same meaning point in the same direction.
+</Callout>
+
+## Check yourself
+
+<Question>
+A batch has 1,000 image and caption pairs. How many wrong captions does each image have to be told apart from?
+
+<Answer>
+999. Larger batches make the game harder and usually teach more.
+</Answer>
+</Question>
+
+<Question>
+What would happen if the model only pulled pairs together and never pushed others away?
+
+<Answer>
+It could put every picture and every text at the same point. All matching pairs would be perfectly close, and the space would be useless.
+</Answer>
+</Question>
+
+<Question>
+How would you build a search engine for your holiday photos with such a model?
+
+<Answer>
+Turn every photo into an arrow once and store it. When you type "sunset at the beach", turn that text into an arrow and show the photos that point in the most similar direction.
+</Answer>
+</Question>

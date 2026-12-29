@@ -1,0 +1,128 @@
+import { RiskLoopViz } from '../../viz/frameworks/RiskLoopViz'
+
+export const meta = {
+  title: 'Risk-management standards',
+  summary:
+    'The voluntary standards that turn “manage your AI risks” into something an auditor can check: NIST’s AI Risk Management Framework and its Generative AI Profile, ISO/IEC 42001 and 23894, and the European harmonised standards that will let companies show they meet the AI Act. All of them rest on the same loop: identify, assess, treat, check, repeat.',
+  goals: [
+    'Describe the four functions of the NIST AI RMF and what the Generative AI Profile adds',
+    'Explain what ISO/IEC 42001 certifies and how it differs from ISO/IEC 23894',
+    'Explain the plan–do–check–act loop and the difference between inherent risk, residual risk and risk tolerance',
+    'Explain how EU harmonised standards give a presumption of conformity with the AI Act',
+    'State what standards can and cannot guarantee',
+  ],
+  terms: [
+    ['NIST AI RMF', 'A voluntary US framework for managing AI risks, organised into four functions: Govern, Map, Measure, Manage', 'Version 1.0, January 2023; draft version 2.0, December 2026'],
+    ['Management system standard', 'A standard about how an organisation runs a process (policies, roles, records, reviews), not about how a product performs', 'ISO/IEC 42001 for AI, ISO/IEC 27001 for information security'],
+    ['Inherent risk', 'The risk before any controls are applied', 'A chatbot that answers fee questions with no grounding'],
+    ['Residual risk', 'The risk left after controls are applied', 'The same chatbot with retrieval and a human handoff'],
+    ['Risk tolerance', 'The level of residual risk an organisation has decided it is willing to accept', 'Set by leadership, not by the team building the system'],
+    ['Plan–do–check–act (PDCA)', 'The improvement loop behind most management standards: plan controls, run them, check they work, adjust', 'An annual review that finds a control has stopped working'],
+    ['Harmonised standard', 'A European standard written at the Commission’s request; following it gives a presumption that the law’s matching requirements are met', 'Standards from CEN-CENELEC JTC 21 for the AI Act'],
+  ],
+}
+
+The [frontier safety frameworks](#/learn/frameworks/frontier-safety-frameworks) are written by a handful of labs about a handful of catastrophic risks. Most organisations that use AI face a different problem: dozens of systems, ordinary but real risks such as wrong answers, leaked data and unfair decisions, and a regulator or customer asking “how do you know you have this under control?” Risk-management standards are the industry’s answer. They do not tell you what is safe; they tell you how to run a process that finds out, and how to leave evidence that you did.
+
+## The idea in plain words
+
+A kitchen does not prove its food is safe by tasting every dish. It follows a written food-safety system: it lists the hazards (raw chicken, allergens), puts a control at each critical point (cooking temperature, separate boards), records that the controls ran, and is inspected against those records. An inspector checks the **system**, not each meal.
+
+AI risk-management standards work the same way. They ask an organisation to list its AI systems and their risks, decide how much risk it will accept, put controls in place, measure whether the controls work, and repeat. An auditor can then check that the loop exists and runs. That is both their strength (it scales to thousands of systems) and their weakness (a well-documented process can still produce a harmful system).
+
+## NIST’s AI Risk Management Framework
+
+The US National Institute of Standards and Technology published the [**AI RMF 1.0**](https://doi.org/10.6028/NIST.AI.100-1) in January 2023. It is voluntary, free and widely used as a common vocabulary, including outside the US. It has four functions:
+
+| function | the question it answers | examples |
+| --- | --- | --- |
+| **Govern** | who is accountable, and what is our risk tolerance? | policies, roles, training, an AI inventory; runs across the other three |
+| **Map** | what is this system, in what context, and what could go wrong? | intended use, affected people, known limitations |
+| **Measure** | how big are those risks, and how do we know? | tests, metrics, red teaming, bias evaluation, monitoring |
+| **Manage** | what do we do about them? | controls, decisions to deploy or not, incident response, decommissioning |
+
+The RMF also lists the characteristics of trustworthy AI it aims at: valid and reliable; safe; secure and resilient; accountable and transparent; explainable and interpretable; privacy-enhanced; and fair, with harmful bias managed. A companion [**Playbook**](https://airc.nist.gov/airmf-resources/playbook/) suggests concrete actions for each function.
+
+In July 2024 NIST added a [**Generative AI Profile**](https://doi.org/10.6028/NIST.AI.600-1) (NIST AI 600-1). It names risks that generative AI creates or makes worse, among them confabulation (confident false output), information integrity, information security, data privacy, harmful bias and homogenisation, intellectual property, dangerous or violent content, and access to chemical, biological, radiological and nuclear information, and maps suggested actions onto the four functions.
+
+On 9 December 2026 NIST released [a draft of version 2.0](https://www.nist.gov/itl/si-risk-management-framework) for public comment. It is called the **Super Intelligence Risk Management Framework** (SI RMF), because a [September 2026 order](https://www.federalregister.gov/documents/2026/10/02/2026-20321/inaugurating-the-era-of-super-intelligence) tells federal agencies to write “super intelligence” instead of “artificial intelligence”. Version 1.0 stays the final version until the update is finished.
+
+## ISO/IEC 42001 and 23894
+
+The international standards body ISO, together with the IEC, publishes two standards that are often confused:
+
+- [**ISO/IEC 42001**](https://www.iso.org/standard/42001) (December 2023) specifies an **AI management system**: the policies, roles, objectives, risk and impact assessments, controls, records and reviews an organisation must have. It follows the same structure as ISO 27001 for information security, so organisations that already hold that certificate can extend it. Crucially, it is **certifiable**: an accredited auditor can check the system and issue a certificate. It comes with an annex of reference controls the organisation picks from and justifies.
+- [**ISO/IEC 23894**](https://www.iso.org/standard/77304.html) (2023) is **guidance** on AI risk management, adapting the general risk standard ISO 31000 to AI. It explains how to identify, analyse, evaluate and treat AI risks, but it is not something you get certified against.
+
+Both rest on **plan–do–check–act**: plan the controls, run them, check whether they work, act on what you find. The figure below is one turn of that loop for one system.
+
+## Three words that do most of the work
+
+- **Inherent risk**: how bad things would be with no controls. A chatbot answering questions about fees from memory will often state them wrongly.
+- **Residual risk**: what remains after controls. Ground its answers in the current fee documents and route uncertain questions to a person, and wrong answers become rarer and less harmful.
+- **Risk tolerance**: the line the organisation has decided residual risk must stay under. Setting it is a governance decision for leadership, not a technical one, and it is where values enter.
+
+A common mistake is to treat a control as permanent. Models get updated, documents change, users find new ways to use the system, and a filter that worked at launch quietly stops working. The **check** step exists because residual risk drifts upward unless someone looks.
+
+## From standards to law: harmonised standards
+
+The [EU AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) states requirements for high-risk systems in general terms: “appropriate” risk management, “sufficient” accuracy and robustness. Under Article 40, if a provider follows a **harmonised standard** whose reference is published in the EU’s Official Journal, it is presumed to meet the matching requirements. The Commission asked the European standards bodies CEN and CENELEC to write these standards, and their joint committee [**JTC 21**](https://digital-strategy.ec.europa.eu/en/policies/ai-act-standardisation) has been doing so since 2023, reusing ISO/IEC work where it fits.
+
+The standards ran late. The first, on quality management for AI Act purposes (EN 18286), had [its reference published in the Official Journal](https://eur-lex.europa.eu/eli/dec_impl/2026/2274/oj) in October 2026, so following it now gives a presumption of conformity with the Act’s quality management requirements. Most of the others were still being finalised as of late 2026. Delayed standards were one of the reasons given for the [2026 Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) pushing the Annex III high-risk deadlines to December 2027 (see [high-risk systems](#/learn/eu/high-risk-systems)). Where standards are missing, the Act lets the Commission adopt **common specifications** instead.
+
+## See it
+
+<RiskLoopViz />
+
+<Callout type="try">
+1. With the defaults (wrong answers, grounding on), the residual risk of about 5.5 sits just under a tolerance of 6. Turn on “one year later”: without monitoring the control erodes and usage drifts, and the residual climbs to about 9.4. Now turn on monitoring: the check step holds it in place.
+2. Switch to the data-leak risk. Grounding does nothing for it: controls are risk-specific, which is why you map risks before choosing controls. Add the personal-data filter.
+3. Switch to prompt injection. Least-privilege tools and human approval for refunds reduce both likelihood and severity: limiting what the system can do is often stronger than trying to stop it being tricked.
+4. Go back to wrong answers and lower the tolerance to 3. No combination of these controls gets there. Either the organisation accepts more risk, finds a better control, or does not deploy: that choice belongs to Govern, not to the engineers.
+</Callout>
+
+<Callout type="plain">
+Risk-management standards describe a process rather than a safe product: list your AI systems and their risks, decide how much risk you accept, apply controls, check that they keep working, and repeat. NIST’s AI RMF organises this into Govern, Map, Measure and Manage. ISO/IEC 42001 turns it into a management system you can be certified for. In the EU, following harmonised standards will be the main way to show that a high-risk system meets the AI Act.
+</Callout>
+
+<Callout type="debate">
+Do standards make AI safer, or just better documented? **For:** they give organisations a shared vocabulary, force someone to own each risk, create records that regulators and courts can examine, and scale to the thousands of ordinary systems no regulator could inspect one by one. **Against:** a certificate shows a process exists, not that the system is safe; the standards are written largely by industry experts in committees that are hard for civil society to join; they lag the technology; and the risk matrices they rely on handle rare, severe, irreversible harms poorly (see [thinking about risk](#/learn/foundations/thinking-about-risk)). Frontier risks are mostly handled elsewhere, by the frameworks and the GPAI Code of Practice.
+</Callout>
+
+<Callout type="practice">
+In organisations, the RMF usually serves as the internal vocabulary and ISO/IEC 42001 as the thing customers ask for in procurement questionnaires, much as ISO 27001 is for security. Several large AI developers and cloud providers announced 42001 certifications in 2024–2025. The [practice module](#/learn/practice/ai-governance-in-an-organisation) follows one fictional organisation through what this looks like day to day.
+</Callout>
+
+## Check yourself
+
+<Question>
+What is the difference between ISO/IEC 42001 and ISO/IEC 23894?
+
+<Answer>
+42001 specifies requirements for an AI management system and is certifiable: an auditor can check it and issue a certificate. 23894 is guidance on how to carry out AI risk management, based on ISO 31000; it informs the risk part of a management system but is not certified against.
+</Answer>
+</Question>
+
+<Question>
+A team says its system is “compliant” because it ran a bias evaluation before launch. Which NIST AI RMF function is it neglecting, and why does it matter?
+
+<Answer>
+Mostly Manage and the ongoing part of Measure: a one-off test says nothing about how the system behaves after the data, users or model change. Govern too, if nobody set a tolerance the evaluation result is judged against. Residual risk drifts, so the loop needs monitoring and periodic review.
+</Answer>
+</Question>
+
+<Question>
+Why does following a harmonised standard matter more to an EU provider than following NIST’s framework?
+
+<Answer>
+Once its reference is published in the Official Journal, a harmonised standard gives a legal presumption of conformity with the AI Act’s matching requirements, which shifts the burden of proof. NIST’s framework is voluntary guidance with no such legal effect in the EU, although it can still help a provider organise its work.
+</Answer>
+</Question>
+
+<Question>
+Who should set the risk tolerance for a customer-facing AI system, and why not the engineering team?
+
+<Answer>
+Senior leadership or a governance body with authority over the business. Tolerance is a value judgment about how much harm to customers, the organisation and others is acceptable for the benefit, and the team building the system has an incentive to ship. Engineers supply the measurements; the decision should sit with people accountable for the trade-off.
+</Answer>
+</Question>

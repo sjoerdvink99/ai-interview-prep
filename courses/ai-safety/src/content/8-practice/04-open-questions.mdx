@@ -1,0 +1,106 @@
+import { CruxesViz } from '../../viz/practice/CruxesViz'
+
+export const meta = {
+  title: 'Open questions',
+  summary:
+    'The course ends where the field is: in disagreement. Eight live questions, from how soon capabilities arrive to who should decide, each with the strongest case on both sides and the evidence that would move it. Then a short list of primary sources for keeping up once this course is out of date.',
+  goals: [
+    'State the main cruxes in AI safety and governance and the strongest argument on each side',
+    'Identify which empirical beliefs drive which policy positions',
+    'Separate disagreements about facts from disagreements about values',
+    'Name the primary sources and trackers for following developments after late 2026',
+  ],
+  terms: [
+    ['Crux', 'A belief that, if you changed your mind about it, would change your conclusion', 'Whether alignment gets harder as models get more capable'],
+    ['Timelines', 'Forecasts of when AI systems reach a given level of capability', 'When AI can do most remote knowledge work'],
+    ['Evidence dilemma', 'Acting early means acting on weak evidence; waiting for strong evidence may mean acting too late', 'Framed in the International AI Safety Report 2025'],
+    ['Use-based regulation', 'Rules attached to what an AI system is used for, not to the model itself', 'Duties for AI used in hiring, whatever model it runs on'],
+    ['Self-regulation', 'Companies setting and policing their own safety rules', 'Frontier safety frameworks published voluntarily'],
+    ['Racing dynamics', 'Competitors cutting safety corners because they fear falling behind', 'Shipping before evaluations finish because a rival is about to launch'],
+  ],
+}
+
+Every earlier lesson ended with a picture of where things stand. This one ends with where they do not: the questions on which informed, well-meaning people still disagree, often sharply. The aim is not to settle them. It is to state each side well enough that its holders would recognise it, and to see which disagreements are about facts that evidence could resolve and which are about values that it cannot.
+
+## The idea in plain words
+
+Most arguments about AI policy are really arguments about a few underlying beliefs. If you think very capable AI is decades away, a pause looks like giving up large benefits for nothing; if you think it is a few years away and nobody knows how to control it, a pause looks like common sense. Finding the **crux**, the belief that would change your mind, turns a shouting match into a question someone could study.
+
+## Eight live questions
+
+**1. How soon, and how far?** *Sooner:* measured capabilities keep rising quickly. METR [found in 2025](https://arxiv.org/abs/2503.14499) that the length of software tasks frontier models can complete had doubled roughly every seven months since 2019, and in November 2026 it [put the doubling time](https://metr.org/blog/2026-11-20-q4-2026-capability-update/) at under four months; investment in compute is at record levels; and models now do real work in coding and research. *Later, or not as far:* benchmarks overstate real-world ability (METR’s own [2025 trial](https://arxiv.org/abs/2507.09089) found experienced developers were slower with AI tools on their own codebases, though a [2026 follow-up](https://metr.org/blog/2026-02-24-uplift-update/) hinted at a speedup); reliability, data and energy may bind; and past forecasts of imminent general AI were wrong. What would move it: capability measured on real, long, economically valuable tasks, not benchmarks.
+
+**2. Catastrophic risk or present harms first?** *Catastrophe deserves priority:* the harms are severe and irreversible, few people work on them, and the window to prepare may be short; a [2023 statement](https://safe.ai/work/statement-on-ai-extinction-risk) signed by hundreds of AI researchers put extinction risk from AI alongside pandemics and nuclear war. *Present harms first:* discrimination, fraud, surveillance and labour effects are documented and happening now ([harms today](#/learn/foundations/harms-today)); speculative scenarios can distract regulators and suit companies that prefer distant risks to current liability. Many on both sides argue the choice is mostly false: transparency, evaluation, incident reporting and accountability serve both.
+
+**3. Open or closed weights?** *Open:* research, auditability, competition, local control and sovereignty, and no single company holding the keys; [Kapoor et al. (2024)](https://arxiv.org/abs/2403.07918) argue policy should target the *marginal* risk of release over what is already available. *Closed:* safeguards can be fine-tuned away and release is irreversible, so a model that crosses a dangerous threshold cannot be recalled ([open weights](#/learn/safeguards/open-weights)). The crux is mostly empirical: how much uplift do open models give, and how far behind closed ones are they?
+
+**4. Slow down or keep pace?** *Slow down:* the [2023 open letter](https://futureoflife.org/open-letter/pause-giant-ai-experiments/) called for a six-month pause on training systems more powerful than GPT-4, and an [October 2025 statement](https://superintelligence-statement.org/) organised by the Future of Life Institute called for a prohibition on developing superintelligence until there is broad scientific consensus it can be done safely and strong public buy-in. Racing compresses safety work. *Keep pace:* a unilateral pause hands the lead to less careful actors, forgoes medical and scientific benefits, and is hard to verify; the [US AI Action Plan](https://www.whitehouse.gov/wp-content/uploads/2025/07/Americas-AI-Action-Plan.pdf) (July 2025) frames policy as winning a race. The crux is partly whether coordination is achievable ([international coordination](#/learn/global/international-coordination)).
+
+**5. Regulate models by compute, or regulate uses?** *Compute thresholds:* measurable before deployment, hard to hide, aimed at the few developers able to cause the largest risks; the EU and California both use them ([general-purpose models](#/learn/eu/general-purpose-models), [frontier model laws](#/learn/us/frontier-model-laws)). *Uses:* harm happens in deployment, compute is a crude proxy that algorithmic progress erodes, and model rules can entrench incumbents. The EU’s answer is to do both.
+
+**6. Self-regulation or law?** *Self-regulation:* labs know their systems best, frameworks can update faster than statutes, and early laws on a fast-moving technology risk locking in mistakes. *Law:* critics point out that voluntary commitments can be revised or loosened under competitive pressure, and the public cannot check whether they are kept; [SB 53](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB53) and the [EU Code](https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai) turned published frameworks into enforceable promises ([frontier safety frameworks](#/learn/frameworks/frontier-safety-frameworks)).
+
+**7. National or international control?** *National:* states have the legitimacy and enforcement tools, can move faster, and can compete as laboratories ([state laws and preemption](#/learn/us/state-laws-and-preemption)). *International:* risks cross borders, races are collective-action problems, and only shared rules avoid a race to the bottom. The obstacles are verification and trust between rivals; export controls show both how powerful and how contested national levers are ([compute and export controls](#/learn/global/compute-and-export-controls)).
+
+**8. Who should decide?** Developers, regulators, scientific panels, courts, or the public? *Experts and institutions:* the questions are technical and fast. *Broad publics:* the choices are about values and affect everyone; experiments such as Anthropic and the Collective Intelligence Project’s [Collective Constitutional AI (2023)](https://arxiv.org/abs/2406.07814), citizens’ assemblies and the UN’s [2025–26 Global Dialogue](https://www.un.org/global-dialogue-ai-governance/en) try to widen the circle. This one is a value question that no evidence will settle.
+
+## Facts and values
+
+Questions 1, 3 and 5 are mostly about facts: they could move with better forecasting, uplift studies and evaluation science. Questions 2, 4 and 8 mix facts with values: how to weigh certain present harms against uncertain future ones, the benefits of speed against the risks of error, and who gets a say. The [International AI Safety Report (2025)](https://arxiv.org/abs/2501.17805) calls the core difficulty an **evidence dilemma**: acting early means acting on weak evidence, but waiting for strong evidence may mean acting too late. Many proposals, such as transparency, evaluation, incident reporting and if-then commitments, are attempts to act in ways that stay sensible on either side.
+
+## See it
+
+<CruxesViz />
+
+<Callout type="try">
+1. Start at “middle”: every bar is near zero. Beliefs in the middle favour nothing strongly; the policy fights are fought from the ends of the sliders.
+2. Choose “soon & hard”, then “soon & easy”. Only one belief changes much, alignment difficulty, and the leading policy flips from a pause to racing for a national lead. Click either policy to confirm what drives it.
+3. Choose “far & open”, then “far & sceptical of law”. Lowering trust in governments moves support from regulating uses to voluntary commitments.
+4. Set your own beliefs. Then find the one slider that, if you moved it, would change your top policy. That is your crux, and a research question.
+</Callout>
+
+<Callout type="plain">
+People who disagree about AI policy usually disagree about a few beliefs: how soon very capable AI arrives, how hard it is to align, whether misuse outpaces defence, how valuable openness is and how well governments regulate. Some of these are questions evidence can answer; others are about values. Each side of each question has a strong case, and good policy often looks for measures that stay sensible whichever side turns out right.
+</Callout>
+
+<Callout type="debate">
+Is “no regrets” policy a real middle ground? **Yes:** transparency, evaluations, incident reporting and security for model weights are cheap relative to the risks and useful under almost any view. **No:** every policy has costs, and “no regrets” can mean doing too little if the risks are large and near, or adding compliance burdens for little benefit if they are not. Both camps agree the answer depends on the cruxes above.
+</Callout>
+
+<Callout type="now">
+**How to keep up** (as of late 2026). The **International AI Safety Report** (annual, chaired by Yoshua Bengio) for the state of the evidence. The [**EU AI Office**](https://digital-strategy.ec.europa.eu/en/policies/ai-office) and Commission pages on the AI Act for guidelines, codes of practice and implementation dates. **NIST** and its testing center [**CAISSI**](https://www.nist.gov/caissi) (until autumn 2026 the Center for AI Standards and Innovation, CAISI) for US standards and evaluations, and the [**UK AI Security Institute**](https://www.aisi.gov.uk/) for evaluation research. The developers’ own **frontier safety framework** pages and **system cards**, read against the [system card lesson](#/learn/evaluation/reading-a-system-card). [**METR**](https://metr.org/) for capability measurements such as time horizons, and [**Epoch AI**](https://epoch.ai/) for data on training compute, costs and trends. **IAPP**’s [global AI law and policy tracker](https://iapp.org/resources/article/global-ai-legislation-tracker/) for legislation across jurisdictions, and the [**OECD AI Policy Observatory**](https://oecd.ai/en/) and [**AI Incident Database**](https://incidentdatabase.ai/) for policies and incidents. Read the primary text when a headline says a law “bans” or “requires” something.
+</Callout>
+
+## Check yourself
+
+<Question>
+Two people agree that very capable AI will arrive within ten years but disagree about whether to pause. Using the cruxes, what might they disagree about?
+
+<Answer>
+Most likely alignment difficulty (whether current methods will scale), and whether a pause is verifiable and enforceable internationally. They might also weigh differently the benefits forgone by delay and the risk of handing the lead to less careful actors, which is partly a value question.
+</Answer>
+</Question>
+
+<Question>
+Give the strongest argument for each side on open weights, and the empirical finding that would most change the debate.
+
+<Answer>
+For: openness enables research, auditing, competition and local control, and the marginal risk over closed models and the internet may be small. Against: release is irreversible and safeguards can be removed, so a dangerous capability cannot be recalled. Most decisive: well-designed uplift studies showing whether open models give meaningful help towards severe harms beyond what is already available, and how far behind the closed frontier they are.
+</Answer>
+</Question>
+
+<Question>
+Which of the eight questions could, in principle, be settled by evidence, and which could not?
+
+<Answer>
+Timelines, the open-weights uplift question and whether compute predicts dangerous capability are largely empirical. Present versus catastrophic priority, pause versus race and who should decide also involve values (how to weigh certain against uncertain harms, benefits against risks, and whose voice counts), so evidence narrows but does not settle them.
+</Answer>
+</Question>
+
+<Question>
+What does the “evidence dilemma” mean for a regulator, and what kind of policy responds to it?
+
+<Answer>
+Waiting for clear evidence of harm risks acting too late for severe, fast or irreversible harms; acting now risks costly rules based on speculation. Responses include policies that gather evidence and trigger stronger measures only when it arrives: transparency and reporting duties, mandatory evaluations, incident reporting, and if-then commitments tied to capability thresholds.
+</Answer>
+</Question>

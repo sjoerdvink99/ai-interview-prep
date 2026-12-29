@@ -1,0 +1,142 @@
+import { VmViz } from '../../viz/VmViz'
+
+export const meta = {
+  title: 'Stack machines and code generation',
+  summary: 'Compile trees to a flat list of instructions with a recursive scheme, then run them with nothing but a stack.',
+  plain: 'A tree is good for understanding a program but slow to run. Code generation flattens the tree into a numbered list of simple instructions for a machine whose only workspace is a stack, like a pile of plates where you can only touch the top. Each instruction either puts a value on top, or takes the top values off, combines them and puts the result back. Because the recipe for flattening has one case per kind of tree node, the code for a whole program is built from the code for its parts.',
+  terms: [
+    ['code generation', 'The compiler phase that turns a tree into a list of instructions a machine can run.'],
+    ['stack', 'A pile of values where you can only add to the top (push) or remove from the top (pop).'],
+    ['stack machine', 'A machine that keeps all intermediate results on a stack instead of in named storage slots.'],
+    ['program counter', 'The number of the instruction the machine will run next.'],
+    ['jump', 'An instruction that sets the program counter, so execution continues somewhere else; a conditional jump does so only in some cases.'],
+    ['compilation scheme', 'A recursive recipe, with one case per kind of tree node, that says which instructions to generate.'],
+    ['post-order traversal', 'Visiting a tree by handling all of a node\'s children before the node itself.'],
+    ['reverse Polish notation', 'Writing operators after their operands, as in 1 2 + for 1 + 2, so no brackets are ever needed.'],
+    ['invariant', 'A property that stays true at every step, used to argue that a program or translation is correct.'],
+    ['register allocation', 'Deciding which values a real processor keeps in its few fast storage slots (registers) at each moment.'],
+  ],
+  goals: [
+    'Read a compilation scheme ⟦e⟧ defined by cases on the AST',
+    'Generate stack-machine code for an expression by hand',
+    'Trace the stack during execution',
+    'Explain how if/else becomes jumps and let becomes BIND/UNBIND',
+  ],
+  notation: [
+    ['\\llbracket e \\rrbracket', 'compile e', 'The instruction sequence generated for e'],
+    ['c_1 ; c_2', 'c1 then c2', 'Concatenation of instruction sequences'],
+    ['\\texttt{JMPF}\\ \\ell', 'jump if false to l', 'Pop; jump to address ℓ if the value is false'],
+    ['\\langle pc, s, \\sigma \\rangle', 'machine state', 'Program counter, stack, environment'],
+  ],
+}
+
+Trees are good for analysis but poor for execution. Walking from node to node is slow, and real processors run flat, numbered lists of instructions. **Code generation** turns the tree into such a list.
+
+## The machine
+
+Our target is a **stack machine**. Its only workspace is a **stack**: a pile of values where you can add one to the top (*push*) or take the top one off (*pop*), and nothing else. It has three parts, written as a triple $\langle pc, s, \sigma \rangle$:
+
+- $pc$, the **program counter**: the number of the next instruction to run.
+- $s$, the stack.
+- $\sigma$, the environment of variable values, as in lesson 4.2.
+
+And a short list of instructions:
+
+- `PUSH n` puts the number or boolean `n` on top of the stack.
+- `LOAD x` looks up `x` in the environment and pushes its value.
+- `ADD`, `SUB`, `MUL`, `LT`, `EQ` and `AND` pop the top two values, combine them, and push the result.
+- `BIND x` pops the top value and records it as `x` in the environment. `UNBIND x` removes that entry again.
+- `JMP ℓ` jumps: it sets the program counter to $\ell$, so execution continues at instruction $\ell$.
+- `JMPF ℓ` ("jump if false") pops the top value, and jumps to $\ell$ only if that value is `false`. Otherwise execution simply carries on with the next instruction.
+
+For `2 + 3` the code is `PUSH 2; PUSH 3; ADD`. The stack goes from empty to [2], then [2, 3], then [5].
+
+## A compilation scheme
+
+The compiler is a function, written with double brackets $\llbracket \cdot \rrbracket$, that takes an AST and returns a list of instructions. Read $\llbracket e \rrbracket$ as "the code for $e$". Like the semantic rules of module 4, it has one case per kind of AST node. In words:
+
+- The code for a number pushes it, and the code for a variable loads it.
+- The code for $e_1 \oplus e_2$ is the code for $e_1$, then the code for $e_2$, then the operator's instruction.
+- The code for a `let` computes $e_1$, binds it to $x$, runs the code for the body, then unbinds $x$.
+
+Written out, with a semicolon meaning "followed by":
+
+$$
+\begin{aligned}
+\llbracket n \rrbracket &= \texttt{PUSH}\ n \qquad \llbracket x \rrbracket = \texttt{LOAD}\ x \\
+\llbracket e_1 \oplus e_2 \rrbracket &= \llbracket e_1 \rrbracket ;\ \llbracket e_2 \rrbracket ;\ \texttt{OP}_\oplus \\
+\llbracket \textsf{let}\ x = e_1\ \textsf{in}\ e_2 \rrbracket &= \llbracket e_1 \rrbracket ;\ \texttt{BIND}\ x ;\ \llbracket e_2 \rrbracket ;\ \texttt{UNBIND}\ x
+\end{aligned}
+$$
+
+Here $\texttt{OP}_\oplus$ stands for the instruction matching the operator, such as `ADD` for $+$. (`true` and `false` are compiled like numbers, with `PUSH`.)
+
+The `if` is the only tricky case, because a flat list has no branches. We use jumps instead. $\ell_1$ and $\ell_2$ are **labels**: names for positions in the list, filled in with actual instruction numbers once the code is laid out.
+
+$$
+\llbracket \textsf{if}\ e_1\ \textsf{then}\ e_2\ \textsf{else}\ e_3 \rrbracket = \llbracket e_1 \rrbracket ;\ \texttt{JMPF}\ \ell_1 ;\ \llbracket e_2 \rrbracket ;\ \texttt{JMP}\ \ell_2 ;\ \ell_1\!: \llbracket e_3 \rrbracket ;\ \ell_2\!:
+$$
+
+Read aloud: "compute the condition. If it is false, jump to the else-code at $\ell_1$. Otherwise fall through into the then-code, and when that is done, jump over the else-code to the end, $\ell_2$."
+
+## Why operands come first
+
+The scheme always emits the code for the operands *before* the operator. Visiting a tree this way, children first and then the node itself, is called a **post-order** traversal. The result is the program in **reverse Polish notation**, where operators follow their operands: `(1 + 2) * 3` becomes `1 2 + 3 *`. Some old pocket calculators worked exactly like this.
+
+The reason it works: when `ADD` runs, both of its operands have just been computed, and they are the top two values on the stack.
+
+<VmViz />
+
+The figure's program, `let x = 4 in (x + 1) * (x - 2)`, compiles to ten instructions: `PUSH 4; BIND x; LOAD x; PUSH 1; ADD; LOAD x; PUSH 2; SUB; MUL; UNBIND x`. Step through it and watch the stack grow to [5, 4, 2], shrink to [5, 2], and finish as [10].
+
+## Why it is correct: one invariant
+
+An **invariant** is a property that stays true at every step. Code generation is correct because of this one:
+
+> Running $\llbracket e \rrbracket$ on a stack $s$ finishes with the stack $s \cdot v$, where $\sigma \vdash e \Downarrow v$.
+
+Here $s \cdot v$ means "the stack $s$ with $v$ added on top". In words: the code for any expression leaves **exactly one** extra value on top, the value the semantics of lesson 4.3 says it should have, and it does not touch anything underneath.
+
+[McCarthy and Painter (1967)](https://doi.org/10.1090/psapm/019/0242403) gave an early proof of this kind for a compiler of arithmetic expressions. The invariant is proved by *induction* on $e$: check it for the smallest expressions (numbers and variables push exactly one value), then show that if it holds for the parts, it holds for the whole. For $e_1 + e_2$: the code for $e_1$ adds $v_1$, the code for $e_2$ adds $v_2$ on top, and `ADD` replaces those two with $v_1 + v_2$. One extra value, as promised. The step view in the figure shows this: every subtree's code ends with one more value on the stack than it started with.
+
+<Callout type="note">
+Stack machines are a real execution model, not only a teaching device: the [Java Virtual Machine](https://docs.oracle.com/javase/specs/jvms/se21/html/index.html), .NET, CPython and [WebAssembly](https://doi.org/10.1145/3062341.3062363) all use stack-based **bytecode**. It is compact and simple to generate. Physical processors are **register machines** instead: they compute in a small, fixed number of fast named slots called registers. Compiling for them requires **register allocation**, deciding which value lives in which register at each moment. A classic method draws a graph with one node per value and an edge between any two values needed at the same time, then colours the nodes so that connected nodes differ, with one colour per register. That is the *graph colouring* formulation ([Chaitin et al., 1981](https://doi.org/10.1016/0096-0551%2881%2990048-5)).
+</Callout>
+
+<Callout type="lens">
+The scheme $\llbracket \cdot \rrbracket$ is a **compositional translation**: the translation of the whole is built only from the translations of the parts. Compositionality is what makes a representation predictable for people. If users know what each piece of a visual spec or an agent plan does, they can predict what the whole does. Translations that are not compositional, including the opaque step from prompt to output in an LLM, lose that predictability, which is one reason to put a compositional IR in between.
+</Callout>
+
+## Check yourself
+
+<Question>
+Compile `1 + 2 * 3` by hand.
+
+<Answer>
+`PUSH 1; PUSH 2; PUSH 3; MUL; ADD`. The `*` is lower in the tree, so its code comes first. The stack goes [1], [1, 2], [1, 2, 3], [1, 6], [7].
+</Answer>
+</Question>
+
+<Question>
+Compile `2 * (3 + 4)` and trace the stack.
+
+<Answer>
+`PUSH 2; PUSH 3; PUSH 4; ADD; MUL`. The stack goes [2], [2, 3], [2, 3, 4], [2, 7], [14].
+</Answer>
+</Question>
+
+<Question>
+Compile `if true then 1 else 2`, numbering the instructions from 0, and fill in the labels.
+
+<Answer>
+`0: PUSH true; 1: JMPF 4; 2: PUSH 1; 3: JMP 5; 4: PUSH 2`. Label $\ell_1$ is 4, the start of the else-code, and $\ell_2$ is 5, just past the end. Here the condition is `true`, so `JMPF` does not jump, `PUSH 1` runs, and `JMP 5` skips the else-code.
+</Answer>
+</Question>
+
+<Question>
+What is the largest the stack gets for `1 + (2 + (3 + 4))`? For `((1 + 2) + 3) + 4`?
+
+<Answer>
+4 for the right-nested version, which pushes all four numbers before the first addition, and 2 for the left-nested one, which adds as soon as it has two values. Same value, same number of instructions, but the tree's shape determines how much storage is needed. Register allocators reason about exactly this, and [Sethi and Ullman (1970)](https://doi.org/10.1145/321607.321620) used it to generate optimal code for expressions.
+</Answer>
+</Question>

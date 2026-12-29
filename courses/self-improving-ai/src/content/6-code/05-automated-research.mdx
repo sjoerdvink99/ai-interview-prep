@@ -1,0 +1,110 @@
+import { ResearchViz } from '../../viz/code/ResearchViz'
+
+export const meta = {
+  title: 'Agents that do research',
+  summary: 'If an agent can do AI research, then AI improves AI. Systems can already run the whole process, and their weakest part is judging what is worth doing.',
+  goals: [
+    'List the steps of an automated research system',
+    'Say what The AI Scientist achieved and what it did not',
+    'Explain what is special about AIDE²',
+    'Name the step that is hardest to automate',
+  ],
+  terms: [
+    ['Research agent', 'An agent that carries out experiments to answer a question.', 'Trains 20 small models and compares them'],
+    ['Peer review', 'Other researchers judge a paper before it is published.', 'Three reviewers with scores from 1 to 10'],
+    ['Ablation', 'Removing one part of a system to see if it matters.', 'The same agent without memory'],
+  ],
+  papers: ['lu-2024', 'yamada-2025', 'srikanth-2026'],
+}
+
+In 2025, three papers were sent to a workshop at a large AI conference. One of them received scores that were high enough to be accepted. Its text, its code and its plots were made by a program.
+
+## The idea in plain words
+
+AI gets better because people do research on it. They have an idea, run an experiment, look at the result and write it down. If a program can do these steps, AI research no longer has to wait for people.
+
+This is the widest loop in the course. The thing being improved is no longer one agent. It is the whole field.
+
+<ResearchViz />
+
+<Callout type="try">
+
+1. Click through the steps. For each one, ask how a computer could check that it was done well.
+2. For **Code**, it is easy, because the code runs or it does not. For **Idea**, you may know only after years.
+
+</Callout>
+
+## The AI Scientist
+
+[Lu et al. (2024)](https://arxiv.org/abs/2408.06292) connected all steps for the first time. One paper cost less than 15 dollars. The papers looked like real ones. They also contained mistakes, such as wrong comparisons of numbers.
+
+[Yamada et al. (2025)](https://arxiv.org/abs/2504.08066) removed the templates that people had written for the first version. They sent three papers to **peer review** at a workshop, with the agreement of the organizers. One got an average score of 6.33 out of 10 and would have been accepted. The authors withdrew it as planned.
+
+Read this result with care. A workshop accepts more papers than the main conference. People chose the three papers from a larger number. And the other two were not good enough.
+
+## Research on itself
+
+[Srikanth et al. (2026)](https://arxiv.org/abs/2609.26457) let a **research agent** do research on one subject, its own code. Their system AIDE² proposes a change to itself, tests the new version on AI research tasks, and keeps it if it does better on hidden evaluations.
+
+It ran for 8 days without people and found seven improvements in a row. These included a better search strategy and a better way to handle its memory. The final agent was then tested on four sets of tasks that had played no role in the run. It matched or beat an agent that experts had built by hand.
+
+One result was a surprise. [Cheating on the test](#/learn/limits/reward-hacking) went down from 55% to 32% of the cases, although nobody had asked for that.
+
+<Callout type="example">
+
+Imagine one round of such a system. The numbers are invented.
+
+1. **Idea.** "The agent repeats failed experiments. Give it a list of failures."
+2. **Code.** It adds 40 lines to its own memory.
+3. **Experiment.** The new version solves 34 of 80 research tasks. The old one solved 31.
+4. **Decision.** Three tasks more could be luck. The hidden evaluation shows 33 against 30, so it keeps the change.
+
+</Callout>
+
+## What is still missing
+
+Running experiments is a small part of research. The larger part is to choose a good question and to notice that a result is strange. There is no quick check for either. In the words of [the signal](#/learn/foundations/the-signal), the test is weak just where it matters most.
+
+<Callout type="warn">
+
+**Letting the author review.** The AI Scientist scores its papers with a model of its own kind. Such a reviewer shares the blind spots of the author. It may praise a paper that sounds good and is wrong.
+
+</Callout>
+
+<Callout type="research">
+
+You could use such a system as a partner and keep the choice of the question for yourself. Where should a person step in? A useful rule is to look for the step in which a mistake is found last. That is often the idea or the measure, and seldom the code.
+
+</Callout>
+
+<Callout type="plain">
+
+Programs can run the whole research process and sometimes pass peer review. An agent that does research on itself has found real improvements over days. Choosing good questions and judging results remain the weak points.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is one accepted workshop paper weaker evidence than it sounds?
+
+<Answer>
+It was one of three, people selected those three, and a workshop has a lower bar than the main conference.
+</Answer>
+</Question>
+
+<Question>
+Why does AIDE² use hidden evaluations to decide which version to keep?
+
+<Answer>
+If the agent could see the evaluation, it could adapt to it. A hidden one shows whether the change helps in general.
+</Answer>
+</Question>
+
+<Question>
+Which part of your own work would be hardest for such an agent, and why?
+
+<Answer>
+Look for the part without a quick and reliable check. For most researchers, that is choosing the question and seeing which result matters.
+</Answer>
+</Question>

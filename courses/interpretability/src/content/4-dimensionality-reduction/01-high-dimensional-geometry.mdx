@@ -1,0 +1,129 @@
+import { HighDimViz } from '../../viz/HighDimViz'
+
+export const meta = {
+  title: 'High-dimensional geometry',
+  summary: 'Activations live in hundreds or thousands of dimensions, where pictures from 2D and 3D mislead you. Random directions are almost perpendicular, all distances look alike, and almost nothing sits near the center.',
+  goals: [
+    'Explain why two random high-dimensional vectors are almost perpendicular',
+    'Estimate the length of a random Gaussian vector in d dimensions as √d',
+    'Explain why all distances look alike in high dimensions, and why that hurts nearest-neighbour methods',
+    'Compare a measured cosine similarity against the random baseline 1/√d',
+  ],
+  notation: [
+    ['d', 'd', 'The number of dimensions, i.e. how many numbers each vector has'],
+    ['\\mathbf{x} \\sim \\mathcal{N}(\\mathbf{0}, I_d)', 'x is drawn from a standard Gaussian in d dimensions', 'Each of the d numbers in x is drawn independently from a bell curve centered at 0 with spread 1'],
+    ['\\|\\mathbf{x}\\| \\approx \\sqrt{d}', 'the length of x is about root d', 'Random Gaussian vectors all have nearly the same length'],
+    ['\\cos\\theta \\approx \\pm\\tfrac{1}{\\sqrt{d}}', 'cosine is about plus or minus one over root d', 'The typical cosine similarity of two random vectors'],
+    ['\\frac{d_{\\max}}{d_{\\min}} \\to 1', 'the ratio of the largest to smallest distance goes to one', 'All pairwise distances become about equal'],
+    ['\\to', 'tends to', 'Gets closer and closer to, as d grows'],
+  ],
+}
+
+Almost every quantity you will visualize in this module started life in a space with far more than three dimensions. An image embedding from a vision model, an RL agent's hidden state and a transformer activation are all [vectors](#/learn/linear-algebra/vectors) with hundreds or thousands of numbers. Before you squash them into a 2D picture, you need to know how strange those spaces are. Your 3D intuition gives wrong answers there.
+
+## The setup
+
+Throughout this lesson we make random vectors the simplest possible way. To build one vector in $d$ dimensions, draw $d$ numbers independently from a [Gaussian](#/learn/probability/gaussian) bell curve centered at $0$ with standard deviation $1$. That is written
+
+$$
+\mathbf{x} \sim \mathcal{N}(\mathbf{0}, I_d)
+$$
+
+and read "x is drawn from a standard Gaussian in $d$ dimensions". In 2D such points form a round blob around the origin. Now we ask what happens to that blob as $d$ grows.
+
+<HighDimViz />
+
+<Callout type="try">
+1. Start at $d = 2$. The top histogram is spread over the whole range: in 2D, two random arrows can point any way relative to each other.
+2. Switch to $d = 100$ and then $d = 1000$. The cosine similarities squeeze into a narrow spike around $0$: almost every pair is nearly perpendicular.
+3. Watch the bottom histogram. In 2D some pairs are very close and some very far. At $d = 1000$ every distance is within about 10% of the average, and "farthest ÷ nearest" drops toward $1$.
+</Callout>
+
+## Surprise 1: random directions are almost perpendicular
+
+Recall the [cosine similarity](#/learn/linear-algebra/dot-product) of two vectors: $1$ means same direction, $0$ means perpendicular, $-1$ means opposite. For two random vectors it is a sum of $d$ small products that are equally likely to be positive or negative. Those products mostly cancel. The more of them there are, the more completely they cancel, so the cosine stays close to $0$:
+
+<Breakdown
+  tex="\cos\theta \approx \pm\frac{1}{\sqrt{d}}"
+  parts={[
+    ['\\cos\\theta', 'the cosine similarity of two random vectors'],
+    ['\\pm', 'it is equally likely to be a little positive or a little negative'],
+    ['\\frac{1}{\\sqrt{d}}', 'its typical size: shrinks as the dimension d grows'],
+  ]}
+/>
+
+**Worked example.** In $d = 100$ dimensions, $1/\sqrt{100} = 0.1$. So two random vectors typically have a cosine similarity of about $\pm 0.1$: an angle of roughly $84°$ to $96°$. In $d = 10{,}000$ it is about $\pm 0.01$.
+
+## Surprise 2: random vectors all have about the same length
+
+The squared length of $\mathbf{x}$ is the sum of its squared entries. Each squared entry averages to $1$, so the sum of $d$ of them averages to $d$:
+
+<Breakdown
+  tex="\|\mathbf{x}\|^2 = x_1^2 + x_2^2 + \dots + x_d^2 \approx d \quad\Longrightarrow\quad \|\mathbf{x}\| \approx \sqrt{d}"
+  parts={[
+    ['\\|\\mathbf{x}\\|', 'the length of x'],
+    ['x_i^2', 'one squared entry; on average it equals 1'],
+    ['\\approx d', 'adding d of them gives about d'],
+    ['\\sqrt{d}', 'take the square root to get the length'],
+  ]}
+/>
+
+The sum of many independent terms hardly varies relative to its size, so almost every sample has length close to $\sqrt{d}$. Picture the samples as a thin **shell**: a hollow sphere of radius $\sqrt{d}$. The center is the single most likely spot, yet almost no samples land anywhere near it, because there is vastly more room on the shell.
+
+**Worked example.** For $d = 400$, a random Gaussian vector has length about $\sqrt{400} = 20$. Its distance from the origin is almost never $5$ or $35$.
+
+## Surprise 3: all distances look alike
+
+Distances are lengths of differences, so the same averaging happens. Every pair of random points ends up roughly the same distance apart. When the nearest point and the farthest point are almost equally far away, "nearest neighbour" stops meaning much ([Beyer et al., 1999](https://doi.org/10.1007/3-540-49257-7_15)).
+
+<Callout type="plain">
+In high dimensions, random points sit on a thin shell, every pair is almost perpendicular, and every pair is almost equally far apart. Pure randomness looks completely uniform. Real structure, such as clusters or a meaningful direction, is a departure from that uniform baseline. Making those departures visible is the whole job of dimensionality reduction.
+</Callout>
+
+## The curse and the blessing
+
+The **curse of dimensionality** is the name for the problems this causes. A grid with 10 cells per axis needs $10^d$ cells. Methods based on distances lose contrast. And you can't look at the data directly.
+
+The **blessing** is the flip side of near-perpendicularity. A $d$-dimensional space has room for far more than $d$ directions that are *almost* perpendicular to each other. That is what makes [superposition](#/learn/steering/superposition) possible ([Elhage et al., 2022](https://transformer-circuits.pub/2022/toy_model/index.html)), and why [random projections](#/learn/dimensionality-reduction/random-projections), the next lesson, work so well.
+
+<Callout type="warn">
+Don't reason about high-dimensional data with a 2D or 3D picture in your head. "The average activation" can be a point that no real activation is anywhere near, because real activations sit on the shell, not at the center. This comes back when you [interpolate](#/learn/dimensionality-reduction/interpolation) between latent points.
+</Callout>
+
+<Callout type="steer">
+Suppose a paper reports that a steering vector has cosine similarity $0.3$ with some feature direction in a model with $d = 4096$. Chance would give about $1/\sqrt{4096} \approx 0.016$, so $0.3$ is enormous. Always compare similarities against the random baseline $1/\sqrt{d}$. Lengths matter too: adding a vector of length $5$ to activations of length about $60$ is a small nudge; adding it to activations of length $5$ is a takeover.
+</Callout>
+
+## Check yourself
+
+<Question>
+Two random vectors in $\mathbb{R}^{10{,}000}$. Roughly how big is their cosine similarity?
+
+<Answer>
+About $1/\sqrt{10{,}000} = 0.01$, positive or negative. They are almost exactly perpendicular, because $10{,}000$ random positive and negative products nearly cancel.
+</Answer>
+</Question>
+
+<Question>
+A vector $\mathbf{x} \sim \mathcal{N}(\mathbf{0}, I_{400})$. Estimate its length.
+
+<Answer>
+About $\sqrt{400} = 20$. Its squared length is a sum of 400 squared entries that each average to 1, so it is close to 400.
+</Answer>
+</Question>
+
+<Question>
+In a model with $d = 1024$, a probe direction and a steering vector have cosine similarity $0.05$. Is that a meaningful overlap?
+
+<Answer>
+Barely. The random baseline is $1/\sqrt{1024} \approx 0.03$, so $0.05$ is only a little above chance. A cosine of $0.3$ or more would be a strong overlap in this dimension.
+</Answer>
+</Question>
+
+<Question>
+Why does a k-nearest-neighbour classifier struggle on unstructured high-dimensional data?
+
+<Answer>
+All distances are nearly equal, so the "nearest" points are barely nearer than the rest and carry little information. It works again when the data really lie near a low-dimensional structure, because then distances along that structure differ a lot.
+</Answer>
+</Question>

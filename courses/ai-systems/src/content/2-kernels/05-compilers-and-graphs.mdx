@@ -1,0 +1,91 @@
+import { LaunchViz } from '../../viz/kernels/LaunchViz'
+
+export const meta = {
+  title: 'Compilers and CUDA graphs',
+  summary: 'Eager PyTorch launches one kernel per operation from Python. Compilers fuse operations into fewer kernels, and CUDA graphs launch them all at once.',
+  goals: [
+    'Explain the difference between eager and graph execution',
+    'Recognize when a workload is limited by kernel launch overhead and estimate the loss',
+    'Describe what torch.compile, Triton and CUDA graphs each contribute',
+    'Name the constraints that CUDA graphs impose and how inference engines work around them',
+  ],
+  notation: [
+    ['N', 'N', 'Number of kernels launched per step'],
+    ['t_{\\text{launch}}', 't launch', 'CPU time to dispatch one operation and launch its kernel'],
+    ['t_{\\text{kernel}}', 't kernel', 'GPU time of one kernel'],
+    ['N\\max(t_{\\text{launch}}, t_{\\text{kernel}})', 'N times the max of launch and kernel time', 'Step time in eager mode: whichever is slower sets the pace'],
+    ['t_{\\text{launch}} + N t_{\\text{kernel}}', 't launch plus N t kernel', 'Step time when the whole step is replayed as one CUDA graph'],
+  ],
+}
+
+[PyTorch](https://arxiv.org/abs/1912.01703) normally runs in **eager mode**: each line of Python runs as soon as it is reached, and each operation launches its own kernel. That is easy to write and debug, and for big operations it costs nothing. But every launch has a fixed CPU cost: Python, the framework's dispatcher, and the CUDA driver together take on the order of microseconds per operation. When the GPU work per kernel is smaller than that, the GPU waits for the CPU. You are then **launch-bound** (also called overhead-bound or CPU-bound), and no amount of GPU speed helps.
+
+## When does this happen?
+
+Large training steps run kernels of milliseconds each, so overhead is noise. Decoding is the opposite. [Measurements on an H100](https://arxiv.org/abs/2605.30571) show this for models of 7 to 8B at batch 1. Generating one token with an 8B model at batch 1 runs roughly a dozen kernels per layer times 32 layers: several hundred kernels in about 5 ms of GPU work, so many of them take only a few microseconds. On a faster GPU they get even shorter while CPU overhead stays the same.
+
+**Worked example.** 400 kernels per step, 4 µs each on the GPU, 8 µs of CPU per launch:
+
+- Eager: the CPU is the bottleneck, so the step takes about $400 \times 8 \,\mu\text{s} = 3.2$ ms. The GPU is busy only $1.6 / 3.2 = 50\%$ of the time.
+- Replayed as one graph: $8 + 400 \times 4 \,\mu\text{s} \approx 1.6$ ms. Twice as fast, on the same GPU, with the same kernels.
+
+<LaunchViz />
+
+<Callout type="try">
+1. With the defaults, the eager GPU row is half empty: each kernel finishes before the next is launched.
+2. Raise the kernel time above the launch time. The gaps close and eager and graph converge: big kernels hide launch overhead.
+3. Lower the kernel time to 1 µs. Eager stays stuck at the launch rate, while the graph step shrinks.
+</Callout>
+
+## Three tools
+
+**[CUDA graphs](https://pytorch.org/blog/accelerating-pytorch-with-cuda-graphs/).** Run a step once while *recording* every kernel launch and its arguments into a graph, then *replay* the whole graph with a single launch. The GPU-side work is identical; the per-kernel CPU cost disappears. The price is rigidity: a graph replays exactly the recorded kernels with the same shapes and the same memory addresses. Anything dynamic (a new batch size, a different sequence length, Python control flow that depends on data) needs a different graph.
+
+**torch.compile** ([Ansel et al., 2024](https://doi.org/10.1145/3620665.3640366)). Captures your PyTorch program as a graph (TorchDynamo traces the Python bytecode), then optimizes it (TorchInductor). The main optimization is [fusion](#/learn/kernels/kernel-fusion): chains of elementwise and reduction operations become single generated kernels, so there are fewer kernels *and* fewer HBM round trips. It can also wrap the result in CUDA graphs (`mode="reduce-overhead"`). Where the code does something it cannot trace, it inserts a **graph break** and falls back to eager for that part.
+
+**Triton** ([Tillet et al., 2019](https://doi.org/10.1145/3315508.3329973)). A Python-embedded language for writing GPU kernels at the level of *blocks* instead of threads: you write what one program instance does to a tile, and the compiler handles coalescing, shared memory and tensor-core instructions. torch.compile emits Triton for most of its generated kernels, and many hand-written kernels in inference engines are Triton too.
+
+| | removes launch overhead | fuses operations | handles dynamic shapes |
+| --- | --- | --- | --- |
+| eager | no | no | yes |
+| torch.compile | partly (fewer kernels) | yes | with recompiles or symbolic shapes |
+| CUDA graphs | yes | no | no, one graph per shape |
+| both together | yes | yes | per captured shape |
+
+<Callout type="plain">
+If kernels are shorter than the time it takes to launch them, the GPU idles. Make fewer, bigger kernels (compile and fuse), or launch them all at once (CUDA graphs).
+</Callout>
+
+<Callout type="interview">
+"GPU utilization is 40% during decode but the profiler shows each kernel is efficient. Why?" Look at the gaps between kernels in the timeline: that is launch overhead. Fixes in order: CUDA graphs, then fusion via torch.compile, then a larger batch so each kernel does more work. Mention the constraint that graphs need static shapes.
+</Callout>
+
+<Callout type="prod">
+Inference engines such as vLLM and SGLang capture CUDA graphs for the decode step at a fixed list of batch sizes when they start, then pad each live batch up to the nearest captured size. Prefill shapes vary much more, so by default both engines split prefill into several graphs and run the parts that cannot be captured, often attention, between them. This is also why engine start-up takes a while, and why "disable CUDA graphs" is a common debugging flag.
+</Callout>
+
+## Check yourself
+
+<Question>
+A step has 600 kernels of 25 µs each and 10 µs launch overhead. Roughly how much faster would a CUDA graph make it?
+
+<Answer>
+Kernels are longer than launches, so eager already hides the overhead: about $10 + 600 \times 25 \,\mu\text{s} = 15.01$ ms either way. Practically no gain. Graphs help when kernels are short.
+</Answer>
+</Question>
+
+<Question>
+Why can't one CUDA graph serve every batch size?
+
+<Answer>
+The graph records the exact kernels, launch configurations (grid sizes) and memory addresses used for one shape. A different batch size changes the shapes, often the choice of kernel, and the buffers. Engines capture several graphs and pad batches up to the nearest one.
+</Answer>
+</Question>
+
+<Question>
+torch.compile reduces a block from 14 kernels to 6 and their total HBM traffic by half. If the block was memory-bound, roughly what speedup should you expect, and from where?
+
+<Answer>
+About 2× from halving the bytes, since memory-bound time is proportional to traffic. On top of that, 8 fewer launches per block, which matters only if the block was also launch-bound.
+</Answer>
+</Question>

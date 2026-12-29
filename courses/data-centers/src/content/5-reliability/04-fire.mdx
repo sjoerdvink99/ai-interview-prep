@@ -1,0 +1,155 @@
+import { FireToolsViz } from '../../viz/reliability/FireToolsViz'
+import { RoomFireViz } from '../../viz/reliability/RoomFireViz'
+import { RunawayViz } from '../../viz/reliability/RunawayViz'
+import { StrasbourgViz } from '../../viz/reliability/StrasbourgViz'
+
+export const meta = {
+  title: 'Fire',
+  summary: 'Fires in data centers are rare, but one can destroy a whole building. Sites sniff the air for the first traces of smoke, put flames out with gas or water, and build walls that buy time.',
+  goals: [
+    'Name what can burn in a data center',
+    'Explain how a site notices smoke before a person can see it',
+    'Say what gas, water mist and sprinklers each take away from a fire',
+    'Explain why a lithium-ion battery fire needs cooling',
+    'Follow the Strasbourg fire of 2021 and name what made it worse',
+  ],
+  terms: [
+    ['Fire triangle', 'The three things a fire needs, which are heat, oxygen and something to burn.', 'Put a lid on a burning pan and you take away the oxygen'],
+    ['Aspirating smoke detector', 'A detector that sucks air through a pipe and looks for smoke particles.', 'A pipe with small holes along the ceiling'],
+    ['Inert gas', 'A gas that does not burn or react, used to push oxygen out of a room.', 'Nitrogen and argon'],
+    ['Water mist', 'Very small drops of water that turn to steam near a flame.', 'Nozzles in a generator room'],
+    ['Sprinkler', 'A nozzle in the ceiling that opens and sprays heavy drops of water.', 'The small metal heads in an office ceiling'],
+    ['Cell', 'The smallest working unit of a battery.', 'A pack holds many cells next to each other'],
+    ['Thermal runaway', 'A battery cell that gets so hot that it heats itself further and cannot be stopped from the outside.', 'A phone battery that swells, smokes and burns'],
+    ['Fire wall', 'A wall built to hold back a fire for a set time.', 'A two-hour wall between two buildings'],
+  ],
+}
+
+A server room is full of power, plastic and moving air. If something starts to burn, the fans will feed it. And the obvious answer, a lot of water, is the one thing you hoped to keep away from the servers.
+
+## The idea in plain words
+
+A fire is like a stool with three legs. It needs heat, oxygen and something to burn. This is called the **fire triangle**. Take away one leg and the fire falls over.
+
+A data center has plenty to burn. There is the plastic around cables, the boxes that new servers come in, the diesel for the generators and, above all, the batteries. You cannot remove all of that. So the tools go for the other two legs.
+
+<FireToolsViz />
+
+<Callout type="try">
+
+1. Choose inert gas. The oxygen side goes, but the heat side stays. That is why the room must stay closed.
+2. Choose sprinklers. The heat side goes and the room gets very wet.
+3. Choose water mist. It takes a bit of both and uses less water.
+
+</Callout>
+
+An **inert gas** is a gas that does not burn, such as nitrogen. **Water mist** is made of very small drops. A **sprinkler** is a nozzle in the ceiling that sprays heavy drops. Many sites use gas in the server rooms and water in the rest of the building.
+
+## Smell it before you see it
+
+The best moment to fight a fire is before there is one. A cable that gets too hot gives off a few smoke particles long before it burns.
+
+An ordinary detector waits until smoke drifts up to it. In a server room the fans blow the smoke around and thin it out. So many sites use an **aspirating smoke detector**. It sucks air through a pipe with small holes and [counts smoke particles with a laser or an LED](https://www.johnsoncontrols.com/building-insights/thought-leadership/aspirating-smoke-detection), often before a person could see anything.
+
+<RoomFireViz />
+
+<Callout type="example">
+
+How much gas does it take? Picture an invented room of 200 m² that is 4 m high. It holds 800 m³ of air, about as much as nine city buses.
+
+Normal air has 20.9% oxygen. You want to go down to 12.5%. The gas mixes with the air while it pushes some of that mix out, so the volume you need is 800 × ln(20.9 / 12.5) ≈ **411 m³** of gas.
+
+A steel bottle of 80 liters at 300 times normal air pressure holds about 24 m³. You need 411 / 24 ≈ 17.1, so **18 bottles**. This is why gas systems have a room of their own.
+
+</Callout>
+
+People can still breathe at that level for a short time, but they must leave. One supplier limits the stay to [5 minutes at 12% oxygen](https://my.fike.com/_fike_new_docs/00734137-1467-4c25-875c-9aa71715e18c.pdf).
+
+<Callout type="field">
+
+The cure can do harm too. In September 2017, workers were servicing the fire system of a Microsoft data center in Europe when it released its gas by accident. The air handlers, the big fans that move cold air, stopped as designed. Parts of the room overheated and servers shut down. The air was back [within 35 minutes, but customers had problems for almost seven hours](https://www.theregister.com/2017/10/03/faulty_fire_systems_take_down_azure_across_northern_europe/).
+
+</Callout>
+
+## Batteries that heat themselves
+
+Newer battery systems use lithium-ion, the same family as the battery in your phone. They are smaller and last longer than the older lead-acid type. They also bring a new danger.
+
+A battery is made of many small units called **cells**. If one cell gets too hot, it starts to make its own heat. This is **thermal runaway**. The hot cell heats its neighbor, and the neighbor does the same.
+
+<RunawayViz />
+
+<Callout type="try">
+
+1. Choose gas and go to minute 5. The flames are gone, but three cells are lost.
+2. Move on to minute 12. All six cells are lost, without a flame in sight.
+3. Choose water. Only the first two cells are lost, because the others stay cool.
+
+</Callout>
+
+Gas removes oxygen and leaves the heat. Water carries the heat away. That is why [safety advice from the US aviation authority](https://nbaa.org/wp-content/uploads/2018/06/SAFO09013.pdf) has two steps for burning lithium batteries. First put out the flames, then keep cooling so that the next cells do not follow.
+
+The Uptime Institute [wrote in 2026](https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2026.AnnualOutageAnalysis.pdf) that major fires in data centers have slowly become more frequent and that lithium-ion batteries play a clear part. It adds that this may also be because so many new sites are being built. In September 2025 a battery caught fire while it was being removed from a government site in South Korea. Hundreds of terabytes of government data were lost for good.
+
+## Strasbourg, March 10, 2021
+
+The best known fire in this field destroyed a building of the French company OVHcloud. Investigators wrote [a public report](https://www.igedd.developpement-durable.gouv.fr/IMG/pdf/rapport_ovh_67_vdif_cle01cf13.pdf) about it, in French.
+
+<StrasbourgViz />
+
+The detectors worked and the staff got out within minutes. The report names four things that let the fire grow.
+
+- The building let air, and so smoke and fire, move freely.
+- There was no automatic system to put out a fire.
+- There was too little water nearby.
+- It took far too long to switch off all power. A data center has the grid, generators and batteries, and each one keeps feeding the site.
+
+What protects a site on a normal day got in the way that night. The **fire wall** next to SBG3, a wall made to hold back a fire for two hours, did its job.
+
+About 3.6 million websites were unreachable at the worst moment. The investigators could not name the exact cause of the first flames.
+
+<Callout type="warn">
+
+**Thinking that only lithium burns.** The batteries in Strasbourg were lead-acid, the older and calmer type. One of the two fires started in a UPS, which is electronics. A site needs detection, walls and a way to put out fire whatever batteries it has. It also needs a copy of the data in another building.
+
+</Callout>
+
+<Callout type="plain">
+
+A fire needs heat, oxygen and something to burn, and every tool takes away at least one. Early smoke detection wins the most time. Lithium-ion batteries need cooling, and walls and copies elsewhere limit the damage when all else fails.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does a gas system need the doors and air ducts to be closed?
+
+<Answer>
+The gas works by keeping oxygen low. If fresh air comes in, the oxygen returns while things are still hot, and the fire can start again.
+</Answer>
+</Question>
+
+<Question>
+A lithium-ion pack is smoking but shows no flames after the gas went off. Is it safe?
+
+<Answer>
+No. Gas does not cool the cells. Heat can still pass from one cell to the next. The pack must be cooled and watched.
+</Answer>
+</Question>
+
+<Question>
+Why could firefighters in Strasbourg not spray large amounts of water at once?
+
+<Answer>
+The power was still on and electric arcs were visible. Water near live equipment can electrocute people. The site had no simple way to cut the grid, the generators and the batteries together.
+</Answer>
+</Question>
+
+<Question>
+An operator opens up a building to let outside air cool the servers. What does that change for fire safety?
+
+<Answer>
+The same openings can carry smoke and fire between floors. The design saves energy, but it needs fire walls, ducts that close by themselves and an automatic system to put out a fire.
+</Answer>
+</Question>

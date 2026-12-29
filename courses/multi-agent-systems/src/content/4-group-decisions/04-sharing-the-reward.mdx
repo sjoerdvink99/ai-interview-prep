@@ -1,0 +1,133 @@
+import { SharesViz } from '../../viz/group-decisions/SharesViz'
+
+export const meta = {
+  title: 'Who earned what',
+  summary: 'A team of three earns 90 points together. The Shapley value gives each member the average of what it adds.',
+  goals: [
+    'Explain why the value of a member depends on who is already there',
+    'Compute the Shapley value for a team of three',
+    'Say what makes this way of sharing fair',
+    'Use the same idea to find a team member that adds little',
+  ],
+  notation: [
+    ['v(S)', 'v of S', 'What a group S of agents can earn without the others'],
+    ['v(S \\cup \\{i\\}) - v(S)', 'v of S with i minus v of S', 'What agent i adds when it joins group S'],
+    ['\\phi_i', 'phi i', 'The Shapley value of agent i, its average over all orders'],
+  ],
+  terms: [
+    ['Coalition', 'A group of agents that work together.', 'The coder and the tester'],
+    ['Added value', 'How much more a group earns when one agent joins. Also called marginal contribution.', '30 points'],
+    ['Shapley value', 'The average added value of an agent over all orders in which the team can form.', '54 points for the coder'],
+  ],
+}
+
+A coder, a tester and a researcher earn 90 points as a team. Alone, the coder earns 30, the researcher earns 12 and the tester earns nothing. How do you split the 90?
+
+A third each feels wrong for the coder. Nothing for the tester feels wrong too, because the team is worth more with it.
+
+## The idea in plain words
+
+Three friends share a taxi. How much should each pay? One way is to look at how much the ride gets longer when each friend gets in. But that depends on the order. The first one pays for almost the whole ride, and the last one may add only a street.
+
+So take every possible order and use the average. That is the **Shapley value**, named after Lloyd Shapley, who [published it in 1953](https://doi.org/10.1515/9781400881970-018). An [earlier version](https://www.rand.org/pubs/papers/P295.html) from 1952 is open to read.
+
+## What does the tester add?
+
+A tester with nothing to test adds nothing. Next to a coder it adds a lot. The **added value** of an agent depends on who is already there.
+
+| Team | Points |
+| --- | --- |
+| coder | 30 |
+| tester | 0 |
+| researcher | 12 |
+| coder and tester | 60 |
+| coder and researcher | 60 |
+| tester and researcher | 12 |
+| all three | 90 |
+
+Three agents can join in six orders. The figure shows all of them.
+
+<SharesViz />
+
+<Callout type="try">
+
+1. The top row has the coder first, then the tester, then the researcher. They add 30, 30 and 30.
+2. Click the row that starts with the tester and then the coder. The tester adds 0 and the coder now adds 60.
+3. Find the rows in which the coder joins last. It adds 78, because the other two need it.
+4. Look at the averages. They are 54, 15 and 21, and together they make 90.
+
+</Callout>
+
+<Callout type="example">
+
+Here is the tester in all six orders.
+
+- **First, in two orders.** It adds 0 both times.
+- **Right after the coder.** It adds $60 - 30 = 30$.
+- **Right after the researcher.** It adds $12 - 12 = 0$.
+- **Last, in two orders.** It adds $90 - 60 = 30$ both times.
+
+The average is $(0 + 0 + 30 + 0 + 30 + 30) / 6 = 15$ points.
+
+</Callout>
+
+## Why this is called fair
+
+The Shapley value keeps four promises.
+
+- The shares add up to exactly what the team earned.
+- Two agents that always add the same get the same.
+- An agent that never adds anything gets nothing.
+- If the team does two jobs, the shares of both simply add up.
+
+Shapley proved that no other way of sharing keeps all four.
+
+## Where you can use it
+
+The points do not have to be money. You can use the same idea for several questions.
+
+- **Which agent should I remove?** Start with one whose value is near zero. It costs tokens and adds little on average.
+- **Which agent should I improve?** Look at the one that adds much in some teams and little in others.
+- **Which source helped?** Treat documents or tools as members of the team. [Data Shapley](https://arxiv.org/abs/1904.02868) does this for training examples.
+
+It has a cost. You need the score of every possible team. Three agents give 7 teams, and ten agents give 1,023. For a large team, try [a random sample of orders](https://doi.org/10.1016/j.cor.2008.04.004) and take that average.
+
+There is also a shortcut. Remove one agent, run the tests again and see what you lose. This is only the case in which that agent joins last. The lesson on [testing a team](#/learn/production/evaluating-agents) starts there.
+
+<Callout type="warn">
+
+**Removing one agent and stopping there.** Two agents may do the same work. Remove either one and nothing changes, so both look useless. Remove both and the team falls apart. Test pairs too.
+
+</Callout>
+
+<Callout type="plain">
+
+What an agent adds depends on who is already in the team. The Shapley value takes the average over all orders. The shares add up to the total, and an agent that adds nothing gets nothing.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Two agents earn 10 and 20 alone, and 50 together. What are their Shapley values?
+
+<Answer>
+20 and 30. The first agent adds 10 when it joins first and $50 - 20 = 30$ when it joins last, so 20. The second adds 20 or 40, so 30. Together that is 50.
+</Answer>
+</Question>
+
+<Question>
+Removing the critic does not change the score. Is the critic useless?
+
+<Answer>
+Not always. Another agent may do the same checks. Remove the other one as well, or test more combinations, before you decide.
+</Answer>
+</Question>
+
+<Question>
+How many teams do you have to test for 4 agents?
+
+<Answer>
+15. Each agent is in or out, which gives $2^4 = 16$ options, and the empty team needs no test.
+</Answer>
+</Question>

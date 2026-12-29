@@ -1,0 +1,126 @@
+import { AnatomyViz } from '../../viz/foundations/AnatomyViz'
+
+export const meta = {
+  title: 'Anatomy of an eval',
+  summary: 'Every evaluation has the same five parts. Change any one of them and the score changes, even when the model does not.',
+  goals: [
+    'Name the five parts of an evaluation',
+    'Explain how the same model can get very different scores on the same questions',
+    'Spot a grader that fails right answers or passes wrong ones',
+    'List what you must report so that someone else can repeat an evaluation',
+  ],
+  terms: [
+    ['Item', 'One question or task in an evaluation.', '"What is 17 + 25?"'],
+    ['Prompt', 'The full text the model receives, including instructions and examples.', '"Answer with only a number. What is 17 + 25?"'],
+    ['Grader', 'The rule, program or person that decides whether an answer is right.', 'A script that compares the last number with the answer key'],
+    ['Metric', 'The way results on single items are combined into a score.', 'Accuracy, the share of items answered correctly'],
+    ['Few-shot', 'Showing the model a few solved examples before the real question.', 'Five solved exam questions, followed by the sixth'],
+  ],
+}
+
+People talk about "the model's score" as if it belongs to the model. It does not. It belongs to the model and the whole test setup together.
+
+## The idea in plain words
+
+Picture a school exam. There are questions. There are instructions at the top of the page. There is a student. There is a teacher who marks the answers. And there is a rule that turns the marks into a grade.
+
+An AI evaluation has the same five parts.
+
+| Part | In a school exam | In an AI evaluation |
+| --- | --- | --- |
+| **1. Items** | The questions | The tasks the model gets |
+| **2. Prompt** | The instructions on the page | The text wrapped around each task |
+| **3. System** | The student | The model with its settings and tools |
+| **4. Grader** | The teacher | The rule that marks each answer |
+| **5. Metric** | The grade | The way marks become one score |
+
+If a student's grade changes, you would ask whether the student changed or the exam did. Ask the same thing about models.
+
+## See it
+
+Here is a tiny evaluation with eight math questions. You control the prompt and the grader. The model stays the same.
+
+<AnatomyViz />
+
+<Callout type="try">
+
+1. Start with **Just ask** and **Exact text**. The model scores 13%. Read its answers. Most of them are right.
+2. Switch the grader to **Last number**. The score jumps to 75%.
+3. Switch to **Any number**. The score is now 100%. Turn on **Show grading mistakes** and find the wrong answer that passed.
+4. Switch the prompt to **Number only**. All three graders now agree on 63%, but the model gets more questions wrong.
+
+</Callout>
+
+## What just happened
+
+**The grader changed the score from 13% to 100%.** The answers were identical. The strict grader failed right answers because they came in a full sentence. The loose grader passed a wrong answer because the right number happened to appear in it.
+
+**The prompt changed the answers themselves.** Asking for only a number made grading easy. It also took away the model's room to work step by step, so it failed two questions it could solve before. [Wei and colleagues](https://arxiv.org/abs/2201.11903) showed how much such written steps can help large models.
+
+So the easiest setup to grade is not always the one that shows what the model can do.
+
+<Callout type="example">
+
+This happens with real benchmarks. In 2023 Hugging Face compared three programs that all claimed to measure the same benchmark, [MMLU](https://arxiv.org/abs/2009.03300). They ran the same model, [LLaMA](https://arxiv.org/abs/2302.13971) 65B.
+
+| Program | Score |
+| --- | --- |
+| [HELM](https://arxiv.org/abs/2211.09110) | 63.7% |
+| Original code | 63.6% |
+| [Evaluation Harness](https://github.com/EleutherAI/lm-evaluation-harness), January 2023 version | 48.8% |
+
+That is a gap of 15 points with the same model and the same questions. The programs used different prompts and read the answer in different ways. One compared how likely the model found the letters A to D. Another compared how likely it found the full text of each answer.
+
+[Read the comparison](https://huggingface.co/blog/open-llm-leaderboard-mmlu)
+
+</Callout>
+
+Small changes to the prompt matter as well. [Sclar and colleagues](https://arxiv.org/abs/2310.11324) changed only the formatting, such as spacing and separators, and kept the meaning the same. For LLaMA-2-13B the accuracy differed by up to 76 points.
+
+<Callout type="warn">
+
+**Comparing scores from two different setups.** If paper A reports 71% and paper B reports 68%, you cannot say which model is better until you know they used the same items, prompt, settings, grader and metric. The gap may come from the setup.
+
+</Callout>
+
+<Callout type="research">
+
+**Read the raw answers.** Before you trust any score, read at least 30 answers with their grades. Look at the failures first. You will often find that the grader is wrong, or that the question is unclear. The number 30 is a rule of thumb. If one answer in ten has a problem, 30 random answers show you at least one with a chance of 96%. At a minute per answer this takes half an hour, and it is the most useful habit in this course.
+
+When you publish, report all five parts. Include the exact prompt, the model version and settings, the grading code, and how you computed the score.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What are the five parts of an evaluation?
+
+<Answer>
+Items, prompt, system, grader and metric. A score depends on all five, not only on the model.
+</Answer>
+</Question>
+
+<Question>
+A model answers "The capital is Canberra." The answer key says "Canberra". The grader compares the exact text. What happens, and which part is at fault?
+
+<Answer>
+The answer fails even though it is right. The grader is at fault, because it tests the wording and not the knowledge.
+</Answer>
+</Question>
+
+<Question>
+Why can asking for "only the final number" lower a model's score?
+
+<Answer>
+It stops the model from writing out its steps. Many models solve multi-step problems better when they can work through them in text.
+</Answer>
+</Question>
+
+<Question>
+You reproduce a published benchmark score and end up 10 points lower. What do you check first?
+
+<Answer>
+Check the setup before you blame the model. Compare the prompt, the number of solved examples, the model version and settings, and the way answers are read and graded. Then read some of the answers that failed.
+</Answer>
+</Question>

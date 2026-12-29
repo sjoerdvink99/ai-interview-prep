@@ -1,0 +1,111 @@
+import { WizardViz } from '../../viz/research/WizardViz'
+
+export const meta = {
+  title: 'Wizard of Oz studies',
+  summary: 'You can study an AI that does not exist yet. A hidden person plays the machine.',
+  goals: [
+    'Explain how a Wizard of Oz study works',
+    'Say what it can teach you and what it cannot',
+    'Write rules for the wizard',
+    'Handle the deception in a fair way',
+  ],
+  terms: [
+    ['Wizard of Oz study', 'A person secretly plays the part of the system.', 'Someone types the answers of the "chatbot"'],
+    ['Wizard', 'The hidden person.', 'A researcher in the next room'],
+    ['Debriefing', 'Telling participants the truth afterwards.', '"It was a person, and here is why"'],
+  ],
+  papers: ['kelley-1984', 'dahlback-1993'],
+}
+
+In the story, the great Wizard of Oz is a huge head with a voice like thunder. Then a small dog pulls a curtain aside. There is a man with a microphone. It is a good trick for scaring people. It is an even better one for research.
+
+## The idea in plain words
+
+Building a good AI takes months. What if people do not want it, or use it in a way that you did not expect? You would like to know that *before* you build it.
+
+So let a person play the machine. The participant uses a screen that looks real. Behind it, a researcher reads and answers. You learn how people talk to such a system, what they ask and where they get stuck.
+
+## Step by step
+
+<WizardViz />
+
+<Callout type="try">
+
+1. Click through the five steps. Keep an eye on what the participant can see.
+2. At step 3 the wizard follows rules. Ask yourself what would happen without them. A clever person would solve everything, and you would study a system that you cannot build.
+3. The last step has two parts. You learn from the sentences, and you tell the truth.
+
+</Callout>
+
+## An early example
+
+[Kelley (1984)](https://doi.org/10.1145/357417.357420) wanted a calendar that understands ordinary English. At first a person helped behind the scenes. Each time the program did not understand a sentence, it was collected and added to the rules. The person had to help less and less. In the end the program ran alone and understood between 86% and 97% of what new users typed.
+
+So the trick was used to *build* the system, step by step, and not only to test it.
+
+[Dahlbäck, Jönsson and Ahrenberg (1993)](https://doi.org/10.1145/169891.169968) give the main reason to do this for language. People speak **differently to a machine** than to a person. We adapt our language to whom we talk to, and a computer is a different partner. If you study how people talk to each other and build for that, you build for the wrong language. You need people who believe that they talk to a machine.
+
+## Rules for the wizard
+
+- **Limit the ability.** Write down what the future system can and cannot do. The wizard may not do more.
+- **Limit the time.** A person types slowly. Prepare answers so that the delay fits.
+- **Make mistakes on purpose.** Real systems fail. Decide in advance how often and how.
+- **Be the same for everyone.** Practice before you start, and let the same person be the wizard.
+
+## Does it still make sense today?
+
+Language models have made the method both easier and harder. You often do not need a wizard, because a model with a good prompt can play the system. For new abilities you still do, such as an agent that knows your whole week.
+
+The lesson on [why AI is hard to design](#/learn/design/why-ai-is-hard-to-design) names the limit. For systems that learn for months or have open answers, a wizard shows a behavior that the real system will not have.
+
+<Callout type="example">
+
+You want to know when a meeting assistant should speak up.
+
+A wizard listens to a meeting and may press one of three buttons. *Give a fact*, *remind of the time* or *offer to take a task*. You vary how often they press. After ten meetings you know which button people welcomed and when they got annoyed. No model was trained.
+
+</Callout>
+
+<Callout type="warn">
+
+**Letting the wizard be too good.** The users are delighted, and you build the system. It is much worse than your colleague was. Your study tested a person.
+
+</Callout>
+
+<Callout type="research">
+
+You mislead people, so take care. Have the study approved. Do not collect secrets that people would tell only to a machine. Tell them the truth right after, explain why, and offer to delete their data. In the paper, say clearly that it was a wizard and what the rules were.
+
+</Callout>
+
+<Callout type="plain">
+
+Let a hidden person play the machine. You learn what people say and want before you build. Give the wizard strict limits, and tell the participants the truth at the end.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why not simply study how two people solve the task together?
+
+<Answer>
+People talk differently to a machine. You would learn a language that the users of your system will not use.
+</Answer>
+</Question>
+
+<Question>
+The wizard solves every request perfectly. What is wrong?
+
+<Answer>
+No real system does that. You learn how people react to a perfect helper and not to what you can build.
+</Answer>
+</Question>
+
+<Question>
+What do you owe the participants afterwards?
+
+<Answer>
+The truth about the wizard, the reason for it, and a chance to withdraw their data.
+</Answer>
+</Question>

@@ -1,0 +1,117 @@
+import { QuantizeViz } from '../../viz/compression/QuantizeViz'
+
+export const meta = {
+  title: 'Quantization basics',
+  summary: 'Store each number in fewer bits by snapping it to a coarse grid. The whole art is choosing the grid so that the error lands where it hurts least.',
+  goals: [
+    'Quantize and dequantize a small vector by hand with absmax (symmetric) quantization',
+    'Explain zero-point (asymmetric) quantization and when it helps',
+    'Explain why one outlier ruins per-tensor quantization, and how per-channel and per-group scales fix it',
+    'Compute the effective bits per weight including the stored scales',
+  ],
+  notation: [
+    ['b', 'b', 'Number of bits per stored value'],
+    ['s', 's, the scale', 'The step between neighboring representable values'],
+    ['z', 'z, the zero point', 'The integer that represents real 0 in asymmetric quantization'],
+    ['q = \\mathrm{round}(x / s)', 'q equals round of x over s', 'Quantize: the integer that gets stored'],
+    ['\\hat{x} = s\\,q', 'x hat equals s q', 'Dequantize: the value the model actually computes with'],
+    ['q_{\\max} = 2^{b-1} - 1', 'q max', 'Largest integer in symmetric b-bit quantization (127 for INT8, 7 for INT4)'],
+    ['g', 'g', 'Group size: how many values share one scale'],
+  ],
+}
+
+A 70B-parameter model in BF16 is 141 GB of weights. Decoding is [memory-bound](#/learn/gpus/roofline), so every token costs reading all of those bytes. Store each weight in 4 bits instead of 16 and the model is a quarter of the size and, at small batch, close to four times faster to decode. **Quantization** is the process of mapping each number to one of a small set of representable values, a grid, so it can be stored in few bits.
+
+## Absmax quantization
+
+The simplest scheme uses a grid that is symmetric around zero. With $b$ bits you get the integers $-q_{\max}$ to $q_{\max}$, where $q_{\max} = 2^{b-1} - 1$. Pick the scale so the largest value just fits:
+
+<Breakdown
+  tex="s = \frac{\max_i |x_i|}{q_{\max}}, \qquad q_i = \mathrm{round}\!\left(\frac{x_i}{s}\right), \qquad \hat{x}_i = s\, q_i"
+  parts={[
+    ['s', 'the scale: one floating-point number stored alongside the integers'],
+    ['q_i', 'the stored integer'],
+    ['\\hat{x}_i', 'the dequantized value used in the computation'],
+    ['|x_i - \\hat{x}_i| \\le s/2', 'the rounding error is at most half a step'],
+  ]}
+/>
+
+**By hand.** Quantize $x = (0.5,\ -1.2,\ 0.1,\ 3.0)$ to INT4, where $q_{\max} = 7$.
+
+1. Scale: $s = 3.0 / 7 = 0.429$.
+2. Divide and round: $0.5/0.429 = 1.17 \to 1$; $-1.2/0.429 = -2.80 \to -3$; $0.1/0.429 = 0.23 \to 0$; $3.0/0.429 = 7$.
+3. Dequantize: $\hat{x} = (0.429,\ -1.286,\ 0,\ 3.0)$.
+
+The errors are $0.07$, $0.09$, $0.1$ and $0$. The small value $0.1$ is rounded to zero entirely, because the grid step was set by the large value $3.0$. With INT8 ($q_{\max} = 127$) the step would be $3.0/127 = 0.024$ and every error would stay below $0.012$.
+
+## Zero-point quantization
+
+If the values are not centered on zero, say all positive like the output of a ReLU, a symmetric grid wastes half its levels on negative numbers that never occur. **Asymmetric** quantization stretches the grid from the minimum to the maximum and shifts it with an integer **zero point** $z$ ([Jacob et al., 2017](https://arxiv.org/abs/1712.05877)):
+
+$$
+s = \frac{\max x - \min x}{2^b - 1}, \qquad z = \mathrm{round}\!\left(-\frac{\min x}{s}\right), \qquad q = \mathrm{round}\!\left(\frac{x}{s}\right) + z, \qquad \hat{x} = s\,(q - z).
+$$
+
+It costs one more stored number per group, and a little more arithmetic.
+
+## Outliers and granularity
+
+The scale is shared by every value in a group, and it is set by the *largest* one. If one weight is ten times bigger than the rest, the step is ten times coarser for all of them. That is the central problem of quantization, and the fix is to share scales among fewer values:
+
+- **Per-tensor**: one scale for the whole matrix. Cheapest, most fragile.
+- **Per-channel**: one scale per output row of a weight matrix. Standard for INT8 weights.
+- **Per-group**: one scale per block of $g$ consecutive values, often $g = 128$, or 16 to 32 for 4-bit floating-point formats. Standard for 4-bit weights.
+
+Each scale has to be stored. With an FP16 scale per group of 128, the overhead is $16/128 = 0.125$ bits per weight, so "4-bit" weights really cost about 4.125 bits (about 4.16 with a 4-bit zero point as well).
+
+<QuantizeViz />
+
+<Callout type="try">
+1. Start at 3 bits, absmax, per-tensor, with the outlier on. Most weights collapse onto two or three levels near zero.
+2. Switch to groups of 4. Only the group containing the outlier keeps a coarse grid; the others get fine ones and the mean error drops sharply.
+3. Turn the outlier off and compare per-tensor again: the grid tightens around the real spread.
+4. Try zero-point with groups of 4. Each group's grid now starts at its own minimum.
+5. Raise the bits to 8. Errors become tiny everywhere: INT8 weights are nearly lossless for most models.
+</Callout>
+
+## Integers versus small floats
+
+An integer grid is evenly spaced. Floating-point formats like FP8 (E4M3) and FP4 (E2M1) are not: their levels are dense near zero and sparse far away, which matches the bell-shaped distribution of weights and activations better. Modern 4-bit formats combine both ideas: tiny floats with a shared scale per small block ([NVFP4](https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/) uses one FP8 scale per 16 values). The [number formats](#/learn/gpus/number-formats) lesson covers the bit layouts.
+
+<Callout type="plain">
+Quantization snaps every number to a grid. The grid's spacing is set by the biggest number it must reach, so keep groups small enough that one big number does not ruin the spacing for all the others.
+</Callout>
+
+<Callout type="interview">
+"How does INT4 quantization work, and where does the error come from?" Walk through the absmax formulas, say that error is at most half a step, and that the step is set by the maximum in each group, so outliers dominate. Then name the fix (smaller groups, outlier handling) and the cost (stored scales, about 0.125 bits per weight at $g = 128$).
+</Callout>
+
+<Callout type="prod">
+Weight-only 4-bit is a common choice for running open models locally and on single GPUs. [GPTQ](https://arxiv.org/abs/2210.17323) and [AWQ](https://arxiv.org/abs/2306.00978) checkpoints often use groups of 128, and llama.cpp's [k-quants](https://github.com/ggml-org/llama.cpp/pull/1684) use smaller blocks of 16 or 32 weights inside super-blocks of 256. In data centers, H100-class GPUs compute in FP8 directly, and block-scaled FP4 is the new target on Blackwell.
+</Callout>
+
+## Check yourself
+
+<Question>
+Quantize $x = (0.2,\ -0.6,\ 1.0)$ with INT8 absmax. What is $s$, and what integers are stored?
+
+<Answer>
+$s = 1.0/127 = 0.00787$. Then $0.2/s = 25.4 \to 25$, $-0.6/s = -76.2 \to -76$, $1.0/s = 127$. Stored: $(25, -76, 127)$.
+</Answer>
+</Question>
+
+<Question>
+A ReLU output has values in $[0, 6]$. With 4 bits, what is the step for absmax and for zero-point quantization?
+
+<Answer>
+Absmax: $s = 6/7 = 0.857$, and the 7 negative levels are never used. Zero-point: $s = 6/15 = 0.4$, with $z = 0$. Asymmetric is more than twice as fine.
+</Answer>
+</Question>
+
+<Question>
+How large is a 70B model with 4-bit weights, group size 64, one FP16 scale and one 4-bit zero point per group?
+
+<Answer>
+Bits per weight: $4 + (16 + 4)/64 = 4.3125$. Bytes: $70.6 \times 10^9 \times 4.3125 / 8 \approx 38.1$ GB.
+</Answer>
+</Question>

@@ -1,0 +1,128 @@
+import { DecodeViz } from '../../viz/building/DecodeViz'
+import { PressViz } from '../../viz/building/PressViz'
+
+export const meta = {
+  title: 'Reading an announcement',
+  summary: 'A press release gives you a power number, a money number and a smile. With this course you can work out the rest.',
+  goals: [
+    'Turn a power number into chips, energy and homes',
+    'Keep what a source says apart from what you estimate',
+    'Check if the money and the power fit together',
+    'List what a press release leaves out and where to look for it',
+  ],
+  terms: [
+    ['Press release', 'A text a company writes about itself for the news.', 'An announcement of a new data center'],
+    ['Gigawatt (GW)', 'A thousand megawatts, or a billion watts.', 'Half a million kettles at once'],
+    ['Assumption', 'Something you take as true to be able to calculate, and that you should write down.', 'The site runs at 80% of its full power'],
+    ['All-in cost', 'The cost of everything, so the land, the building, the machines and the computers.', '$38 to $60 billion for one gigawatt'],
+  ],
+}
+
+"Our new data center will grow to 1 gigawatt, with an investment of more than 10 billion dollars." It sounds enormous and it tells you very little. How many chips is that? How much water? And does the money even match the power?
+
+## The idea in plain words
+
+Think of an ad for an apartment. It says "cozy, near the center, 900 a month". You learn to read past it. Cozy means small. You ask about heating costs, because the ad does not mention them.
+
+A **press release** is the same kind of text. What it says is usually true. What it leaves out is often more useful. Reading one takes two steps. First sort what is said, what is vague and what is missing. Then calculate the rest and mark it as your own estimate.
+
+## First, sort the text
+
+Our example is real. On October 15, 2025, Meta [announced a data center in El Paso](https://about.fb.com/news/2025/10/metas-new-ai-optimized-data-center-el-paso/), a desert city in Texas. It updated the page on March 26, 2026 with larger numbers. Those are the ones we use.
+
+<PressViz />
+
+Two other sources fill some of the gaps. The [city's water company](https://www.epwater.org/meta-and-water-qa) published its own questions and answers. The [Texas Tribune](https://www.texastribune.org/2026/01/26/texas-el-paso-meta-data-center-natural-gas-power-plant/) wrote about the gas plant and the tax deal. A local newspaper, the power regulator and the water company are the best places to look for any project.
+
+## Then, calculate
+
+One **gigawatt** (GW) is half a million kettles boiling at once. To get further you need a few **assumptions**. Take the power, split off the cooling with the [PUE](#/learn/datacenters/pue-and-efficiency), and divide the rest by the power each chip needs.
+
+<DecodeViz />
+
+<Callout type="try">
+
+1. With the starting values, 1 GW gives 870 MW for the computers. That is about 520,000 AI chips and 7 TWh a year, as much as 670,000 US homes.
+2. Switch to "computers only". The same sentence now means 600,000 chips and a site of 1.15 GW. One unclear word moves the answer by 15%.
+3. Go back to "whole site" and set the load to 100%. The energy rises to 8.76 TWh. Headlines often use this number, but no site runs flat out all year.
+4. Raise the PUE to 1.50. The site still uses 1 GW, but only 400,000 chips fit.
+
+</Callout>
+
+<Callout type="example">
+
+The same steps by hand, with each assumption written down.
+
+1. **Said:** 1 GW. We read it as the whole site.
+2. **Assumed:** a PUE of 1.15, because the site uses liquid cooling. 1,000 / 1.15 ≈ **870 MW** for computers.
+3. **Assumed:** 1.67 kW per chip with its share of the rack, from a rack of 72 chips at 120 kW. 870,000 / 1.67 ≈ **520,000 chips**.
+4. **Assumed:** 80% load on average. 1 GW × 8,760 hours × 0.8 ≈ **7.0 TWh** a year.
+5. **Known:** a US home uses about 10,500 kWh a year. So this is about **670,000 homes**.
+
+Only the first line comes from Meta. All the others are ours, and you may change them.
+
+</Callout>
+
+## Does the money fit?
+
+The [cost lesson](#/learn/resources/capital-and-the-gpu-hour) gives an **all-in cost** of about \$38 to \$60 billion for each gigawatt. For 870 MW of computers that makes \$33 to \$52 billion. Meta says "more than \$10 billion".
+
+There is no contradiction. The building with its power and cooling costs about \$10 to \$20 million per MW, or \$9 to \$17 billion for this site. So the announced number fits a building **without** the chips. That is our reading, and the text does not confirm it. "More than" also leaves the door open.
+
+## Does the water fit?
+
+Meta says the cooling uses no water for most of the year. The water company expects about 480,000 gallons a day on average. That is 1.8 million liters, as much as roughly 1,600 US homes. On the hottest day the site may use 9.5 million liters.
+
+Both can be true. A closed loop uses no water on cool days and a lot on hot ones. Spread over all the computing, it comes to about 0.11 liters per kWh. The US average is about 0.36. So the design is thrifty for its size, and still a large customer for a desert city.
+
+<Callout type="warn">
+
+**Losing track of whose number it is.** After three calculations, "520,000 chips" looks like a fact. Someone will quote it as Meta's number. Write "our estimate" next to it each time, and give a round number. "About half a million" is honest. "521,739" is not.
+
+</Callout>
+
+<Callout type="field">
+
+The page itself shows how numbers move. In October 2025 it spoke of \$1.5 billion and about 100 jobs for the first phase. Five months later it was more than \$10 billion and more than 300 jobs for the whole site. A note on the page says some of the first figures were clarified on the day it came out. When you save an announcement, save the date with it.
+
+</Callout>
+
+<Callout type="plain">
+
+Sort an announcement into what is said, what is vague and what is missing. Turn the power into chips, energy and homes with a few written assumptions. Then check the money and the water against other sources.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+An announcement says "a 200 MW data center". What is the first thing you ask?
+
+<Answer>
+Ask if that is the power for the whole site or only for the computers. Then ask when it will be reached, because many sites grow in phases.
+</Answer>
+</Question>
+
+<Question>
+A 100 MW site runs at 80% on average. How many US homes use the same energy?
+
+<Answer>
+About 67,000. The energy is 100,000 kW × 8,760 hours × 0.8 ≈ 700 million kWh. Divide by 10,500 kWh per home.
+</Answer>
+</Question>
+
+<Question>
+A company says it will invest \$1 billion in a data center of 1 GW. What do you conclude?
+
+<Answer>
+The numbers do not belong together. Even without chips, 1 GW costs about \$10 billion or more. The \$1 billion is probably only a first phase.
+</Answer>
+</Question>
+
+<Question>
+Where would you look for the water use of a data center if the company does not give it?
+
+<Answer>
+Start with the local water company, then the permit documents and the minutes of the town council. In some places the law keeps the use of one customer secret, and then you may only find the agreed maximum.
+</Answer>
+</Question>

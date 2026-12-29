@@ -1,0 +1,179 @@
+import { SAEViz } from '../../viz/SAEViz'
+
+export const meta = {
+  title: 'Sparse autoencoders',
+  summary: 'Learn a large dictionary of feature directions that turns dense, mixed-up activations into a few readable features you can inspect and steer.',
+  goals: [
+    'Write the SAE encoder, decoder and loss, and say what each part does',
+    'Explain why the L1 penalty produces sparse, more interpretable features',
+    'Describe the trade-off between sparsity and reconstruction error',
+    'Explain how clamping an SAE feature is a form of activation addition',
+  ],
+  notation: [
+    ['\\mathbf{x}\\in\\mathbb{R}^d', 'x', 'A model activation (the input to the SAE)'],
+    ['\\mathbf{f}\\in\\mathbb{R}^m,\\ m \\gg d', 'f', 'Feature activations: many more entries than x, mostly zero'],
+    ['W_{\\text{enc}}\\in\\mathbb{R}^{m\\times d}', 'W enc', 'Encoder matrix: one row per feature, used to detect it'],
+    ['W_{\\text{dec}}\\in\\mathbb{R}^{d\\times m}', 'W dec', 'Decoder matrix: column i is feature i’s direction in activation space'],
+    ['\\mathbf{d}_i', 'd i', 'Column i of the decoder: the direction of feature i'],
+    ['\\hat{\\mathbf{x}} = W_{\\text{dec}}\\mathbf{f} + \\mathbf{b}_{\\text{dec}}', 'x hat', 'The reconstruction of x from the features'],
+    ['\\|\\mathbf{f}\\|_1 = \\sum_i |f_i|', 'L1 norm of f', 'Sum of absolute values: the sparsity penalty'],
+    ['\\|\\mathbf{f}\\|_0', 'L0 norm of f', 'Number of non-zero features (how many are active)'],
+    ['\\lambda', 'lambda', 'Sparsity weight: trades reconstruction quality for fewer active features'],
+  ],
+}
+
+[Superposition](#/learn/steering/superposition) means the features we care about are hidden directions, smeared across many neurons. A **sparse autoencoder** (SAE) is a small network trained to find those directions automatically, from data. It builds on sparse coding, which [Olshausen and Field (1996)](https://doi.org/10.1038/381607a0) used to explain cells in the visual cortex. [Cunningham et al. (2023)](https://arxiv.org/abs/2309.08600) applied it to language models.
+
+## The idea
+
+Think of a chord played on a piano. You hear one blended sound (the activation), but it is made of a few separate notes (the features). An SAE learns the "notes": a long list of feature directions. For each activation it finds the handful of notes that, played together, reproduce the sound.
+
+<Callout type="plain">
+An SAE rewrites each activation as "a little of feature 17, plus a lot of feature 2,048, plus nothing else". Because only a few features are used each time, each one tends to mean one specific thing.
+</Callout>
+
+## The architecture
+
+An SAE has two halves. The **encoder** maps the activation $\mathbf{x}$ to a much longer vector of feature strengths $\mathbf{f}$, most of them zero. The **decoder** maps $\mathbf{f}$ back to a reconstruction $\hat{\mathbf{x}}$.
+
+<Breakdown
+  tex="\mathbf{f} = \mathrm{ReLU}\big(W_{\text{enc}}\mathbf{x} + \mathbf{b}_{\text{enc}}\big), \qquad \hat{\mathbf{x}} = W_{\text{dec}}\,\mathbf{f} + \mathbf{b}_{\text{dec}}"
+  parts={[
+    ['\\mathbf{x}', 'the activation you want to explain (d numbers)'],
+    ['W_{\\text{enc}}\\mathbf{x}', 'one dot product per feature: how much x looks like each feature'],
+    ['\\mathbf{b}_{\\text{enc}}', 'biases; negative values act as thresholds that keep weak matches at zero'],
+    ['\\mathrm{ReLU}', 'clips negative values to 0, so most features end up exactly zero'],
+    ['\\mathbf{f}', 'feature strengths (m numbers, with m much larger than d)'],
+    ['W_{\\text{dec}}\\,\\mathbf{f}', 'add up the feature directions, each scaled by its strength'],
+    ['\\hat{\\mathbf{x}}', 'the rebuilt activation, which should be close to x'],
+  ]}
+/>
+
+Read the decoder column by column. If $\mathbf{d}_i$ is column $i$ of $W_{\text{dec}}$, then
+
+$$
+\hat{\mathbf{x}} = \sum_i f_i\,\mathbf{d}_i + \mathbf{b}_{\text{dec}}
+$$
+
+**The SAE explains each activation as a sum of a few feature directions, each scaled by how active it is.** That is the superposition picture from the last lesson, learned from data. [Bricken et al. (2023)](https://transformer-circuits.pub/2023/monosemantic-features/index.html) trained SAEs with up to 256 times more features than the activation has dimensions, and studied one with 8 times more in detail.
+
+**Worked example.** Say $d = 2$ and the SAE has three decoder directions: $\mathbf{d}_1 = (1, 0)$, $\mathbf{d}_2 = (0, 1)$ and $\mathbf{d}_3 = (0.6, 0.8)$. For one input it finds $\mathbf{f} = (0, 0, 2)$, and we ignore the bias. Then
+
+$$
+\hat{\mathbf{x}} = 0\cdot(1,0) + 0\cdot(0,1) + 2\cdot(0.6, 0.8) = (1.2, 1.6)
+$$
+
+The SAE describes that activation as "feature 3 at strength 2, nothing else". It could also have used $1.2\,\mathbf{d}_1 + 1.6\,\mathbf{d}_2$, which rebuilds the same vector with *two* active features. The sparsity penalty below prefers the one-feature answer.
+
+## The loss
+
+<Breakdown
+  tex="\mathcal{L} = \underbrace{\|\mathbf{x} - \hat{\mathbf{x}}\|_2^2}_{\text{rebuild well}} \;+\; \lambda\,\underbrace{\|\mathbf{f}\|_1}_{\text{use few features}}"
+  parts={[
+    ['\\|\\mathbf{x} - \\hat{\\mathbf{x}}\\|_2^2', 'reconstruction error: squared distance between the activation and its rebuild'],
+    ['\\|\\mathbf{f}\\|_1', 'L1 penalty: the sum of all feature strengths, so every unit of activation costs something'],
+    ['\\lambda', 'how much you care about sparsity compared with accuracy'],
+  ]}
+/>
+
+In the worked example, the one-feature answer has $\|\mathbf{f}\|_1 = 2$ and the two-feature answer has $1.2 + 1.6 = 2.8$. Both rebuild $\mathbf{x}$ perfectly, so the L1 penalty picks the first.
+
+The pressure toward few features is what makes them **monosemantic** (one meaning each). If each input may use only a handful of features, each feature has to stand for something specific.
+
+<SAEViz />
+
+<Callout type="try">
+This toy SAE has 8 neurons and 12 features. Its encoder reuses the decoder directions, and a single threshold $\tau$ plays the role of the bias.
+
+1. With *Le Golden Gate* and $\tau = 0.3$, the true features *bridge* and *French* are blue, but a few orange false alarms leak through.
+2. Raise $\tau$ to about $0.65$. The false alarms vanish and only the 2 real features stay active.
+3. Raise $\tau$ all the way to $1$. Now the real features shrink too (*French* almost disappears), and the reconstruction error climbs. That is the trade-off.
+4. Switch on **Clamp "bridge" to 3**. The top chart switches to the decoded activation, pushed along the bridge feature's direction.
+</Callout>
+
+Training with $\lambda$ is how a real SAE learns where to sit on that trade-off: dense and accurate, or sparse and readable.
+
+<Callout type="note">
+Modern variants replace the L1 penalty, because it also shrinks the *size* of true activations. **[TopK SAEs](https://arxiv.org/abs/2406.04093)** keep only the $k$ largest features. **[JumpReLU SAEs](https://arxiv.org/abs/2407.14435)** learn a separate threshold for each feature. The [SAE variants lesson](#/learn/frontier/sae-variants) compares them.
+</Callout>
+
+## Interpreting and steering with features
+
+To find out what feature $i$ means, collect the inputs where $f_i$ is largest and look at them. [*Scaling Monosemanticity*](https://transformer-circuits.pub/2024/scaling-monosemanticity/index.html) (Templeton et al., 2024) trained SAEs with up to 34 million features on Claude 3 Sonnet and studied many of them this way. It found features for the Golden Gate Bridge, bugs in code, deception, flattery and many abstract concepts. SAEs trained on [vision models](https://arxiv.org/abs/2502.06755) find features for textures, object parts and whole objects.
+
+Steering with a feature is [activation addition](#/learn/steering/steering-vectors) with a well-chosen vector. **Clamp** feature $i$ to a value $c$ and decode:
+
+<Breakdown
+  tex="\mathbf{x}' = \mathbf{x} + (c - f_i)\,\mathbf{d}_i"
+  parts={[
+    ['f_i', 'the feature’s current strength for this input'],
+    ['c', 'the strength you want it to have'],
+    ['\\mathbf{d}_i', 'the feature’s decoder direction'],
+    ["\\mathbf{x}'", 'the steered activation'],
+  ]}
+/>
+
+This is exactly $\mathbf{h}' = \mathbf{h} + \alpha\mathbf{v}$ with $\mathbf{v} = \mathbf{d}_i$ and $\alpha = c - f_i$. Clamping the Golden Gate Bridge feature produced ["Golden Gate Claude"](https://www.anthropic.com/news/golden-gate-claude), a model that brought up the bridge in most of its replies.
+
+<Callout type="warn">
+An SAE is an approximation. Its reconstruction is never perfect, features can split into near-duplicates or absorb each other, and the labels you give features are your own guesses. Check a feature's meaning by intervening on it, not only by reading its top examples.
+</Callout>
+
+<Callout type="steer">
+In practice, many teams now start a steering project by searching a pretrained SAE for features related to the target behavior. They then clamp the best candidates and measure the effect and the side effects, just as with a difference-of-means vector. Whether SAE features steer better than simple difference-of-means vectors is still being debated. In the [AxBench](https://arxiv.org/abs/2501.17148) benchmark, SAEs did worse than simple baselines.
+</Callout>
+
+## Check yourself
+
+<Question>
+An SAE has $d = 4096$ and an expansion factor of 16. What is $m$, and what is the shape of $W_{\text{dec}}$?
+
+<Answer>
+$m = 16 \times 4096 = 65{,}536$ features. $W_{\text{dec}} \in \mathbb{R}^{4096 \times 65536}$: one 4096-dimensional direction (column) per feature.
+</Answer>
+</Question>
+
+<Question>
+Decoder directions $\mathbf{d}_1 = (1, 0)$ and $\mathbf{d}_2 = (0, 1)$, and $\mathbf{f} = (3, 0)$. What is $\hat{\mathbf{x}}$ (ignoring the bias), and what is $\|\mathbf{f}\|_0$?
+
+<Answer>
+$\hat{\mathbf{x}} = 3\,(1, 0) + 0\,(0, 1) = (3, 0)$. Only one feature is non-zero, so $\|\mathbf{f}\|_0 = 1$.
+</Answer>
+</Question>
+
+<Question>
+What happens if you set $\lambda = 0$?
+
+<Answer>
+There is no reason to be sparse. With $m \gg d$, the SAE can rebuild every activation perfectly using dense mixtures of many features. Those features are no more readable than the original neurons.
+</Answer>
+</Question>
+
+<Question>
+Why might steering with an SAE direction $\mathbf{d}_i$ cause fewer side effects than a difference-of-means vector?
+
+<Answer>
+A difference-of-means vector contains every way the two input sets differ, which can mix several features. An SAE feature was trained to be one sparse, specific concept, so its direction may be more targeted. In practice that does not always hold, so measure it.
+</Answer>
+</Question>
+
+## Try it on a real model
+
+You now have the core math of activation steering. The next two modules take it further: [beyond language models](#/learn/beyond-language/attribution-and-feature-visualization), then the [research frontier](#/learn/frontier/activation-patching). If you want to get hands-on now, here is a path:
+
+1. **Set up.** Install [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens) or [nnsight](https://nnsight.net). Load a small model, cache its activations, and plot $\mathbf{h}^{(\ell)}\cdot\hat{\mathbf{v}}$ across layers for a concept you choose.
+2. **Reproduce a steering vector.** Build a sentiment vector from 20 contrastive pairs, add it at a middle layer, and sweep $\alpha$ and $\ell$. Measure the effect and the KL divergence on unrelated text.
+3. **Reproduce directional ablation.** Find a refusal direction in a small chat model and orthogonalize the weights.
+4. **Explore SAE features** with pretrained SAEs (for example [Gemma Scope](https://arxiv.org/abs/2408.05147) via [SAELens](https://github.com/decoderesearch/SAELens), or [Neuronpedia](https://www.neuronpedia.org)) and try clamping one.
+
+**Reading list, in order:**
+
+- Elhage et al., [*Toy Models of Superposition*](https://transformer-circuits.pub/2022/toy_model/index.html) (2022)
+- Bricken et al., *Towards Monosemanticity* (2023)
+- Templeton et al., *Scaling Monosemanticity* (2024)
+- Turner et al., [*Activation Addition: Steering Language Models Without Optimization*](https://arxiv.org/abs/2308.10248) (2023)
+- Zou et al., [*Representation Engineering: A Top-Down Approach to AI Transparency*](https://arxiv.org/abs/2310.01405) (2023)
+- Rimsky et al., [*Steering Llama 2 via Contrastive Activation Addition*](https://arxiv.org/abs/2312.06681) (2024)
+- Arditi et al., [*Refusal in Language Models Is Mediated by a Single Direction*](https://arxiv.org/abs/2406.11717) (2024)
+
+When a paper loses you, open the [notation index](#/notation), find the symbol, and follow it back to its lesson.

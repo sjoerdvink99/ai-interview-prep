@@ -1,0 +1,158 @@
+import { CheckpointViz } from '../../viz/datacenters/CheckpointViz'
+import { FailureDayViz } from '../../viz/datacenters/FailureDayViz'
+import { FailureViz } from '../../viz/datacenters/FailureViz'
+
+export const meta = {
+  title: 'Failures at scale',
+  summary: 'One GPU fails once in several years. A cluster of 16,000 fails every three hours. See why, and how saving at the right moment keeps the work going.',
+  goals: [
+    'Work out how often a cluster fails from its size and the life of one part',
+    'Describe what failed in a real training run and how often',
+    'Explain what a checkpoint is and why the time between saves matters',
+    'Name ways to lose less time to failures',
+  ],
+  terms: [
+    ['Cluster', 'Many servers that work together as one large computer.', '16,384 GPUs that train one model'],
+    ['Training', 'Letting a model learn from data. All GPUs work on it together.', 'Weeks of work for a large model'],
+    ['MTBF', 'Mean time between failures. The average time from one failure to the next.', '3 hours for a cluster of 16,384 GPUs'],
+    ['Checkpoint', 'A saved copy of the model during training.', 'A save point in a game'],
+    ['Goodput', 'The share of time that goes to work you keep.', '90% means that 10% was lost'],
+    ['Hot spare', 'A server that stands ready to replace a broken one.', 'A spare tire that is already warm'],
+    ['Silent error', 'A fault that gives a wrong number without stopping anything.', 'A chip that sometimes adds wrongly'],
+  ],
+  notation: [
+    ['T_{\\text{best}} = \\sqrt{2 \\times S \\times M}', 'T best equals the square root of 2 times S times M', 'The time between saves that wastes the least'],
+    ['S', 'S', 'Minutes that the job stands still for one save'],
+    ['M', 'M', 'Average minutes between two failures of the cluster'],
+  ],
+}
+
+You buy the best chips there are. Each one runs for almost six years before it fails. You put 16,384 of them to work on one job, and the job stops eight times a day. Did you get a bad batch?
+
+## The idea in plain words
+
+No. Think of light bulbs. If one bulb lasts five years on average, you rarely change it. A building with 20,000 of those bulbs has one burning out about every two hours. The bulbs are just as good. There are simply more of them.
+
+Now imagine that the whole building goes dark when one bulb fails. That is what AI **training** is like. Training means that a model learns from data. All GPUs of the **cluster**, a group of servers that works as one computer, do it in step. If one stops, all of them wait.
+
+<FailureDayViz />
+
+<Callout type="try">
+
+1. Pick 1 GPU. It fails once in 5.8 years, so today nothing happens.
+2. Pick 1,000 GPUs. The job stops about every two days.
+3. Pick 16,384. Now there are seven or eight stops a day.
+4. Pick 100,000. The job stops every 30 minutes.
+
+</Callout>
+
+The rule is a simple division. Take the time between failures of one GPU and divide it by the number of GPUs. Engineers call that time **MTBF**, short for mean time between failures. Twice as many GPUs means twice as many failures.
+
+## A real training run
+
+Meta trained its Llama 3 model on 16,384 GPUs and [published what went wrong](https://arxiv.org/abs/2407.21783). In 54 days the job stopped 466 times. 47 of those stops were planned, and 419 were not. About 78% of the unplanned ones came from hardware, or were suspected to. Problems with GPUs and their memory were the largest group.
+
+<Callout type="example">
+
+How reliable was one GPU in that run?
+
+- **The cluster.** 54 days × 24 hours / 419 stops ≈ **3.1 hours** between failures.
+- **One GPU**, with its share of cables and servers. 3.1 × 16,384 ≈ 51,000 hours, or about **5.8 years**.
+- **A cluster of 100,000** of the same GPUs. 51,000 / 100,000 ≈ 0.5 hours. It would stop about every **30 minutes**.
+
+</Callout>
+
+## Save your work
+
+Without a saved copy, every failure would send the job back to day one. So the job saves a copy of the model again and again. Such a copy is a **checkpoint**, like a save point in a game.
+
+<CheckpointViz />
+
+## How often should you save?
+
+There are two ways to get this wrong. If you save too often, the cluster spends its time on saving. If you save too rarely, each failure destroys hours of work. The best choice lies in between.
+
+A short formula finds it. It comes from [Young (1974)](https://doi.org/10.1145/361147.361115), and [Daly (2006)](https://doi.org/10.1016/j.future.2004.11.016) made it more exact. Multiply the minutes one save takes by the minutes between failures, double it, and take the square root:
+
+$$
+T_{\text{best}} = \sqrt{2 \times S \times M}
+$$
+
+$S$ is the time one save takes and $M$ is the time between failures. For the Llama 3 cluster $M$ is about 186 minutes. If one save stops the work for half a minute, the best time is √(2 × 0.5 × 186) ≈ 14 minutes.
+
+What is left over is called **goodput**, the share of time that goes to work you keep. Here it is about 90%. About 3.7% is lost to saving, 3.7% to work done twice and 2.7% to restarts of 5 minutes. Meta also reported more than 90%.
+
+<FailureViz />
+
+<Callout type="try">
+
+1. Start with 60 minutes between saves. About 80% of the time is useful.
+2. Move it to 14 minutes, next to the dashed line. Now it is about 90%. Then move it to 2 minutes. It drops to about 72%, because saving eats the time.
+3. Pick 100,000 GPUs. Even at the best time only about 65% is useful.
+4. Keep 100,000 and make a save take 0.1 minutes and a restart 1 minute. The best value climbs back to about 89%.
+
+</Callout>
+
+Fast saving matters a lot. If each save stopped the Llama 3 cluster for 10 minutes, about 35% of all time would be wasted, even with the best choice.
+
+## How to lose less time
+
+- **Save in the background.** Copy the model quickly to nearby memory and let the GPUs go on. Write it to storage meanwhile.
+- **Notice failures fast.** Automatic checks find a stuck GPU in seconds.
+- **Keep hot spares.** A **hot spare** is a server that stands ready, so nobody has to wait for a repair.
+- **Test new parts hard.** Many parts fail in their first weeks. It is better to find them before they join the cluster.
+- **Watch for silent errors.** A **silent error** gives a wrong number without any alarm. These are the hardest to find. [Engineers at Facebook](https://arxiv.org/abs/2102.11245) described in 2021 how processors in its data centers made such errors.
+
+Other work suffers less. A server that answers chat messages can fail alone, and another one takes over. [Counting the nines](#/learn/reliability/counting-the-nines) shows how that works.
+
+<Callout type="warn">
+
+**Thinking that a cluster fails often because its parts are bad.** Buying better GPUs helps a little. If each GPU lasted twice as long, a cluster of twice the size would still fail just as often. Large systems must expect failures and recover fast.
+
+</Callout>
+
+<Callout type="field">
+
+In the Llama 3 run the software handled almost every failure by itself. Meta writes that a lot of work by hand was needed [only three times](https://arxiv.org/abs/2407.21783) in those 54 days, although the job stopped more than 400 times.
+
+</Callout>
+
+<Callout type="plain">
+
+One GPU rarely fails, but a cluster of thousands fails every few hours, and a training job stops when any part does. So the job saves its work at the right rhythm. Fast saves and fast restarts keep a large cluster useful.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A part fails once in 10 years. How often does a cluster of 50,000 of these parts have a failure?
+
+<Answer>
+10 × 8,760 hours / 50,000 ≈ 1.75 hours, so about every hour and three quarters.
+</Answer>
+</Question>
+
+<Question>
+A cluster fails every 2 hours and one save takes 1 minute. What is the best time between saves?
+
+<Answer>
+√(2 × 1 × 120) ≈ 15.5 minutes. Saving and redoing work then each waste about 6.5%, so about 13% together, without the restarts.
+</Answer>
+</Question>
+
+<Question>
+What goes wrong if you save every minute, and what goes wrong if you save once a day?
+
+<Answer>
+Every minute, the cluster spends much of its time on saving. Once a day, a failure can destroy up to a day of work. With a failure every three hours, the job would never finish a day.
+</Answer>
+</Question>
+
+<Question>
+Why does a cluster that is twice as large need faster saves and restarts, even with equally good GPUs?
+
+<Answer>
+It fails twice as often. There are twice as many restarts, and more work is lost. Without faster recovery, a larger share of the time is wasted.
+</Answer>
+</Question>

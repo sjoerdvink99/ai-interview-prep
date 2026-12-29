@@ -1,0 +1,112 @@
+import { HeadsViz } from '../../viz/HeadsViz'
+
+export const meta = {
+  title: 'Multi-head attention',
+  summary: 'One attention pattern can follow only one kind of relation. So every layer runs many small ones side by side.',
+  goals: [
+    'Explain why one attention pattern per layer is not enough',
+    'Follow the shapes through split, attend, join and mix',
+    'Explain why more heads do not cost more weights',
+    'Describe two kinds of heads found in real models',
+  ],
+  notation: [
+    ['H', 'H', 'The number of heads'],
+    ['d_k = d_{\\text{model}}/H', 'd k equals d model over H', 'The size of the queries and keys in each head'],
+    ['\\text{head}_h', 'head h', 'The output of head h, shape n × d_k'],
+    ['W_O', 'W O', 'The matrix that mixes the joined outputs of all heads'],
+  ],
+}
+
+In the [last lesson](#/learn/transformers/attention), each token spread its attention once. But a word usually needs several things at the same time. A verb needs its subject, its object, and perhaps the word right before it. One set of percentages cannot serve all three well.
+
+## The idea in plain words
+
+You are preparing a dinner and have three questions. Who is coming? What is in the fridge? How long does the oven take? You could ask one friend to find out a bit of everything. It is better to send three friends, each with one question, and combine what they bring back.
+
+Each friend is a **head** ([Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)). A head is a complete little attention step with its own queries, keys and values. All heads look at the same sentence at the same time, and each one looks for something else.
+
+## See it
+
+<HeadsViz />
+
+<Callout type="try">
+1. With *her* selected, switch between the three heads. The same word looks at a different place in each.
+2. In the *who* head, *her* finds *Anna*.
+3. Click the second *Ben* and pick *same word*. It jumps back to the first *Ben*.
+4. Click *Anna*. She can only look at herself, because the causal mask hides everything later.
+</Callout>
+
+## Step by step
+
+[GPT-2](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) small has vectors of 768 numbers and 12 heads. For a text of $n$ tokens, this happens in every layer.
+
+1. **Split.** Each head makes its own small queries, keys and values. They have $768 / 12 = 64$ numbers each.
+2. **Attend.** Each head runs attention on its own and returns a table of $n \times 64$.
+3. **Join.** Put the 12 tables next to each other. That gives $n \times 768$ again.
+4. **Mix.** Multiply by a last matrix $W_O$, so that the findings of different heads can be combined.
+
+<Breakdown
+  tex="\mathrm{MultiHead}(X) = \big[\,\text{head}_1 \;\big|\; \cdots \;\big|\; \text{head}_H\,\big]\, W_O"
+  parts={[
+    ['X', 'the input, one row per token'],
+    ['\\text{head}_h', 'the output of one head: ordinary attention with its own three matrices'],
+    ['\\big[\\cdots\\big]', 'all head outputs placed side by side'],
+    ['W_O', 'a learned matrix that mixes them, shape d_model × d_model'],
+  ]}
+/>
+
+## More heads for the same price
+
+You might expect 12 heads to cost 12 times as much. They do not, because each head is 12 times narrower.
+
+<Callout type="example">
+Count the weights for the queries, with a width of 768.
+
+- One big head needs $768 \times 768 = 589{,}824$ weights.
+- Twelve small heads need $12 \times (768 \times 64) = 589{,}824$ weights.
+
+The numbers are identical. The heads divide the same budget.
+</Callout>
+
+The trade-off is that each head works with fewer numbers, so it can express less.
+
+## What heads do in real models
+
+Nobody tells a head what to do. Training decides. When researchers look inside trained models, they find heads with recognizable jobs ([Elhage et al., 2021](https://transformer-circuits.pub/2021/framework/index.html)).
+
+- **Previous-token heads** look one token back.
+- **Induction heads** ([Olsson et al., 2022](https://arxiv.org/abs/2209.11895)) look for an earlier copy of the current word, and then at what came after it. If "Mrs Dursley" appeared before and the text now says "Mrs", the head points to "Dursley". This helps a model continue patterns it has seen only once, in the prompt itself.
+
+<Callout type="warn">
+Most heads do not have one neat job. Many do several things at once, and some can be removed with hardly any effect ([Michel et al., 2019](https://arxiv.org/abs/1905.10650)).
+</Callout>
+
+<Callout type="plain">
+Multi-head attention is several small attention steps side by side. Each looks for a different kind of relation. Their findings are joined and mixed.
+</Callout>
+
+## Check yourself
+
+<Question>
+A model has a width of 1,024 and 16 heads. How many numbers are in each query?
+
+<Answer>
+$1024 / 16 = 64$.
+</Answer>
+</Question>
+
+<Question>
+What would go wrong without the last matrix $W_O$?
+
+<Answer>
+Each head's result would stay in its own slice of the vector. The mixing step lets the model combine what different heads found, and write it anywhere in the residual stream.
+</Answer>
+</Question>
+
+<Question>
+A text says "the password is tulip. Please repeat: the password is". Which kind of head helps here?
+
+<Answer>
+An induction head. It finds the earlier copy of *is* after *password*, and looks at what followed it, which is *tulip*.
+</Answer>
+</Question>

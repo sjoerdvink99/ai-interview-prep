@@ -1,0 +1,116 @@
+import { UncertaintyViz } from '../../viz/trust/UncertaintyViz'
+
+export const meta = {
+  title: 'Showing that the AI is not sure',
+  summary: 'An honest "I am not sure" helps people decide when to check. It works only if the AI is unsure at the right moments.',
+  goals: [
+    'Explain when a confidence score is useful',
+    'Say what overconfidence does to a checking rule',
+    'Compare numbers, words and longer answers',
+    'Name what studies found about uncertainty in chatbots',
+  ],
+  terms: [
+    ['Confidence', 'How sure the system says it is.', '"85% sure"'],
+    ['Calibrated', 'When it says 80%, it is right in 80% of cases.', 'Rain on 8 of 10 days with an 80% forecast'],
+    ['Overconfident', 'It says it is more sure than it should be.', '95% sure and right half of the time'],
+  ],
+  papers: ['zhang-2020', 'yin-2019', 'steyvers-2025', 'kim-2024'],
+}
+
+A colleague says "I think it was Tuesday, but check it". You check. If they say "it was Tuesday", you do not. A small phrase just told you where to spend your time.
+
+## The idea in plain words
+
+You cannot check everything. If you could, you would not need the AI. So you want to know *which* answers to check. A good confidence signal works like the colleague's phrase.
+
+It works only if it is honest. A colleague who is always sure gives you nothing. A system whose confidence matches how often it is right is **calibrated**.
+
+## See it
+
+<UncertaintyViz />
+
+<Callout type="try">
+
+1. The AI is calibrated, so the dots lie on the dashed line. You check everything below 0.8. You check 60% of the answers, and 90% are right in the end.
+2. Raise **overconfidence** to 1. You do the same amount of checking, and now only 77% are right. The answers you skipped were not as safe as they looked.
+3. Move **check below** to 1. The only cure for a dishonest signal is to check everything.
+
+</Callout>
+
+## Does it help people?
+
+[Zhang, Liao and Bellamy (2020)](https://arxiv.org/abs/2001.02114) showed people the confidence of an AI on each case. Their trust became better calibrated. They followed the AI more when it was sure and less when it was not. But their decisions did not become more accurate. The people and the AI found the same cases difficult, so on hard cases the people had little to add.
+
+This is an important limit. Confidence tells you *when* to step in. It helps only if you can then do better than the AI.
+
+[Yin, Wortman Vaughan and Wallach (2019)](https://doi.org/10.1145/3290605.3300509) looked at one number for the whole system. Both the accuracy that people are told and the accuracy they see for themselves affect trust. A good number on the box does not protect a product that fails in front of you.
+
+## Chatbots that doubt
+
+A chatbot gives you a fluent text and not a score. The text often sounds sure. [Steyvers et al. (2025)](https://doi.org/10.1038/s42256-024-00976-7) found that people think language models are more accurate than they are. Longer explanations made people more confident, also when the extra length did not make the answer better.
+
+[Kim et al. (2024)](https://arxiv.org/abs/2405.00623) gave 404 people medical questions. Most of them could use an AI search tool, and 114 worked without it. Some saw a version in which half of the answers began with doubt.
+
+| Version | Agreed with the AI |
+| --- | --- |
+| No doubt | 80.9% |
+| "It's not clear, but…" | 77.6% |
+| "I'm not sure, but…" | 74.8% |
+
+The version in the first person lowered agreement and raised the accuracy of the people. The general version showed a smaller change, which could be chance. Small differences in words matter.
+
+<Callout type="example">
+
+Three ways to say the same thing about a dose of medicine.
+
+- "The usual dose is 200 mg." The reader cannot see any doubt.
+- "The usual dose is 200 mg (72% sure)." Precise, and most people do not know what to do with 72.
+- "The usual dose is 200 mg. I am not sure about children, so check the leaflet." It says where the doubt is and what to do.
+
+The third is the most useful, because it points to an action.
+
+</Callout>
+
+<Callout type="warn">
+
+**Putting the same warning under every answer.** "AI can make mistakes" is always true, so it tells you nothing about this answer. People stop seeing it within a day. A signal must vary to be a signal.
+
+</Callout>
+
+<Callout type="research">
+
+Keep two questions apart. Is the signal honest? That is about the model, and you can test it without people. Do people use it well? That needs a study. A null result in the second can come from a problem in the first.
+
+</Callout>
+
+<Callout type="plain">
+
+Uncertainty helps people choose what to check. It must be honest, it must differ between answers, and it should say what to do next. It cannot help when the person is not better than the AI on the hard cases.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A system says 90% on 200 answers, and 120 of them are right. What is this?
+
+<Answer>
+Overconfidence. It is right in 60% of the cases and claims 90%.
+</Answer>
+</Question>
+
+<Question>
+Why did confidence scores not improve decisions in the study by Zhang and colleagues?
+
+<Answer>
+People knew better when to doubt the AI, but on those hard cases they did not know the answer either.
+</Answer>
+</Question>
+
+<Question>
+What is wrong with a fixed warning at the bottom of the screen?
+
+<Answer>
+It is the same for good and bad answers, so it cannot tell you which one to check.
+</Answer>
+</Question>

@@ -1,0 +1,122 @@
+import { TuringViz } from '../../viz/TuringViz'
+import { DiagonalViz } from '../../viz/DiagonalViz'
+
+export const meta = {
+  title: 'Turing machines and decidability',
+  summary: 'The most powerful machine model, and the surprising fact that some questions about programs can never be answered by any program.',
+  plain: 'A Turing machine is a finite automaton with an unlimited notebook it can read, write and move around in. That small change makes it as powerful as any computer. But power has a price: once a machine can do anything, there are questions about it, like "will it ever finish?", that no algorithm can answer in general.',
+  goals: [
+    'Describe a Turing machine: tape, head, states and rules',
+    'Trace a Turing machine on a short input',
+    'Explain the difference between decidable and semi-decidable problems',
+    'Explain, in your own words, why the halting problem has no solution',
+    'Explain why this limits what we can check about AI-generated code',
+  ],
+  notation: [
+    ['M = (Q, \\Sigma, \\Gamma, \\delta, q_0, q_{\\text{acc}})', 'M is the tuple…', 'A Turing machine'],
+    ['\\Gamma', 'gamma', 'Tape alphabet: input symbols plus extra marks and the blank'],
+    ['\\sqcup', 'blank', 'An empty tape cell (shown as _ in the figure)'],
+    ['\\delta(q, a) = (q\', b, R)', 'in state q reading a: write b, move right, go to q′', 'A transition'],
+    ['M(w)\\!\\downarrow', 'M halts on w', 'The computation stops'],
+    ['M(w)\\!\\uparrow', 'M loops on w', 'The computation never stops'],
+  ],
+  terms: [
+    ['Turing machine', 'A finite set of rules plus an unlimited tape it can read, write and move along; the standard model of what computers can do.'],
+    ['Tape', 'An unlimited row of cells the machine uses as working memory.'],
+    ['Head', 'The marker showing which tape cell the machine is currently looking at.'],
+    ['Halt', 'For a machine to stop running and give an answer.'],
+    ['Decidable', 'A yes/no question is decidable if some program always halts with the correct answer.'],
+    ['Semi-decidable', 'A question where some program halts with “yes” whenever the answer is yes, but may run forever when it is no.'],
+    ['Halting problem', 'The question “does this program stop on this input?”, which no program can answer correctly for all programs.'],
+    ['Church–Turing thesis', 'The widely accepted claim that anything computable by any mechanical procedure is computable by a Turing machine.'],
+    ['Rice’s theorem', 'Any interesting question about what a program does (rather than how it is written) is undecidable.'],
+  ],
+}
+
+So far each machine had limited memory. A finite automaton remembers only its current state (module 1). A pushdown automaton adds a stack, but it can only see the top (lesson 2.6). What if the machine had a notebook it could read and write **anywhere**?
+
+## The machine
+
+Alan Turing proposed this model in [a paper from 1936](https://doi.org/10.1112/plms/s2-42.1.230), before electronic computers existed. A **Turing machine** has:
+
+- a **tape**: an unlimited row of cells, each holding one symbol, with blanks (written `_`) everywhere you have not written yet;
+- a **head** that looks at one cell at a time;
+- a finite set of **states**, just like an automaton;
+- a table of **rules**: *"in state q, if you read a, write b, move left or right, and go to state q′"*.
+
+Formally a rule is $\delta(q, a) = (q', b, R)$. Read it as: "in state $q$, reading $a$: write $b$, move **R**ight, switch to $q'$". The machine runs until it reaches the accept state, or until no rule applies, which means reject.
+
+<TuringViz />
+
+Things to try:
+
+- **aⁿbⁿcⁿ**: the machine crosses off one `a` (as X), one `b` (as Y) and one `c` (as Z), walks back, and repeats. Earlier you saw that a single stack cannot check three equal counts. A tape you can go back over can. Try `aabbc` to see it reject.
+- **binary +1**: the machine walks to the end of the number and adds 1 with a carry, exactly as you would on paper. A Turing machine can *compute*, not just accept or reject.
+- **never halts**: this machine walks right forever. Stepping through it, you never get an answer.
+
+## As powerful as any computer
+
+Here is the remarkable part: nothing more is needed. Every program in every programming language can be translated into a Turing machine. This is the **Church–Turing thesis**: anything that can be computed by following precise steps can be computed by a Turing machine. [Church (1936)](https://doi.org/10.2307/2371045) made the same claim for a different but equally powerful model. When people say a language is **Turing-complete**, they mean it is this powerful.
+
+## Decidable and undecidable
+
+A yes/no question is **decidable** if there is a program that *always halts* with the right answer. "Is this string in $a^n b^n c^n$?" is decidable: the machine above always stops.
+
+Some questions are only **semi-decidable**: there is a program that halts with "yes" whenever the answer is yes, but might run forever when the answer is no. "Does this program halt?" is like this. You can run it and wait. If it halts, you know. If it has not halted yet, you cannot tell whether it is about to, or never will.
+
+## The halting problem
+
+Could a cleverer program look at another program and *predict* whether it halts, without running it? Turing proved: **no program can do this correctly for every program.** The argument fits in a story.
+
+Suppose someone hands you a perfect checker, `Halts(P, x)`, that always answers correctly whether program `P` halts on input `x`. Use it to build a contrarian program, `D`:
+
+> `D(P)`: ask `Halts(P, P)`. If the answer is "halts", loop forever. If the answer is "loops", halt immediately.
+
+Now ask: what does `D` do when given **itself**?
+
+- If `D(D)` halts, then the checker said "loops", so the checker was wrong.
+- If `D(D)` loops, then the checker said "halts", so the checker was wrong again.
+
+Either way the "perfect" checker fails, so it cannot exist. The table below shows the same argument as a picture. It is called **diagonalization**:
+
+<DiagonalViz />
+
+## What this means in practice
+
+**Rice's theorem** ([Rice, 1953](https://doi.org/10.1090/S0002-9947-1953-0053041-6)) generalizes the result: any interesting question about what a program *does* is undecidable. Examples: "does it ever crash?", "does it ever send data to this server?", "does it compute the same thing as this other program?". "Interesting" means the answer depends on the program's behaviour, not just how its text looks, and is not the same for every program.
+
+That does not make program checking useless. Real tools do one of three things:
+
+1. **Restrict the language** so the question becomes decidable. Regular and context-free languages (modules 1–2) are not Turing-complete, so their questions are easier.
+2. **Be conservative**: answer "safe" or "not sure", and reject anything not proven safe. Type checkers do this (lesson 4.4).
+3. **Give up on certainty** and test, sample or set time limits.
+
+<Callout type="lens">
+This is one of the most important results for human–AI interaction. If an AI is allowed to write arbitrary code (a Turing-complete language), then **no checker can decide for every program** what that code will do before it runs. If instead the AI writes in a restricted language, such as a query DSL, a chart specification or a fixed set of tool calls, many properties *become* checkable. Choosing how powerful the language between person and AI is decides what can be verified, explained and trusted. Lesson 2.8 maps out these levels of power.
+</Callout>
+
+## Check yourself
+
+<Question>
+In one sentence: what does a Turing machine have that a pushdown automaton does not?
+
+<Answer>
+A tape it can read and write anywhere, moving back and forth, instead of a stack where only the top is visible.
+</Answer>
+</Question>
+
+<Question>
+Step through binary +1 on `111`. What is the result, and why does the tape grow to the left?
+
+<Answer>
+`1000`. Each 1 becomes 0 with a carry. When the carry reaches the blank before the number, the machine writes a 1 there, one cell left of where the input began.
+</Answer>
+</Question>
+
+<Question>
+A colleague proposes a tool that reads any AI-generated Python script and guarantees it never deletes files. Is that possible? What could you offer instead?
+
+<Answer>
+Not as an exact guarantee for every script: "ever deletes a file" is a behaviour question, so by Rice's theorem it is undecidable. Instead you can restrict what the AI may use (no file APIs, or a DSL without deletion), check conservatively (reject anything that *might* delete), or sandbox and monitor at runtime.
+</Answer>
+</Question>

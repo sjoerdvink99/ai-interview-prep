@@ -1,0 +1,116 @@
+import { ContributionViz } from '../../viz/research/ContributionViz'
+
+export const meta = {
+  title: 'What counts as a contribution?',
+  summary: 'A paper can offer a finding, a system, a method or an argument. Each is judged by its own rules, so know which one you are writing.',
+  goals: [
+    'Name seven kinds of research contributions',
+    'Say how each one is judged',
+    'State the contribution of a paper in one sentence',
+    'Find where your own work fits in the field',
+  ],
+  terms: [
+    ['Contribution', 'What the field has after your paper that it did not have before.', 'A new way to measure trust'],
+    ['Artifact', 'Something new that you built.', 'A writing tool'],
+    ['Empirical', 'Based on observing or measuring the world.', 'A study with 100 people'],
+  ],
+  papers: ['wobbrock-2016', 'ziems-2026'],
+}
+
+"What is the contribution?" is the question that ends many paper drafts. The author talks for ten minutes about what they *did*. The reader wanted to know what they now *have*.
+
+## The idea in plain words
+
+You bring something to a dinner with friends. It can be food, a game or a good story. All are welcome. But if you bring a story, nobody asks how it tastes.
+
+Research works in the same way. A paper brings something to the field. The way you judge it depends on what it is. Trouble starts when a story is judged as food.
+
+## Seven kinds
+
+[Wobbrock and Kientz (2016)](https://doi.org/10.1145/2907069) describe seven kinds of contributions in human-computer interaction.
+
+<ContributionViz />
+
+<Callout type="try">
+
+1. Click through the seven kinds, and read the line **Reviewers ask**. The questions are very different.
+2. Take the last paper you read. Which kind is it? If two fit, which one would be missed more?
+3. Do the same for the paper you want to write.
+
+</Callout>
+
+## One paper, one main thing
+
+Many papers mix kinds. A typical one builds a system and tests it with people. Then you must choose which one is the main point.
+
+- If the **system** is the point, show what it makes possible. The study is support.
+- If the **finding** is the point, the system is only a tool to create the conditions. Then the study must be strong, with a fair comparison.
+
+A paper that claims both and does each one halfway gets criticized from both sides.
+
+<Callout type="example">
+
+The same project, written in two ways.
+
+- **As an artifact.** "We present a tool in which people and AI edit a chart through a shared language. It lets people check each suggestion in one glance."
+- **As an empirical paper.** "People find twice as many wrong AI suggestions when they see the change in a small language and not only in the picture."
+
+The second sentence promises a number. It needs an experiment that can support it.
+
+</Callout>
+
+## Where the field works today
+
+[Ziems et al. (2026)](https://arxiv.org/abs/2605.06901) give a recent map for language models. They argue that human concerns belong in every stage and not only at the end. You can use the stages to find your place.
+
+| Stage | A question about people |
+| --- | --- |
+| Design | Which problem of which people? |
+| Data | Whose words and labels are in it? |
+| Training | Whose preferences does it learn? |
+| Evaluation | Does it help people, and not only on a benchmark? |
+| Use | What happens over months, and who is harmed? |
+
+<Callout type="warn">
+
+**Listing activities as contributions.** "We ran a study with 20 people" is something you did. "We show that people stop checking after five minutes" is something the field gets. Write the second.
+
+</Callout>
+
+<Callout type="research">
+
+Before you start a project, write its contribution in one sentence, and name the kind. Then ask what evidence a skeptical reader would want for *this kind*. That list is your plan. It is much cheaper to change now than after the study.
+
+</Callout>
+
+<Callout type="plain">
+
+Say what the field has after your paper. Name the kind of contribution, make one the main point, and give the evidence that this kind needs.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+"We interviewed 15 teachers." Why is this not a contribution yet?
+
+<Answer>
+It is an activity. The contribution is what we now know about teachers that we did not know before.
+</Answer>
+</Question>
+
+<Question>
+You publish a new scale to measure reliance on AI. Which kind is this, and what will reviewers ask?
+
+<Answer>
+A method. They ask whether it works, whether others can use it, and what is better than with older scales.
+</Answer>
+</Question>
+
+<Question>
+Your paper has a system and a small study. How do you choose the main point?
+
+<Answer>
+Ask what the field would miss more. If it is the system, show what it makes possible. If it is the finding, make the study strong enough to carry it.
+</Answer>
+</Question>

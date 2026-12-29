@@ -1,0 +1,132 @@
+import { DeveloperCheckerViz } from '../../viz/us/DeveloperCheckerViz'
+
+export const meta = {
+  title: 'Frontier model laws',
+  summary:
+    'With no federal law, two states wrote the first US rules for the most capable models. California’s SB 1047 was vetoed in 2024; its transparency-focused successor, SB 53, has applied since January 2026, and New York’s RAISE Act follows in 2027. What they require, who they cover, and how they compare with the EU’s rules for general-purpose models.',
+  goals: [
+    'Explain why California’s SB 1047 was vetoed and how SB 53 differs from it',
+    'Decide, from training compute and revenue, whether a developer is a frontier or large frontier developer under SB 53',
+    'List SB 53’s duties: frameworks, transparency reports, incident reporting and whistleblower protection',
+    'Describe how New York’s RAISE Act was aligned with SB 53 and where it differs',
+    'Compare the state laws with the EU AI Act’s duties for general-purpose models',
+  ],
+  terms: [
+    ['Frontier model (SB 53)', 'A foundation model trained with more than 10^26 integer or floating-point operations, counting later fine-tuning and other modifications', 'A 2025–26 flagship model from a major lab'],
+    ['Large frontier developer', 'A frontier developer that, with its affiliates, had more than $500 million in annual gross revenue in the previous year', 'Bears most of SB 53’s and RAISE’s duties'],
+    ['Catastrophic risk (SB 53)', 'A foreseeable, material risk that a frontier model contributes to more than 50 deaths or serious injuries, or over $1 billion in damage, in one incident', 'Expert-level help with a biological weapon; a cyberattack with no meaningful human oversight'],
+    ['Frontier AI framework', 'A developer’s published document on how it assesses and manages catastrophic risk, required for large frontier developers', 'Similar to the frontier safety frameworks labs already publish'],
+    ['Critical safety incident', 'A frontier-model event that must be reported to the state, such as weight theft or loss of control that causes death or injury, harm from a catastrophic risk, or a model deceiving its developer in a way that raises that risk', 'Reported to Cal OES within 15 days'],
+    ['Chapter amendment', 'In New York, a bill passed after a law is signed to change it, usually as agreed between the governor and legislature', 'S8828 (March 2026) aligned RAISE with SB 53'],
+    ['Cal OES', 'California’s Office of Emergency Services, which receives frontier-model incident reports', 'Publishes anonymised annual summaries from 2027'],
+  ],
+}
+
+Frontier AI is built mostly in California, and the first serious attempts to regulate it in the US happened there, not in Washington. After a high-profile veto in 2024, California passed a narrower law in 2025, and New York followed with a law deliberately aligned with it. These two state laws, not a federal one, are what frontier developers in the US must comply with as of late 2026, alongside the EU’s rules for anything they offer in Europe.
+
+## The idea in plain words
+
+Imagine requiring the few companies that build the most powerful engines to publish their safety manual, tell the public what each new engine is for and how they tested it, report serious accidents to the fire brigade within days, and not punish engineers who raise alarms. You are not telling them how to build engines or making them get a licence. That is the shape of the US frontier laws: **transparency and reporting, not approval**. They pick out the companies with two numbers, training compute and revenue.
+
+## SB 1047: the bill that was vetoed
+
+California’s [SB 1047](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240SB1047) (2024) covered models trained with more than $10^{26}$ operations and costing more than \$100 million. It would have required developers to take reasonable care to avoid critical harms, keep the ability to fully shut a model down, follow a safety and security protocol and, from 2026, undergo third-party audits, with the Attorney General able to sue. It passed the legislature and split the field: many AI safety researchers backed it; many companies, investors and some members of Congress opposed it, arguing that liability for misuse would chill open models and start-ups.
+
+Governor Newsom [vetoed it](https://www.gov.ca.gov/wp-content/uploads/2024/09/SB-1047-Veto-Message.pdf) in September 2024. He argued that a compute and cost threshold targets model size rather than risky deployments, so it could miss dangerous smaller models while burdening large ones, and he asked a group of experts to propose an evidence-based approach. [Their report](https://arxiv.org/abs/2506.17303) (June 2025) recommended transparency, third-party verification and incident reporting, and shaped the next bill.
+
+## SB 53: the Transparency in Frontier AI Act
+
+[SB 53](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB53) was signed on 29 September 2025 and has applied since **1 January 2026**. It has two tiers:
+
+| duty | frontier developer (over $10^{26}$) | large frontier developer (also over \$500M revenue) |
+| --- | --- | --- |
+| transparency report when releasing a new or substantially modified frontier model | yes: basic facts, intended uses, restrictions | yes, plus summaries of catastrophic-risk assessments and third-party evaluations |
+| publish a **frontier AI framework** (risk thresholds, mitigations, third-party assessment, weight security, incident response, governance), reviewed yearly | no | yes |
+| report **critical safety incidents** to Cal OES: within 15 days, or within 24 hours to an appropriate authority if there is imminent risk of death or serious injury | yes | yes |
+| send Cal OES summaries of catastrophic-risk assessments, including from internal use | no | yes, regularly |
+| **whistleblower protection** for employees who report catastrophic risks or violations | yes | yes, plus an anonymous internal channel |
+
+False or misleading statements about catastrophic risk or compliance are also prohibited. The Attorney General enforces the law against large frontier developers, with civil penalties of up to **\$1 million per violation**. SB 53 also sets up a consortium to design **CalCompute**, a public computing cluster, and asks the state to recommend updates to its definitions each year as technology changes.
+
+What is missing is as telling as what is there: no liability standard, no kill-switch requirement, no mandatory third-party audit and no approval before release. The law makes companies say what they do and report when things go wrong; it does not tell them what to do.
+
+## New York’s RAISE Act
+
+New York’s [**Responsible AI Safety and Education (RAISE) Act**](https://www.nysenate.gov/legislation/bills/2025/S6953/amendment/B) passed in June 2025 with stricter terms than SB 53. Governor Hochul signed it on 19 December 2025 on condition that it be amended, and the **chapter amendment** ([S8828](https://www.nysenate.gov/legislation/bills/2025/S8828)), signed on 27 March 2026, rewrote it to track California closely: the same compute and \$500 million revenue thresholds and a **frontier AI framework** in place of the original safety protocol. As in California, transparency reports at release and incident reports are due from every frontier developer, and the framework only from large ones. The differences that remain:
+
+- **faster incident reporting:** 72 hours after the developer determines, or has good reason to believe, that an incident occurred, instead of 15 days;
+- **a regulator, not just a prosecutor:** a new office in the **Department of Financial Services** oversees large frontier developers, which must file a disclosure statement and pay a share of the office’s costs; the Attorney General brings penalty actions;
+- **higher penalties for repeat violations:** up to \$1 million for a first violation and \$3 million for each later one, again only for large frontier developers;
+- **no separate whistleblower section**, unlike SB 53.
+
+It takes effect on **1 January 2027**.
+
+## Compared with the EU
+
+| | California SB 53 | New York RAISE | [EU AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) (general-purpose models) |
+| --- | --- | --- | --- |
+| who | over $10^{26}$; most duties above \$500M revenue | same thresholds | every general-purpose model; extra duties above $10^{25}$ FLOP |
+| core duty | publish framework and reports | publish framework, file with DFS | documentation for all; evaluate and mitigate systemic risks |
+| incidents | Cal OES, 15 days or 24 hours | 72 hours | AI Office, without undue delay |
+| regulator | Attorney General, Cal OES | DFS office, Attorney General | European AI Office |
+| penalties | up to \$1M per violation | up to \$1M, then \$3M for each later violation | up to 3% of turnover or €15M |
+| since | 1 Jan 2026 | 1 Jan 2027 | Aug 2025, enforced from Aug 2026 |
+
+The [EU general-purpose models lesson](#/learn/eu/general-purpose-models) covers the EU side in detail. In practice the same few companies are covered everywhere, and many reuse one framework, built on their existing [frontier safety frameworks](#/learn/frameworks/frontier-safety-frameworks), for all three.
+
+## See it
+
+<DeveloperCheckerViz />
+
+<Callout type="try">
+1. Start at the default (about $3 \times 10^{25}$ operations, \$300M revenue): EU systemic-risk duties apply, but neither state law does.
+2. Push compute past $10^{26}$. California and New York now treat you as a frontier developer, with transparency reports and incident reporting. The duty to publish a framework still waits for the revenue test.
+3. Raise revenue above \$500M. Both states now require a published framework. Lower compute again to see that revenue alone triggers nothing.
+4. Set compute to $10^{24}$ and tick open-source: in the EU you still owe a copyright policy and a training-data summary, in both states nothing.
+</Callout>
+
+<Callout type="plain">
+California’s SB 53 and New York’s RAISE Act cover developers that train models with more than 10^26 operations, with most duties for those with more than \$500 million in revenue. They must publish how they manage catastrophic risks, publish transparency reports for new models, and report serious safety incidents quickly: 15 days in California, 72 hours in New York. California also protects whistleblowers. Neither state approves models before release. The EU covers far more models and asks for more testing and risk mitigation.
+</Callout>
+
+<Callout type="debate">
+Is transparency enough? **For:** it targets only the largest developers, writes into law what most already do voluntarily, gives the state early warning through incident reports, and leaves room to learn before imposing heavier rules; critics of SB 1047 argued that liability for misuse would have hurt open models and start-ups. **Against:** publishing a framework does not mean following a good one; companies write and grade their own tests; and without a duty of care or independent audits, the law relies on disclosure and reputation to change behaviour. A separate objection comes from those who favour federal preemption: frontier models are sold nationwide, so states should not set the rules at all.
+</Callout>
+
+<Callout type="practice">
+Frontier developers now publish documents with several readers in mind: a frontier AI framework that serves California, New York and the EU Code of Practice; system cards that double as SB 53 transparency reports; and internal incident procedures with a 24-hour, 72-hour and 15-day clock. The [system card lesson](#/learn/evaluation/reading-a-system-card) shows how to read them.
+</Callout>
+
+## Check yourself
+
+<Question>
+A company trains a model with $2 \times 10^{26}$ operations and has \$200 million in revenue. Which SB 53 duties apply?
+
+<Answer>
+It is a frontier developer but not a large one. It must publish a basic transparency report when releasing the model, report critical safety incidents to Cal OES, and comply with the whistleblower protections. It does not have to publish a frontier AI framework or send regular risk-assessment summaries.
+</Answer>
+</Question>
+
+<Question>
+Name two ways SB 53 differs from the vetoed SB 1047.
+
+<Answer>
+SB 53 requires transparency and reporting instead of a duty of reasonable care to prevent critical harms; it has no shutdown requirement and no mandatory third-party audits; and it adds a revenue test (\$500 million) for the heavier duties instead of a training-cost threshold.
+</Answer>
+</Question>
+
+<Question>
+After the March 2026 amendment, what are the main differences between New York’s RAISE Act and SB 53?
+
+<Answer>
+Incidents must be reported within 72 hours instead of 15 days; a dedicated office in the Department of Financial Services oversees large frontier developers, which file disclosure statements and pay fees; penalties rise to \$3 million for repeat violations; it lacks SB 53’s separate whistleblower provisions; and it applies from 1 January 2027.
+</Answer>
+</Question>
+
+<Question>
+Why does the EU cover many more models than the two state laws?
+
+<Answer>
+The EU’s baseline duties apply to every general-purpose model, whatever its size, and its systemic-risk threshold is ten times lower (10^25 FLOP). The state laws only apply above 10^26 operations, and place most duties on developers with more than \$500 million in revenue.
+</Answer>
+</Question>

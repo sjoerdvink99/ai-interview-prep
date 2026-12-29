@@ -1,0 +1,126 @@
+import { GrammarPlayground } from '../../viz/GrammarPlayground'
+
+export const meta = {
+  title: 'Grammars',
+  summary: 'A context-free grammar generates a language from a handful of rewrite rules. Meet terminals, nonterminals, productions and the start symbol.',
+  plain: 'A grammar is a recipe for building sentences. You start from one placeholder, such as Sentence, and keep swapping placeholders for what they are allowed to stand for until only real words are left. Because a placeholder may be replaced by something that contains itself, a grammar can describe nesting, like brackets inside brackets, which the machines of module 1 could not.',
+  terms: [
+    ['grammar', 'A finite set of rewrite rules that, starting from one symbol, generates all the strings of a language.'],
+    ['terminal', 'A symbol that actually appears in the finished strings, such as a letter, a bracket or a keyword; rewriting stops there.'],
+    ['nonterminal', 'A placeholder name for a kind of phrase, such as Expr or Sentence, that must eventually be rewritten away; also called a variable.'],
+    ['production', 'A single rewrite rule saying that a nonterminal may be replaced by a given sequence of symbols; also called a rule.'],
+    ['start symbol', 'The nonterminal every generation begins from.'],
+    ['context-free grammar', 'A grammar in which every rule has a single nonterminal on its left, so it can be rewritten regardless of its surroundings.'],
+    ['language of a grammar', 'The set of all strings made only of terminals that the grammar can generate from its start symbol.'],
+    ['recursive rule', 'A rule whose right side mentions the nonterminal it defines, which is what lets a grammar describe nesting and unbounded length.'],
+  ],
+  goals: [
+    'Explain the difference between terminals and nonterminals',
+    'Read the definition G = (V, Σ, R, S) and a production A → α',
+    'Write a grammar for aⁿbⁿ and for balanced parentheses',
+    'Explain how recursion in rules gives grammars more power than regexes',
+  ],
+  notation: [
+    ['G = (V, \\Sigma, R, S)', 'G is the four-tuple V, Sigma, R, S', 'A context-free grammar'],
+    ['V', 'variables', 'Nonterminals: names for kinds of phrase'],
+    ['\\Sigma', 'terminals', 'The symbols that appear in the final strings'],
+    ['A \\to \\alpha', 'A goes to alpha', 'A production: A may be rewritten as α'],
+    ['A \\to \\alpha \\mid \\beta', 'A goes to alpha or beta', 'Shorthand for two productions'],
+    ['\\alpha \\in (V \\cup \\Sigma)^*', 'alpha is a string of symbols', 'Right-hand sides mix both kinds'],
+    ['L(G)', 'the language of G', 'All terminal strings derivable from S'],
+  ],
+}
+
+A regular expression *matches* strings. A grammar *generates* them. It is a small set of rewrite rules that start from one symbol and grow it, step by step, into a sentence. Because a rule may mention itself, grammars can describe nesting, which regular expressions cannot.
+
+## A grammar you already know
+
+Here is a tiny grammar for English sentences:
+
+```
+Sentence -> Subject Verb
+Subject  -> the cat | the dog
+Verb     -> sleeps | runs
+```
+
+Read each line as "the thing on the left may be replaced by one of the options on the right". Start from `Sentence`, replace it by `Subject Verb`, replace `Subject` by `the dog`, and `Verb` by `runs`. You are left with `the dog runs`, a sentence made only of real words. This grammar generates exactly four sentences.
+
+## Two kinds of symbol
+
+- **Terminals** are the real symbols of the language, like `a`, `(`, `while` or `dog`. They are called terminal because rewriting *stops* there. In this course they are shown in **orange**.
+- **Nonterminals** (also called *variables*) are placeholder names for kinds of phrase, like `S`, `Expr` or `Sentence`. They must eventually be rewritten away. They are shown in **blue**.
+
+A **production** (or rule) is one line of the recipe. Written $A \to \alpha$, it says the nonterminal $A$ may be replaced by the string $\alpha$ ("alpha"), which can mix terminals and nonterminals. Greek letters such as $\alpha$ and $\beta$ stand for whole strings of symbols. The bar in $A \to \alpha \mid \beta$ means "or": it is shorthand for two productions, $A \to \alpha$ and $A \to \beta$.
+
+## The definition
+
+Papers bundle these ingredients into a four-part tuple (lesson 0.5 shows how to read such tuples). In words: a grammar is a set of nonterminals, a set of terminals, a set of rules, and one nonterminal to start from.
+
+A **context-free grammar** is $G = (V, \Sigma, R, S)$:
+
+- $V$: a finite set of nonterminals
+- $\Sigma$: a finite set of terminals, with no symbol in both $V$ and $\Sigma$
+- $R \subseteq V \times (V \cup \Sigma)^*$: a finite set of productions
+- $S \in V$: the start symbol
+
+The third line is the densest. Read it as: "each rule is a pair whose first part is one nonterminal and whose second part is any string built from nonterminals and terminals". The pair $(A, \alpha)$ is just another way of writing $A \to \alpha$.
+
+The grammar is called **context-free** because the left side of every rule is a single nonterminal. You may rewrite $A$ wherever it appears, whatever its neighbours are. The idea comes from [Chomsky (1956)](https://doi.org/10.1109/TIT.1956.1056813), who compared grammars like this with weaker and stronger models of language. The **language** of the grammar, $L(G)$, is the set of all terminal-only strings you can reach from $S$.
+
+## Try it
+
+The figure shows a grammar as editable text. Above it, the readout lists $V$ and $\Sigma$ as the figure works them out: any symbol on a left side is a nonterminal, everything else is a terminal. Below, the chips show the shortest strings the grammar can produce. Type a string into the "Is w ∈ L(G)?" box to see a parse tree for it, if one exists.
+
+<GrammarPlayground />
+
+What to watch:
+
+- On the first preset, click the chips and notice that every string has as many a's as b's.
+- Edit a rule, for example add `| c` to `S`, and watch $\Sigma$ and the chips change at once.
+- Delete the `S` on the right side of a rule. The grammar stops being recursive, and the list of strings becomes short and finite.
+
+## Reading the examples
+
+**aⁿbⁿ**: `S → a S b | ε`. Each use of the first rule adds one `a` on the left *and* one `b` on the right, at the same time. That is the counting a DFA could not do (lesson 1.5). The grammar puts the *matching* into the shape of a single rule. The symbol $\varepsilon$ is the empty string, so `S → ε` means "S may simply disappear", which is how the recursion stops.
+
+**Balanced parentheses**: `S → ( S ) S | ε`. In words: a balanced string is either empty, or an opening bracket, a balanced inside, its closing bracket, and then a balanced rest.
+
+**A command language**: the third preset is a small grammar for visualization commands, such as `highlight nodes where degree > num`. It is not recursive, so its language is finite, but it shows how a grammar names the *parts* of a phrase: verb, object, filter.
+
+<Callout type="idea">
+**Recursion is the source of the extra power.** A rule like $S \to a\,S\,b$ refers to itself, so it can be applied again and again, and each application wraps the previous result in one more matching pair. Finite automata have no way to "wrap": they only move forward through a fixed set of states.
+</Callout>
+
+<Callout type="formal">
+Every regular language has a context-free grammar. Turn each DFA transition $\delta(q, a) = q'$ into a rule $Q \to a\,Q'$ ("in state q, emit a and continue from q′"), and each accept state into $Q \to \varepsilon$. So context-free languages include all the regular ones, and $a^nb^n$ shows they include strictly more.
+</Callout>
+
+<Callout type="lens">
+A grammar is a **design artifact for an interaction language**. Its nonterminals are the concepts a user, or a model, can refer to (a verb, an object, a filter), and its productions are the ways those concepts may combine. Writing down the grammar of a command bar, a query language or a structured LLM output makes the space of expressible intents explicit. It becomes something you can inspect, test, discuss with users and hand to a parser.
+</Callout>
+
+## Check yourself
+
+<Question>
+In the grammar `S → a S b | ε`, which symbols are terminals and which are nonterminals?
+
+<Answer>
+`S` is the only nonterminal, because it is the only symbol that appears on a left side. `a` and `b` are terminals. $\varepsilon$ is not a symbol at all: it denotes the empty string.
+</Answer>
+</Question>
+
+<Question>
+Write a grammar for palindromes (strings that read the same backwards) over $\{a, b\}$.
+
+<Answer>
+`S → a S a | b S b | a | b | ε`. Each recursive step adds the same letter at both ends. The middle cases $a$, $b$ and $\varepsilon$ cover odd and even lengths.
+</Answer>
+</Question>
+
+<Question>
+What language does `S → S S | ( S ) | ε` generate? How does it differ from `S → ( S ) S | ε`?
+
+<Answer>
+The same language: balanced parentheses. The difference is in *how* strings are built. The first grammar is *ambiguous*: `()()()` can be generated in several structurally different ways, depending on how the $S\,S$ splits are grouped. Lesson 2.4 explores this.
+</Answer>
+</Question>

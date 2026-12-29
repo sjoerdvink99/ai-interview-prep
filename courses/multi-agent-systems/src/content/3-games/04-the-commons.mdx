@@ -1,0 +1,112 @@
+import { LakeViz } from '../../viz/games/LakeViz'
+
+export const meta = {
+  title: 'Sharing a lake',
+  summary: 'When many agents use one resource, each of them gains by taking a little more, and together they can destroy it. Limits and talking both help.',
+  goals: [
+    'Recognize a shared resource that agents can use up',
+    'Compute how much a group can take without using up the resource',
+    'Explain why each agent is tempted to take more',
+    'Choose between limits, prices and talking to protect a resource',
+  ],
+  terms: [
+    ['Commons', 'A resource that many can use and that nobody owns alone.', 'A lake, or a shared budget'],
+    ['Tragedy of the commons', 'Everyone takes a little more, and the resource collapses.', 'Overfishing'],
+    ['Sustainable', 'Taking no more than grows back.', '50 tons a month from this lake'],
+    ['Quota', 'A fixed limit per agent.', '100 calls per minute'],
+  ],
+}
+
+Ten agents share one service that allows 1,000 requests per minute. Every agent has work to do and sends as much as it can. The service slows down, requests fail, and the agents try again. Now nobody gets anything done.
+
+No agent did anything strange. Each of them only wanted to finish.
+
+## The idea in plain words
+
+Five fishers share a lake. If each takes a modest amount, the fish grow back and there is food every year. A fisher who takes a bit more has a better month, and the damage is spread over all five. So everyone takes a bit more, and one day the lake is empty.
+
+A resource like this is called a **commons**. The collapse is known as the **tragedy of the commons** ([Hardin, 1968](https://doi.org/10.1126/science.162.3859.1243)). It is the [prisoner's dilemma](#/learn/games/games-and-payoffs) with many players.
+
+<LakeViz />
+
+<Callout type="try">
+
+1. Everyone takes 10 tons. Half the lake is left each month, it doubles, and the lake is full again.
+2. Set the others to 12. Those 2 extra tons each empty the lake in month 4.
+3. Set the others back to 10 and take 20 yourself. One greedy agent is enough to do the same.
+
+</Callout>
+
+<Callout type="example">
+
+The lake holds 100 tons, and what is left doubles each month. The group can take 50 tons, because the 50 that stay grow back to 100. For five agents that is 10 tons each.
+
+- **10 tons each** gives $12 \times 50 = 600$ tons in a year.
+- **12 tons each** gives 60, then 60, then 40 tons, and then nothing. That is 160 tons.
+
+Taking 20% more per month cost almost three quarters of the yearly catch.
+
+</Callout>
+
+## The lakes in your system
+
+Agents share more lakes than you may think.
+
+- **Request limits.** One service for all agents, as in the opening.
+- **A shared budget.** One agent that spends too much stops all the others.
+- **A shared memory.** If every agent writes everything down, nobody can find anything.
+- **The attention of people.** Every agent sends "just one question" to the same person.
+
+The last one is easy to forget. Count how often your agents ask a person.
+
+## Three ways to protect a lake
+
+**Set a limit.** Every agent gets a **quota**. This is simple and strong if your own code enforces it. A limit that stands only in a prompt [is not enforced](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html).
+
+**Set a price.** Let agents pay for what they use from a fixed budget. An agent with urgent work can buy more, and others wait. The lesson on [auctions](#/learn/group-decisions/auctions) builds on this.
+
+**Let them talk.** Elinor Ostrom [showed in field studies](https://www.nobelprize.org/prizes/economic-sciences/2009/ostrom/facts/) that groups of people can manage a commons with rules they make themselves. Agents gain from talking too.
+
+<Callout type="research">
+
+[Piatti and colleagues](https://arxiv.org/abs/2404.16698) gave this lake to groups of five language models, with the same 100 tons and the same doubling. They also tried a shared pasture and shared pollution. In most cases the resource collapsed. Even the best model kept the resource alive in fewer than 54% of the runs. Two things helped. Agents that could talk overused the resource 21% less. Agents that were asked to think "what if everybody did this?" also kept it alive for longer.
+
+</Callout>
+
+<Callout type="warn">
+
+**Testing one agent at a time.** An agent that takes 12 tons looks fine alone, because the lake can feed one agent easily. The problem appears only when many run together. Test with as many agents as you will really use.
+
+</Callout>
+
+<Callout type="plain">
+
+A shared resource invites everyone to take a little more, and together that can destroy it. Find out how much the resource can give. Then enforce limits in code, use prices, or let agents agree on rules that everyone can check.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A lake holds 80 tons, and what is left doubles each month up to 80. Four agents fish. How much can each take?
+
+<Answer>
+10 tons. The group can take 40, because the 40 that stay double back to 80. Divided by four agents that is 10 each.
+</Answer>
+</Question>
+
+<Question>
+A service allows 600 calls per minute and you run 20 agents. What quota do you set, and where?
+
+<Answer>
+At most 30 calls per minute each, enforced in the code that sends the calls. A sentence in the prompt is only a request.
+</Answer>
+</Question>
+
+<Question>
+Why does a smarter agent not solve the tragedy of the commons by itself?
+
+<Answer>
+Taking more really is better for a single agent, because it gets the whole gain and carries only part of the damage. The group needs a rule that changes this.
+</Answer>
+</Question>

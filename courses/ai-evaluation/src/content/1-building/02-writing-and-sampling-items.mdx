@@ -1,0 +1,136 @@
+import { SamplingViz } from '../../viz/building/SamplingViz'
+
+export const meta = {
+  title: 'Writing and sampling items',
+  summary: 'A test uses a few hundred questions to say something about millions. That only works if you choose them well.',
+  goals: [
+    'Explain why the source of your questions can shift the score',
+    'Tell the difference between a biased test and a noisy test',
+    'Choose between convenient, random and balanced sampling',
+    'Check a question for the most common writing mistakes',
+  ],
+  terms: [
+    ['Population', 'All the cases you want to say something about.', 'Every health question your users ask in a year'],
+    ['Sample', 'The cases you actually put in the test.', '300 of those questions'],
+    ['Convenience sampling', 'Taking what is easy to get.', 'Copying questions from an online quiz'],
+    ['Random sampling', 'Giving every case the same chance to be picked.', 'Drawing 300 questions from the logs by lottery'],
+    ['Stratified sampling', 'Fixing how many cases you take from each group.', '40% common facts, 25% medicines, and so on'],
+  ],
+}
+
+You are building a test for a health assistant. You need 300 questions by Friday.
+
+An online quiz has thousands of them, with answers. Your real users ask different things, but collecting those takes weeks. Does it matter which ones you use?
+
+## The idea in plain words
+
+You want to know if a pot of soup has enough salt. You taste one spoon. That works, but only after you stir.
+
+If you do not stir, the spoon tells you about the top of the pot. A bigger spoon does not help, because it still comes from the top.
+
+Your test is the spoon. The pot is everything real users will ask, which is called the **population**. The questions you pick are the **sample**. Stirring means picking them so that every kind of question has a fair chance to be included.
+
+## See it
+
+This invented health assistant is great at common facts and weak at rare conditions. Online quizzes contain mostly common facts. We build the test 200 times with fresh questions and plot every score.
+
+<SamplingViz />
+
+<Callout type="try">
+
+1. Start with online quizzes and 60 questions. The average test score is about 92%. The true score is 73.5%.
+2. Drag the number of questions to 600. The scores move closer together, around the same wrong value.
+3. Switch to random users. Now the scores gather around the true score.
+4. Go back to 60 questions. The average is still right, but a single test can easily be 6 points off.
+
+</Callout>
+
+You just saw two different kinds of error.
+
+- **Bias** means the scores are off in the same direction every time. The cause is where the questions come from. More questions do not fix it.
+- **Noise** means the scores jump around the right value. The cause is a small sample. More questions do fix it.
+
+Module 3 shows how to measure the noise with [error bars](#/learn/statistics/error-bars). No formula there can detect the bias. You have to prevent it here.
+
+## Three ways to choose questions
+
+| Way        | How it works                                                              | Use it when                          |
+| ---------- | ------------------------------------------------------------------------- | ------------------------------------ |
+| Convenient | Take what is easy to get                                                  | You are exploring and make no claim  |
+| Random     | Draw by lottery from the real cases                                       | You have a list or log of real cases |
+| Stratified | Decide how many you need per group, then draw at random inside each group | Some groups are rare but matter      |
+
+In the figure, "Fixed mix" is the stratified version. [Neyman (1934)](https://doi.org/10.2307/2342192) laid out the theory behind it. It also guarantees that rare conditions are in every test. With random sampling, a small test may contain almost none.
+
+Convenience is common. In the review of 445 benchmarks by [Bean and colleagues](https://arxiv.org/abs/2511.04703), 39% used convenience sampling for at least part of the data, and 12% used nothing else. Only 17% used random sampling.
+
+<Callout type="example">
+
+Your logs show that 40% of questions are common facts and 15% are about rare conditions. You can afford 200 questions.
+
+- **Keep the real mix.** Take 80 common facts and 30 rare conditions. The total score estimates what users experience.
+- **Take 50 from each of the four groups.** You learn more about rare conditions. The plain average no longer describes users, because rare conditions now count for 25% and not 15%.
+
+The second design is fine if you correct for it. Multiply the score of each group by its real share, then add the results. Say the four scores are 95, 70, 60 and 40, with shares of 40%, 25%, 20% and 15%. The corrected score is 38 + 17.5 + 12 + 6 = **73.5%**. The plain average would be 66%.
+
+</Callout>
+
+## Writing a good question
+
+Read every question with these checks in mind. [Haladyna and colleagues](https://doi.org/10.1207/S15324818AME1503_5) reviewed a longer list of rules for multiple-choice questions.
+
+- **One right answer.** Two experts who answer separately should agree.
+- **Enough information.** Someone who has the skill can solve it without guessing what you meant.
+- **No free hints.** The right option should not be the longest one, or the only one that fits the grammar.
+- **Only the skill you want.** A chemistry question with a hard sentence also tests reading.
+- **A reason to be there.** You can name the subskill it tests.
+
+Then let someone else answer all the questions without seeing the key. Every disagreement points to a wrong key, an unclear question or a hard one. Look at each. A close reading of [MMLU](https://arxiv.org/abs/2009.03300), a popular benchmark, found [errors in about 6.5% of the questions it checked](https://arxiv.org/abs/2406.04127).
+
+<Callout type="warn">
+
+**Believing that a large test is a good test.** A set of 100,000 questions from one website still tells you about that website. Ask where the questions came from before you ask how many there are.
+
+</Callout>
+
+<Callout type="research">
+
+Write one paragraph for your methods section that answers four questions. What is the population? Where did the items come from? How were they picked? Who checked them? If you cannot name the population, a reader cannot know what your score is about.
+
+Templates that generate items are a good option for controlled studies. You decide exactly what varies. The price is that all items share the style of the template, so add some real cases too.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Your test uses quiz questions and scores 92%. You add 5,000 more from the same quiz. Is the score now closer to what users experience?
+
+<Answer>
+No. The extra questions reduce noise. The bias stays, because the source is still different from what users ask.
+</Answer>
+</Question>
+
+<Question>
+What is the difference between bias and noise?
+
+<Answer>
+Bias pushes the score in the same direction every time. Noise makes it jump around the right value. A larger sample reduces noise only.
+</Answer>
+</Question>
+
+<Question>
+Why would you include more rare cases than you find in real life?
+
+<Answer>
+To learn enough about them. With only three rare cases, one lucky answer changes the score a lot. If you do this, weight the groups by their real share when you compute the total.
+</Answer>
+</Question>
+
+<Question>
+A second expert disagrees with your answer key on 8 of 100 questions. What do you do?
+
+<Answer>
+Read those 8 questions. Fix the wrong keys, rewrite the unclear ones, and remove those where experts truly disagree. Report how many you changed.
+</Answer>
+</Question>

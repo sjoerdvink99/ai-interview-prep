@@ -1,0 +1,140 @@
+import { HeatPumpViz } from '../../viz/cooling/HeatPumpViz'
+import { OdenseViz } from '../../viz/cooling/OdenseViz'
+import { SeasonViz } from '../../viz/cooling/SeasonViz'
+
+export const meta = {
+  title: 'Reusing the heat',
+  summary: 'A data center gives off enough heat to warm a town. The heat is not hot enough, the town must be close, and summer comes every year.',
+  goals: [
+    'Explain why there is plenty of waste heat and why it is hard to use',
+    'Say what a heat pump does and why a smaller lift saves electricity',
+    'Explain why distance and seasons limit the reuse',
+    'Compare real projects in Odense, Stockholm and Hamina',
+  ],
+  terms: [
+    ['Waste heat', 'Heat that is left over and normally thrown away.', 'The warm air from a data hall'],
+    ['District heating', 'One network of hot water pipes that heats many buildings.', 'About 3,000 km of pipes under Stockholm'],
+    ['Heat pump', 'A machine that lifts heat from a low to a higher temperature with electricity.', 'A fridge that is used for its warm side'],
+    ['Lift', 'The difference between the temperature you have and the one you need.', 'From 27 to 72 °C is a lift of 45 °C'],
+    ['Energy reuse factor', 'The share of the energy of a site that is used again somewhere else.', '0.2 means a fifth is reused'],
+  ],
+}
+
+A large data center blows out as much heat as a small power plant, day and night. A few kilometers away, people pay to heat their homes. It sounds like an easy match. Why does most of this heat still go to waste?
+
+## The idea in plain words
+
+Think of a swimming pool of lukewarm water. It holds a huge amount of heat, far more than a cup of boiling water. But you cannot make tea with it.
+
+The **waste heat** of a data center is like that pool. There is plenty of it, and it is lukewarm. The air behind a server is often around 30 °C. Radiators in older homes need water that is much hotter. So the problem is rarely how **much** heat there is. The problem is its **temperature**.
+
+## A network that can take the heat
+
+In many cities in northern Europe, homes have no boiler of their own. They are connected to **district heating**, a network of pipes with hot water under the streets. One plant heats thousands of homes. A data center can be one more source for such a network. Without a network, there is often nobody to give the heat to.
+
+Here is how it works in Odense, a city in Denmark. The numbers come from [Ramboll](https://www.ramboll.com/en-gb/projects/energy/meta-surplus-heat-to-district-heating), the company that designed the plant.
+
+<OdenseViz />
+
+## Lifting the heat
+
+The machine in the middle is a **heat pump**. It is the same loop as the [chiller](#/learn/cooling/chillers-and-heat-rejection) in an earlier lesson, used for its warm side. It takes in lukewarm heat, adds electricity and gives off hot water.
+
+The height it must bridge is the **lift**. A small lift needs little electricity. A large lift needs a lot.
+
+<HeatPumpViz />
+
+<Callout type="try">
+
+1. Start at 27 °C, a hall cooled by air. Older heating pipes need 72 °C. For 10 MW of waste heat the pump uses 4.6 MW of electricity.
+2. Raise the source to 45 °C, the heat from a liquid-cooled hall. The pump now needs 2.7 MW.
+3. Raise it to 55 °C and pick the new pipes at 50 °C. No heat pump is needed. A pipe is enough.
+4. Notice that the town always gets more than 10 MW when the pump runs. The electricity turns into heat too.
+
+</Callout>
+
+So two changes help from both sides. [Liquid cooling](#/learn/cooling/liquid-cooling) makes the waste heat hotter. And newer heating networks run at lower temperatures, which well-insulated homes can use.
+
+<Callout type="example">
+
+A site gives off 10 MW of heat at 27 °C. How many homes could it warm?
+
+- With the heat pump of the figure, the town gets about 14.6 MW.
+- If all of it is used all year, that is 14.6 × 8,760 ≈ **128,000 MWh**.
+- In Odense, the plan was 215,000 MWh for 12,000 homes, about 18 MWh per home. So this site could warm about **7,000 homes**.
+
+The word "if" matters. The next section shows why.
+
+</Callout>
+
+## Summer and distance
+
+Computers make the same heat in July as in January. Homes do not want it in July, apart from hot water for showers.
+
+<SeasonViz />
+
+<Callout type="try">
+
+1. Start at 10 MW. The town uses 87% of the waste heat, and it covers 43% of what the town needs.
+2. Lower it to 4 MW. Now all the heat is used, but it covers only a fifth.
+3. Raise it to 40 MW. The town is warm all year, and half of the waste heat has nowhere to go.
+
+</Callout>
+
+Distance is the other limit. A pipeline in the ground is expensive, whether much or little flows through it. So a site must be close to the network, and a bigger site can afford a longer pipe. The timing must fit as well. A heating company needs heat for decades, and a data center may change its equipment or leave.
+
+<Callout type="warn">
+
+**Expecting a better PUE from reuse.** The [PUE](#/learn/datacenters/pue-and-efficiency) divides all the energy of a site by the energy of its computers. Selling the heat changes neither number. Reuse has its own measure, the **energy reuse factor**. It is the share of the energy of a site that gets used again.
+
+</Callout>
+
+<Callout type="field">
+
+Three projects show the range.
+
+- **Stockholm** buys heat from many suppliers, most of all data centers. In 2022, [20 suppliers](https://eu-mayors.ec.europa.eu/sites/default/files/2023-10/2023_CoMo_CaseStudy_Stockholm_SE.pdf) delivered over 100 GWh, enough for 30,000 modern apartments. It was still only 1.5% of what the network needs. The heating company [pays](https://www.stockholmexergi.se/en/heat-recovery/) about 2 million Swedish kronor a year for each megawatt.
+- **Hamina** in Finland is small, so one site can do a lot. In 2024 Google [announced](https://blog.google/around-the-globe/google-europe/our-first-offsite-heat-recovery-project-lands-in-finland/) that its heat would cover 80% of the needs of the local network, for free. The plan includes [a pipe of 1.3 km](https://heise.de/-9726152) and a heat pump of 5 MW.
+- **Germany** wrote reuse into law. [The act](https://www.gesetze-im-internet.de/enefg/__11.html), as it read in December 2026, asks for at least 10% reuse from data centers that open from July 2026 and 20% from July 2028, with exceptions. A change that parliament [passed in December 2026](https://dserver.bundestag.de/brd/2026/0733-26.pdf) keeps those shares, and gives a site four years to reach them. A site is excused if there is no heating network it can reasonably connect to. The [lesson on laws](#/learn/building/laws-and-reporting) has more.
+
+</Callout>
+
+<Callout type="plain">
+
+A data center has plenty of heat, but it is lukewarm. A heat pump can lift it to a useful temperature, and it needs less electricity when the heat starts out warmer. Reuse works best next to a heating network, for a site that is not too big for the town.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is heat from a liquid-cooled hall worth more than the same amount of heat from an air-cooled hall?
+
+<Answer>
+It is hotter. The heat pump has to lift it less, so it uses less electricity. For a network with a low temperature, no heat pump may be needed at all.
+</Answer>
+</Question>
+
+<Question>
+A heat pump takes in 6 MW of waste heat and uses 2 MW of electricity. How much heat does the town get?
+
+<Answer>
+8 MW. The electricity also ends up as heat in the water. The pump delivers 8 / 2 = 4 units of heat for each unit of electricity.
+</Answer>
+</Question>
+
+<Question>
+A company says its waste heat could warm 50,000 homes. Name two things to ask.
+
+<Answer>
+Is there a heating network close by, and who pays for the pipe and the heat pump? You can also ask how much of the heat is wanted in summer, and whether the number is a plan or a measured result.
+</Answer>
+</Question>
+
+<Question>
+Does selling heat to a town lower the PUE of a site?
+
+<Answer>
+No. The PUE only compares the energy of the whole site with the energy of the computers. The energy reuse factor counts what is used again.
+</Answer>
+</Question>

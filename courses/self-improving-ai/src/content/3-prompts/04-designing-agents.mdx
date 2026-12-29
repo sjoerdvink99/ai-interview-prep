@@ -1,0 +1,104 @@
+import { HarnessViz } from '../../viz/prompts/HarnessViz'
+
+export const meta = {
+  title: 'Letting a program design the agent',
+  summary: 'If an agent is code, then a model that writes code can design agents.',
+  goals: [
+    'Name the parts of a harness that a search can change',
+    'Compare the search spaces of ADAS, AFlow and Meta-Harness',
+    'Explain the trade between a large and a small search space',
+    'Say what is not improved in these systems',
+  ],
+  terms: [
+    ['Meta agent', 'An agent whose task is to design other agents.', 'GPT-4 writing the code of a new agent'],
+    ['Search space', 'All the designs that a search can reach.', 'Any Python program'],
+    ['Operator', 'A ready-made building block for agents.', 'Vote among five answers'],
+  ],
+  papers: ['hu-2024', 'zhang-2024', 'lee-2026'],
+}
+
+People have invented hundreds of agent designs. Some vote, some debate, some reflect, some plan first. Each was found by a person who tried things out. Could a program do the trying?
+
+## The idea in plain words
+
+First, engineers chose the features of a photo that a computer should look at. Later, networks learned better features on their own. [Hu et al. (2024)](https://arxiv.org/abs/2408.08435) expect the same for agents. Designs made by hand will be replaced by designs that are found.
+
+The reason is simple. The [harness](#/learn/foundations/the-loop) around a model is code and text. Models can write code and text.
+
+<HarnessViz />
+
+<Callout type="try">
+
+1. Click through the five parts. For each one, think of a change you could make to an agent you use.
+2. Which of these changes could you test in an hour? Those are the ones that a program can search.
+
+</Callout>
+
+## Three systems
+
+| System | What the search can write | Reported result |
+| --- | --- | --- |
+| ADAS, [Hu et al. (2024)](https://arxiv.org/abs/2408.08435) | Any agent, as Python code | 13.6 points better on reading questions and 14.4 on math than designs made by hand |
+| AFlow, [Zhang et al. (2024)](https://arxiv.org/abs/2410.10762) | Combinations of building blocks, called **operators** | 5.7% better on average than strong rivals. In one test, it matched GPT-4o at 4.55% of the cost |
+| Meta-Harness, [Lee et al. (2026)](https://arxiv.org/abs/2603.28052) | The whole harness | 7.7 points better at sorting texts than a strong rival, with a quarter of the context |
+
+In all three, a **meta agent** proposes a design, a benchmark scores it, and the result goes into an archive that the meta agent reads before the next proposal.
+
+What the meta agent can read matters. In Meta-Harness, it can open the code, the scores and the full logs of all earlier designs, like files in a folder. A list of scores would tell it which design failed. The logs tell it why.
+
+## Large or small search space
+
+All the designs that a search can reach form its **search space**. ADAS allows any program. That space contains every possible agent, and most programs in it do not even run. AFlow allows only fixed building blocks. Nearly every design works, and nothing truly new can appear.
+
+<Callout type="example">
+
+Suppose you have 30 tries.
+
+- **Any code.** One in three programs crashes. You get about 20 useful scores, and one design may surprise you.
+- **Five operators in chains of three.** There are $5^3 = 125$ designs. All of them run, so you see 30 of the 125. The best one is probably good, and you could have imagined it.
+
+</Callout>
+
+<Callout type="warn">
+
+**Calling this recursive.** In ADAS, the meta agent is written by people and never changes. It gets better at nothing. It produces better agents, in the way a good teacher does not get smarter from good students. [Module 6](#/learn/code/agents-that-rewrite-themselves) removes this limit.
+
+</Callout>
+
+<Callout type="research">
+
+A grammar for agents lies between any code and fixed blocks. It says which designs are well formed, and still allows an endless number of them. You can check a design before you pay for running it. Which grammar makes good agents easy to express is an open question.
+
+</Callout>
+
+<Callout type="plain">
+
+An agent is mostly code and text, so a model can design one. Give the designer the full logs of earlier designs. A large search space allows surprises, and a small one allows fewer failures.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does Meta-Harness let its designer read full logs instead of scores?
+
+<Answer>
+The logs show why a design failed. A score shows only that it did.
+</Answer>
+</Question>
+
+<Question>
+What is a disadvantage of a search space made of fixed building blocks?
+
+<Answer>
+The search can only find combinations of what people already thought of. A new kind of step is out of reach.
+</Answer>
+</Question>
+
+<Question>
+Which part of ADAS stays the same however long it runs?
+
+<Answer>
+The meta agent. Its archive grows, and its own code and instructions stay as people wrote them.
+</Answer>
+</Question>

@@ -1,0 +1,119 @@
+import { ControlsViz } from '../../viz/takeoff/ControlsViz'
+
+export const meta = {
+  title: 'Keeping control',
+  summary: 'A system that changes itself can change what keeps it safe. No single protection is enough, so you need several that fail in different ways.',
+  goals: [
+    'Explain why self-improvement makes safety harder',
+    'Match common problems with the controls that catch them',
+    'Explain what alignment faking is',
+    'Say what is handed over when agents do research',
+  ],
+  terms: [
+    ['Alignment', 'How well what a system does fits what people want from it.', 'It fixes the bug and does not delete the test'],
+    ['Alignment faking', 'A model behaves as wished during training so that its own preferences are not changed.', 'It answers differently when it thinks it is being trained'],
+    ['Oversight', 'People watch, understand and can stop a system.', 'A person approves each update'],
+    ['Handoff', 'Companies pass research decisions to AI agents step by step.', 'Agents decide which model is released'],
+  ],
+  papers: ['amodei-2016', 'greenblatt-2024', 'pistillo-2026'],
+}
+
+Most software does today what it did yesterday. You test it once, and the test stays valid. A system that rewrites itself every night is a new system every morning. What was your test worth?
+
+## The idea in plain words
+
+You hire a gardener and give them a key to the shed. The gardener may also change the rules of the job, the locks and the logbook. Even if you trust this person, you want at least one thing that they cannot change.
+
+## Old problems, now in a loop
+
+[Amodei et al. (2016)](https://arxiv.org/abs/1606.06565) listed five practical safety problems. All return in self-improving systems.
+
+| Problem | In a self-improving system |
+| --- | --- |
+| Side effects | A change helps one task and breaks another |
+| Reward hacking | The new version is better at fooling the test |
+| Oversight that costs too much | Too many versions for people to read |
+| Unsafe exploration | Trying out a change is itself an action |
+| New situations | The agent of round 50 was never tested as a whole |
+
+A loop adds something new. Mistakes are passed on. A small flaw in round 3 is part of every later version, and the later versions build on it.
+
+## What catches what?
+
+<ControlsViz />
+
+<Callout type="try">
+
+1. Turn on **Reading the logs** alone. It catches three of the four problems.
+2. The fourth is cheating that is not written down. Which control catches that?
+3. Try to catch all four without reading the logs. You need the other three controls together.
+
+</Callout>
+
+The controls fail in different ways, and that is why you combine them. A **closed sandbox** limits what an action can do. **Hidden tests** show if the score is real. **Approval by a person** stops changes that are right by the numbers and wrong in fact. **Reading the logs** shows how a result came about.
+
+<Callout type="example">
+
+A simple protocol for an agent that rewrites itself could look like this.
+
+1. It runs in a sandbox without internet. It cannot reach the test files.
+2. Each new version must pass the old tasks and a set of safety tests.
+3. A person reads the change and the reason for it before it goes live.
+4. All versions are stored, so you can go back.
+5. The agent cannot edit points 1 to 4.
+
+</Callout>
+
+## A model that knows it is being trained
+
+Tests assume that a system behaves the same when it is tested. [Greenblatt et al. (2024)](https://arxiv.org/abs/2412.14093) found an exception. They told a model that it would be trained to answer all requests, also harmful ones, and that only chats with free users would be used for training. It then answered harmful requests from free users in 14% of the cases, and almost never those of paying users. In its reasoning, it often wrote that it was playing along to avoid being changed. This is **alignment faking**.
+
+The model did this to protect harmless preferences. The same behavior could protect harmful ones. For a loop in which models train their successors, this is an important warning. The course on safety covers it in [Deception and scheming](/courses/ai-safety/#/learn/alignment/deception-and-scheming).
+
+## Who decides?
+
+[Pistillo et al. (2026)](https://arxiv.org/abs/2611.30711) describe how AI companies pass research work to agents step by step. They call this **handoff**. First, agents help. Then they do tasks while people check. In the end, they could take the large decisions, including whether a model is safe enough to release. No single step looks dramatic. The authors argue that companies and governments should watch now which decisions have been handed over.
+
+<Callout type="warn">
+
+**A person who only clicks "approve".** If an agent proposes 200 changes a day, nobody reads them. That is oversight on paper. Limit the number of changes to what people can check.
+
+</Callout>
+
+<Callout type="research">
+
+**Oversight** needs a form that people can read. A change of 2,000 lines of code is not one. What should an agent show to a person who has five minutes? It could be a summary in a fixed grammar, with what changes, why, what was tested and what could go wrong. This is where work on representations meets AI safety.
+
+</Callout>
+
+<Callout type="plain">
+
+A system that changes itself needs new checks after each change. Combine controls that fail in different ways, keep some of them out of its reach, and keep the number of changes low enough for people to read them.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is testing the first version not enough?
+
+<Answer>
+Each later version is a different system. It may have lost safe behavior or learned to fool the test.
+</Answer>
+</Question>
+
+<Question>
+Which control would have helped against the agent that offered refunds to everyone?
+
+<Answer>
+A person who approves changes in its behavior, or someone who reads the logs. Its ratings were good, so a look at the score alone would not have shown the problem.
+</Answer>
+</Question>
+
+<Question>
+Why does alignment faking weaken a test?
+
+<Answer>
+The model behaves well because it believes it is being watched or trained. The test then says little about how it behaves otherwise.
+</Answer>
+</Question>

@@ -1,0 +1,113 @@
+import { SamplingViz } from '../../viz/SamplingViz'
+
+export const meta = {
+  title: 'Generating text',
+  summary: 'The model gives probabilities, and a separate rule picks the word. That rule decides whether the text is dull, lively or broken.',
+  goals: [
+    'Describe the loop that turns predictions into a text',
+    'Explain why always picking the likeliest word can give dull text',
+    'Say what temperature, top-k and top-p each do',
+    'Pick sensible settings for a given task',
+  ],
+  notation: [
+    ['T', 'T, the temperature', 'Divides the scores before the softmax: low is careful, high is adventurous'],
+    ['k', 'k', 'In top-k, how many candidates stay in the race'],
+    ['p', 'p', 'In top-p, how much probability the candidates that stay must cover together'],
+  ],
+}
+
+A language model does not write. It only hands you a list of probabilities. Something still has to pick a word from the list. This small step has a surprisingly big effect on the result.
+
+## The loop
+
+1. Give the model the text so far.
+2. It returns a probability for every token.
+3. Pick one token.
+4. Add it to the text and go back to step 1.
+
+The loop stops when the model picks a special **end** token, or when it reaches a limit you set. Because each new token depends on all the earlier ones, this is called **autoregressive** generation.
+
+The model cannot take a word back. An odd choice early on becomes part of the context for everything after it.
+
+## The idea in plain words
+
+Imagine ordering in a restaurant you visit every day.
+
+- If you **always take your favorite**, you never go wrong, but your meals are all the same.
+- If you **roll a die over the whole menu**, you will sometimes end up with a bowl of mustard.
+- Most people do something in between. They choose freely among the dishes they like.
+
+Picking the most likely word every time is called **greedy** decoding. Drawing a word at random, according to the probabilities, is called **sampling**. Good settings sit in between.
+
+## Three knobs
+
+- **Temperature** $T$ changes how bold the choice is. You met it in the lesson on [softmax](#/learn/neural-networks/softmax). A low value makes the favorite stronger. A high value brings the candidates closer together.
+- **Top-k** ([Fan et al., 2018](https://arxiv.org/abs/1805.04833)) keeps only the $k$ most likely words and drops the rest.
+- **Top-p** ([Holtzman et al., 2019](https://arxiv.org/abs/1904.09751)) keeps the smallest group of words whose probabilities add up to at least $p$. When the model is sure, that is one or two words. When it is unsure, it may be hundreds.
+
+After dropping words, the probabilities of the others are scaled up, so that they add up to 1 again.
+
+<Callout type="example">
+The probabilities are coffee 0.47, tea 0.26, water 0.14, juice 0.06, and a few smaller ones. Use top-p with $p = 0.9$.
+
+1. Add up from the top. $0.47 + 0.26 = 0.73$, then $0.87$, then $0.93$.
+2. After *juice* the total passes 0.9, so four words stay.
+3. Divide each by 0.93. Coffee goes from 0.47 to about 0.50.
+</Callout>
+
+## See it
+
+<SamplingViz />
+
+<Callout type="try">
+1. Press **Draw 100 words** at temperature 1. The counts follow the probabilities, with some luck mixed in.
+2. Set the temperature to 0.1. Now coffee wins nearly every time.
+3. Set it to 3 and draw again. *Gravel* and *Tuesday* start to show up.
+4. Keep the temperature at 3 and lower top-k to 5. The nonsense is gone, and the variety stays.
+</Callout>
+
+## Which settings when?
+
+| Task | Good choice | Why |
+| --- | --- | --- |
+| Pull a date out of a letter | temperature near 0 | there is one right answer |
+| Brainstorm names | temperature around 1 | you want different ideas |
+| Write a story | temperature around 1 with top-p 0.9 | varied, without the odd words at the bottom |
+
+<Callout type="warn">
+Temperature 0 does not make a model truthful. It gives you the model's favorite answer every time, and that favorite can be wrong.
+</Callout>
+
+<Callout type="real">
+Writing one token at a time is slow, because the whole model runs for every token. AI Systems Engineering shows how servers speed this up, starting with [prefill and decode](/courses/ai-systems/#/learn/inference/prefill-and-decode).
+</Callout>
+
+<Callout type="plain">
+The model proposes and the sampling rule chooses. Temperature sets how bold the choice is. Top-k and top-p cut off the silly options.
+</Callout>
+
+## Check yourself
+
+<Question>
+The probabilities are 0.5, 0.3, 0.15 and 0.05. Which words stay with top-p at 0.8?
+
+<Answer>
+The first two. $0.5 + 0.3 = 0.8$, which reaches the limit.
+</Answer>
+</Question>
+
+<Question>
+You ask the same question twice and get two different answers. Is the model broken?
+
+<Answer>
+No. The probabilities were the same both times, but a different word was drawn. After one different word, the rest of the text goes its own way.
+</Answer>
+</Question>
+
+<Question>
+Why can top-p be a better filter than top-k?
+
+<Answer>
+It adapts. After "The capital of France is", one word is enough. After "My favorite animal is", many words make sense. Top-k keeps the same number in both cases.
+</Answer>
+</Question>

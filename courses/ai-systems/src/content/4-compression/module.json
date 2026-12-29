@@ -1,0 +1,4 @@
+{
+  "title": "Making models smaller",
+  "blurb": "Quantization, leaner attention, mixture of experts and distillation: fewer bytes per useful token."
+}

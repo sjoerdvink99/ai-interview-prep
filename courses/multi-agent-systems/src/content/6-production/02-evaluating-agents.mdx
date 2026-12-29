@@ -1,0 +1,136 @@
+import { TeamTestViz } from '../../viz/production/TeamTestViz'
+
+export const meta = {
+  title: 'Testing agents and teams',
+  summary: 'Build a small set of real tasks, check the result first, and then find out which member of the team earns its place.',
+  goals: [
+    'Build a first test set from real use, with a clear check for each task',
+    'Compare a team fairly with one agent',
+    'Find out what each member adds by removing it',
+    'Use a trace to find the first step that went wrong',
+  ],
+  terms: [
+    ['Test set', 'A fixed list of tasks with a check for each one.', '50 real support tickets'],
+    ['Grader', 'What decides whether a task passed. It can be code, a model or a person.', 'A unit test'],
+    ['Ablation', 'Removing one part to see what it was worth.', 'The team without the critic'],
+    ['Trace', 'The full record of a run, with every message, tool call and result.', 'A flight recorder'],
+    ['Cost per solved task', 'All money spent, divided by the tasks that passed.', '$2.25'],
+  ],
+}
+
+Your team has a researcher, a writer, a critic and a tester. It solves 80 of 100 tasks. Is that thanks to the critic, or in spite of it?
+
+A single score for the whole team cannot tell you. This lesson shows how to find out.
+
+## The idea in plain words
+
+A football coach who wants to know how good a player is can leave the player out for a match. If the team plays just as well, that says something.
+
+You can do the same with agents, and it is easier. You can play the same match a hundred times, each time with one other player on the bench.
+
+## Start with a small test set
+
+- **Tasks.** Take [20 to 50 tasks](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) from real use, and include the ones that went wrong.
+- **A clean start.** Reset the files, the database and the memory before every run. Otherwise one run helps the next.
+- **A check.** Say for each task what a good result is. Use code where you can. Use a model as a judge for text that code cannot check, and compare the judge with people first.
+
+Check the **result** before you look at the steps. Agents can find a good way that you did not think of. Look at the steps for hard rules, such as "never delete a customer record", and to find out why a run failed.
+
+The AI Evaluation course covers the rest in depth. See [tasks and environments](/courses/ai-evaluation/#/learn/agents/tasks-and-environments), [models as judges](/courses/ai-evaluation/#/learn/judges/llm-judges) and [how many tasks you need](/courses/ai-evaluation/#/learn/statistics/how-many-questions). One warning from there matters here. With 50 tasks, a difference of three can easily be luck.
+
+## Leave one out
+
+<TeamTestViz />
+
+<Callout type="try">
+
+1. The full team solves 80 tasks, and a solved task costs \$2.25.
+2. Switch off the critic. The team loses 1 task and saves 50 cents per task. A solved task now costs \$1.65.
+3. Switch the critic back on and switch off the tester. The team loses 9 tasks and saves only 20 cents per task. The tester earns its place.
+4. Look at the gray bar. One agent with the full budget solves 70 tasks. The team is better here, but by less than it seemed.
+
+</Callout>
+
+Removing a part to see what it was worth is called an **ablation**. It is a quick version of the [fair share](#/learn/group-decisions/sharing-the-reward) from the lesson on rewards.
+
+<Callout type="example">
+
+The numbers in the figure are invented. This is how to read them.
+
+- **Full team.** \$1.80 per task and 80 solved, so 180 / 80 = 2.25 dollars per solved task.
+- **Without the critic.** \$1.30 per task and 79 solved, so 130 / 79 = 1.65 dollars.
+- **What the critic costs.** It adds 50 dollars per 100 tasks and solves 1 more task. That one task costs 50 dollars.
+
+Whether 50 dollars is too much depends on the task. For a shopping list it is. For a medical report it may be cheap.
+
+</Callout>
+
+## Compare with one agent
+
+Every team needs one comparison above all others. It is a single agent with the same tools and **the same budget**.
+
+A team uses more tokens. If one agent may also use them, for example for a second try and a check, it gets better too. Only what is left after that is the gain of working together. The lesson on [when teams help](#/learn/multi-agent/when-teams-help) shows how often that gain is zero or less.
+
+## Find the first mistake
+
+When a run fails, it is easy to blame the last agent. The writer wrote the wrong number. But the writer may have received that number from the researcher.
+
+A **trace** settles this. Read it from the start and stop at the first step that is wrong. Do this yourself, because in [a 2025 study](https://arxiv.org/abs/2505.00212) the best automatic method found the right step only 14.2% of the time. Then put it in one of three groups.
+
+- **The agent had what it needed and got it wrong.** Improve the instructions, the model or the tools of that agent.
+- **The agent never received what it needed.** Fix the [handoff](#/learn/multi-agent/communication-and-handoffs).
+- **A check let it pass.** Fix the check.
+
+Count the groups over all failed runs, and start with the largest. Turn each failure you fix into a new task in the test set, so that it cannot come back unnoticed.
+
+<Callout type="interview">
+
+"You built a team of agents. How do you know it is good?" Start with real tasks and a check on the result. Compare with one agent that has the same budget. Remove the members one by one. Run each task several times, and report the cost per solved task next to the share of tasks solved. End with traces, and with failures that become new tests.
+
+</Callout>
+
+<Callout type="warn">
+
+**Testing each agent alone and stopping there.** Four good agents can make a bad team, because [part of the trouble](https://arxiv.org/abs/2503.13657) sits between them. Test each agent to find weak parts, and test the whole team to know what you have.
+
+</Callout>
+
+<Callout type="plain">
+
+Test on real tasks and check the result first. Compare the team with one agent that may spend as much. Remove members one at a time, and read the trace to the first mistake.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+The team solves 60 tasks with the critic and 60 without it. What do you do?
+
+<Answer>
+Remove the critic, unless it catches rare and costly mistakes that these tasks do not contain. If you fear those, add such tasks to the test set and look again.
+</Answer>
+</Question>
+
+<Question>
+A team costs \$3 per task and solves 60%. One agent costs \$1 and solves 50%. What does a solved task cost for each?
+
+<Answer>
+5 dollars for the team, because 3 / 0.6 = 5. For one agent it is 2 dollars, because 1 / 0.5 = 2. The team is worth it only if the extra solved tasks are worth the difference.
+</Answer>
+</Question>
+
+<Question>
+The final report names the wrong year. In the trace, the researcher found the right year and the summary left it out. What do you fix?
+
+<Answer>
+The handoff. Make the year a required field in the message. A better writer would not help, because it never saw the right year.
+</Answer>
+</Question>
+
+<Question>
+Why must every run start with a clean memory?
+
+<Answer>
+Otherwise a later run can use notes from an earlier one. The score then goes up without the agent getting better.
+</Answer>
+</Question>

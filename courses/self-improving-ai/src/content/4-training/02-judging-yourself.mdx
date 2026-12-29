@@ -1,0 +1,111 @@
+import { JudgeViz } from '../../viz/training/JudgeViz'
+
+export const meta = {
+  title: 'Being your own judge',
+  summary: 'For writing and advice there is no answer key. A model can score its own answers and train on the scores, and it can only improve as far as it can judge.',
+  goals: [
+    'Explain how a preference pair trains a model',
+    'Describe the role of a constitution',
+    'Explain why the judge sets the limit',
+    'Name one way in which a self-judge goes wrong',
+  ],
+  terms: [
+    ['Preference pair', 'Two answers to one question, with a mark for the better one.', 'Answer A is better than answer B'],
+    ['Constitution', 'A short list of written principles that guides the judgment.', '"Choose the answer that is less harmful"'],
+    ['Self-rewarding model', 'A model that writes the answers and also scores them.', 'Llama 2 70B in three rounds'],
+    ['Length bias', 'The tendency of a judge to prefer longer answers.', 'The same content in twice the words wins'],
+  ],
+  papers: ['bai-2022', 'yuan-2024', 'wu-2024'],
+}
+
+Which of two poems is better? No answer key exists. For years, companies paid people to compare answers. Then they asked whether the model could do the comparing.
+
+## The idea in plain words
+
+You can often tell which of two songs is better, even if you could write neither. Judging is easier than making. So a model that can judge a bit better than it writes can teach itself to write.
+
+The training data is a **preference pair**, which is two answers to one question and a mark for the better one. Training makes answers like the better one more likely and answers like the other one less likely.
+
+## Rules on paper
+
+[Bai et al. (2022)](https://arxiv.org/abs/2212.08073) wanted a model that is helpful and does no harm. They wrote a short list of principles and called it a **constitution**. The model then did two things.
+
+1. It criticized its own answers with a principle in hand and rewrote them. It was trained on the new versions.
+2. It compared pairs of answers and chose the one that fits the principles better. A second round of training used these choices.
+
+People wrote the principles. They no longer labeled which answers were harmful. That is a large change, because a few sentences replaced tens of thousands of labels, and anyone can read the sentences.
+
+## One model, two jobs
+
+[Yuan et al. (2024)](https://arxiv.org/abs/2401.10020) let one model do everything. It writes several answers, scores them from 0 to 5, and trains on the best and the worst. This is a **self-rewarding model**. After training, both the answers and the scoring had improved. After three rounds, it won 62.5% of the comparisons with the starting model and lost 9.8%.
+
+Why is it so important that the judge improves too?
+
+<JudgeViz />
+
+<Callout type="try">
+
+1. The judge does not improve at first. The writer climbs fast and then stops at the level of the judge.
+2. Let the judge improve by 5% per round. The writer keeps climbing.
+3. Raise it to 10%. After 12 rounds, the writer is far beyond the old limit.
+
+</Callout>
+
+A writer cannot learn a difference that the judge does not see. So the judge sets the limit. [Wu et al. (2024)](https://arxiv.org/abs/2407.19594) therefore train the judging directly. In their method, called Meta-Rewarding, the model also judges its own judgments. On a test in which a judge compares answers, a model with 8 billion weights went from winning 22.9% to winning 39.4%.
+
+<Callout type="example">
+
+The question is "Explain gravity to a child". The model writes two answers and scores them.
+
+- "Gravity is the curvature of spacetime caused by mass." Score 2, with the note "correct, and not for a child".
+- "The Earth pulls everything toward it. That is why a ball comes down." Score 5.
+
+The pair goes into the training set. The next version uses simpler words for children.
+
+</Callout>
+
+<Callout type="warn">
+
+**Preferring its own habits.** A judge that likes long answers trains a writer that writes long answers. The scores rise, and the text gets worse. Wu et al. saw this **length bias** and had to correct for it. The scores of the system itself will never show such a problem.
+
+</Callout>
+
+The lesson [LLM judges](/courses/ai-evaluation/#/learn/judges/llm-judges) in the course on evaluation covers more of these biases.
+
+<Callout type="research">
+
+A constitution is an interface for control. It is short, people can read it, and a change in one sentence changes the model. Yet nobody knows exactly how a sentence turns into behavior. How precise can such rules be before they stop working, and how would you test that each one is followed?
+
+</Callout>
+
+<Callout type="plain">
+
+When there is no answer key, a model can compare its own answers and train on the choices. It improves only as far as its judgment reaches, so the judge must improve as well. Check from outside whether the quality rises.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does the writer stop improving when the judge stays the same?
+
+<Answer>
+Above a certain quality, the judge can no longer tell which answer is better. The choices become random, and there is nothing left to learn from them.
+</Answer>
+</Question>
+
+<Question>
+Who decides what is good in Constitutional AI?
+
+<Answer>
+The people who write the principles. The model applies them, so the values come from outside and the labeling work does not.
+</Answer>
+</Question>
+
+<Question>
+The scores that a self-rewarding model gives itself rise in every round. Is that proof of progress?
+
+<Answer>
+No. The writer may have learned to please the judge. You need a test that is independent of the model, such as human readers.
+</Answer>
+</Question>

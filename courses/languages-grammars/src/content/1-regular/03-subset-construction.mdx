@@ -1,0 +1,124 @@
+import { SubsetViz } from '../../viz/SubsetViz'
+
+export const meta = {
+  title: 'Subset construction',
+  summary: 'Turn any NFA into an equivalent DFA by letting each DFA state stand for a set of NFA states.',
+  plain: 'When you simulate an NFA, you keep a list of all the states it might be in. The subset construction precomputes every such list you could ever need and turns each one into a single state of an ordinary DFA. It is like replacing “I might be in the kitchen or the hallway” with one new room called “kitchen-or-hallway”. The result accepts exactly the same strings, though it can have many more states.',
+  goals: [
+    'Carry out the subset construction by hand',
+    'Explain why the resulting DFA accepts exactly L(N)',
+    'Explain the 2ⁿ worst-case blow-up',
+    'State the theorem: NFAs and DFAs recognize the same class of languages',
+  ],
+  notation: [
+    ['D = (\\mathcal{P}(Q), \\Sigma, \\delta_D, E(\\{q_0\\}), F_D)', 'D is the subset automaton', 'DFA built from NFA N'],
+    ['\\delta_D(S, a) = E\\big(\\bigcup_{q \\in S} \\delta(q, a)\\big)', 'delta D of S and a', 'Follow all arrows, then close under ε'],
+    ['F_D = \\{ S \\mid S \\cap F \\neq \\emptyset \\}', 'F D', 'A subset accepts if it contains an NFA accept state'],
+    ['L(D) = L(N)', 'D and N are equivalent', 'Same language'],
+  ],
+  terms: [
+    ['Subset construction', 'The procedure that turns an NFA into a DFA whose states are sets of NFA states; also called the powerset construction.'],
+    ['Equivalent automata', 'Two machines that accept exactly the same set of strings, however different they look.'],
+    ['Reachable state', 'A state that some input string can actually lead to from the start state.'],
+    ['Worklist', 'A to-do list of discovered states whose outgoing arrows have not been computed yet.'],
+    ['Dead state', 'A non-accepting state that every symbol leads back into, so the input can never be accepted once the machine is there.'],
+    ['Exponential blow-up', 'The fact that the DFA can need up to 2 to the power n states for an NFA with n states.'],
+    ['DFA minimization', 'Merging DFA states that no future input can tell apart, giving the smallest DFA for the language.'],
+  ],
+}
+
+Simulating an NFA in the last lesson meant tracking a **set** of active states. The subset construction ([Rabin and Scott, 1959](https://doi.org/10.1147/rd.32.0114)) does that tracking ahead of time: it turns each set the simulation could ever be in into one state of a DFA. The result is a DFA $D$ that is **equivalent** to the NFA $N$, meaning it accepts exactly the same strings.
+
+## The construction
+
+Given an NFA $N = (Q, \Sigma, \delta, q_0, F)$, the four lines below define the DFA $D$. In words:
+
+- the states of $D$ are sets of NFA states,
+- the start state of $D$ is the set the NFA starts in, after free ε-moves,
+- from a set $S$ on symbol $a$, follow every $a$-arrow out of every state in $S$, then take the ε-closure,
+- a set is accepting if it contains at least one NFA accept state.
+
+$$
+\begin{aligned}
+Q_D &= \mathcal{P}(Q) \quad \text{(in practice: only the reachable subsets)}\\
+q_D &= E(\{q_0\}) \\
+\delta_D(S, a) &= E\Big( \bigcup_{q \in S} \delta(q, a) \Big) \\
+F_D &= \{ S \subseteq Q \mid S \cap F \neq \emptyset \}
+\end{aligned}
+$$
+
+The transition rule is exactly one step of the NFA simulation from lesson 1.2, now computed once and stored as an arrow.
+
+In principle $D$ has a state for every subset of $Q$. In practice you only build the **reachable** ones: those some input actually leads to. Do it as a search with a *worklist*, a to-do list of sets whose arrows you have not computed yet:
+
+1. Put the start set on the worklist.
+2. Take a set off the list. For each symbol, compute the next set.
+3. If that set is new, make it a new DFA state and add it to the list.
+4. Repeat until the list is empty.
+
+## A worked example
+
+Take the "ends with ab" NFA: $q_0$ loops on `a` and `b`, $q_0 \xrightarrow{a} q_1$, $q_1 \xrightarrow{b} q_2$, and $q_2$ accepts. There are no ε-arrows, so every closure is the set itself.
+
+- Start: $\{q_0\}$.
+- $\{q_0\}$ on `a`: $q_0$ goes to $q_0$ and $q_1$, giving $\{q_0, q_1\}$ (new). On `b`: $\{q_0\}$ (already known).
+- $\{q_0, q_1\}$ on `a`: $q_0 \to \{q_0, q_1\}$ and $q_1$ has no `a`-arrow, giving $\{q_0, q_1\}$. On `b`: $q_0 \to q_0$ and $q_1 \to q_2$, giving $\{q_0, q_2\}$ (new, and accepting because it contains $q_2$).
+- $\{q_0, q_2\}$ on `a`: $\{q_0, q_1\}$. On `b`: $\{q_0\}$.
+
+The list is empty, so we stop with three DFA states. That is the same shape as the hand-made "ends with ab" DFA of lesson 1.1.
+
+Now step through the same construction in the figure. Watch the highlighted NFA states (the set being expanded) and the table, which gains a row each time a new set is found.
+
+<SubsetViz />
+
+Notice that the DFA never needed the other five subsets of $\{q_0, q_1, q_2\}$: no input reaches them.
+
+## Why it is correct
+
+After reading any string $w$, the DFA $D$ is in exactly the state that equals the set $S_{|w|}$ the NFA simulation would be tracking. This holds for the empty string by the choice of start state. If it holds for $w$, it holds for one more symbol, because $\delta_D$ is the simulation step. (This style of argument, from length 0 up one symbol at a time, is a *proof by induction* on the length of $w$.)
+
+So $D$ accepts $w$ exactly when that set contains an accept state, which is exactly when some branch of $N$ accepts. Therefore $L(D) = L(N)$.
+
+**Theorem.** A language is recognized by some NFA if and only if it is recognized by some DFA.
+
+The "if" direction is easy, since every DFA already is an NFA (one that never uses its extra freedom). The subset construction gives the "only if" direction.
+
+## The blow-up
+
+A set with $|Q|$ elements has $2^{|Q|}$ subsets, so $D$ can be exponentially larger than $N$: each extra NFA state can double the DFA. Switch the figure to "3rd-last is a". The 4-state NFA gives 8 DFA states. That is unavoidable here, because any DFA for this language must remember the last three symbols, and there are $2^3 = 8$ possibilities.
+
+Usually, though, only a small fraction of the subsets are reachable. That is why tools such as lexer generators (module 3) can build DFAs from realistic NFAs at all.
+
+<Callout type="note">
+Practical tools go one step further and **minimize** the DFA: they merge states that no future input can tell apart. ([Hopcroft's algorithm (1971)](https://doi.org/10.1016/B978-0-12-417750-5.50022-1) is the standard fast way to do this.) For every regular language there is exactly one smallest DFA, up to the names of its states. That makes the minimal DFA a fixed, standard form for the language: two descriptions denote the same language exactly when their minimal DFAs have the same shape.
+</Callout>
+
+<Callout type="lens">
+This is a clean example of a **representation trade-off**. The NFA is compact and close to how a person states intent. The DFA is larger, but it runs in a fixed amount of time per symbol with no search. Many human–AI systems face the same choice between a concise, editable specification and a compiled, checkable artifact. The subset construction shows that the translation between them can be automatic and provably faithful, so neither audience has to give up its preferred form.
+</Callout>
+
+## Check yourself
+
+<Question>
+In the "ends with ab" example, why does the DFA state $\{q_0, q_2\}$ accept?
+
+<Answer>
+It contains $q_2 \in F$. Some branch of the NFA is in an accept state, so the DFA accepts there.
+</Answer>
+</Question>
+
+<Question>
+Can the empty set $\emptyset$ appear as a DFA state? What does it mean?
+
+<Answer>
+Yes, whenever every NFA branch has died. It is a *dead* (trap) state: every symbol leads from $\emptyset$ back to $\emptyset$, and it never accepts, since it contains no accept state.
+</Answer>
+</Question>
+
+<Question>
+An NFA has 5 states. What is the largest number of states the subset construction can produce? And why is the DFA's start state $E(\{q_0\})$ rather than just $\{q_0\}$?
+
+<Answer>
+At most $2^5 = 32$, one for each subset of the 5 states, including $\emptyset$. The start state is the ε-closure because the NFA can follow ε-arrows before reading anything. Those states are already active at the start, and leaving them out would make the DFA miss strings that the NFA accepts, such as $\varepsilon$ in the `(ab)* ∪ a*` machine.
+</Answer>
+</Question>

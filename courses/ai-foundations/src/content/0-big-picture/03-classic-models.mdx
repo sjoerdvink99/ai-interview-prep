@@ -1,0 +1,87 @@
+import { ClassifierViz } from '../../viz/ClassifierViz'
+
+export const meta = {
+  title: 'Classic models',
+  summary: 'Lines, trees and neighbors solved learning problems long before deep networks. For tables of data they are often still the best choice.',
+  goals: [
+    'Explain in one sentence each how a linear model, a decision tree and nearest neighbors decide',
+    'Predict which of the three fails on data shaped like a ring',
+    'Explain why being right on training examples is not enough',
+    'Say when you would pick a classic model over a neural network',
+  ],
+}
+
+Not every problem needs a neural network. This lesson shows three simple methods that each learn in a different way. Knowing them helps you see what neural networks add, and when you do not need one.
+
+## The idea in plain words
+
+You want to guess whether a new customer will like a film. Here are three strategies.
+
+- **Draw a line.** Give each fact about the customer a number of points. Add them up. Above a cut-off the answer is yes. This is a **linear model**.
+- **Ask questions.** "Are they under 30? Do they like horror?" Follow the answers down to a conclusion. This is a **decision tree** ([Breiman et al., 1984](https://doi.org/10.1201/9781315139470)).
+- **Look at similar people.** Find the five most similar customers and copy what most of them thought. This is **nearest neighbors** ([Cover and Hart, 1967](https://doi.org/10.1109/TIT.1967.1053964)).
+
+## See it
+
+<ClassifierViz />
+
+<Callout type="try">
+1. Start with *two groups* and *line*. A straight border is nearly perfect, and it does well on new examples too.
+2. Switch to *ring*. The line drops to the level of a coin flip. No straight border can separate a ring from its center.
+3. Now pick *tree* and increase the number of questions from 1 to 4. The tree builds a box around the center.
+4. Go back to *two groups* and set the tree to 8 questions. It gets 100% on the training examples, but about 91% on new ones. The small islands are guesses based on single points.
+</Callout>
+
+## How they compare
+
+| Method | What it learns | Strong point | Weak point |
+| --- | --- | --- | --- |
+| Linear model | one weight per input | simple, and easy to explain | only straight borders |
+| Decision tree | a list of yes or no questions | handles any shape, and mixes numbers with categories | a deep tree memorizes |
+| Nearest neighbors | nothing, it stores the examples | no training at all | slow with many examples, and weak with many inputs |
+
+One tree is unstable. Change a few examples and you get a different tree. So people train hundreds of trees and combine their answers. **Random forests** ([Breiman, 2001](https://doi.org/10.1023/A:1010933404324)) let many trees vote. **Gradient boosting** ([Friedman, 2001](https://doi.org/10.1214/aos/1013203451)) adds trees one at a time, and each new tree corrects the mistakes of the ones before it.
+
+<Callout type="real">
+For data in tables, such as bank records or hospital measurements, gradient boosting is still one of the strongest methods ([Grinsztajn et al., 2022](https://arxiv.org/abs/2207.08815)). It trains in seconds on a laptop. Try it before you reach for a neural network.
+</Callout>
+
+## What neural networks add
+
+All three methods depend on good inputs. "Age" and "income" are useful inputs. A single pixel is not. Pixel 5,017 says nothing about whether a photo shows a cat.
+
+For a long time, experts wrote programs that turned images and sound into useful inputs. A deep network **learns those inputs itself**. Its first layers find simple patterns, and later layers combine them. That is why deep learning took over images, sound and text ([LeCun et al., 2015](https://doi.org/10.1038/nature14539)), and why it matters less for tables.
+
+<Callout type="plain">
+A line adds up points. A tree asks questions. Neighbors copy. Neural networks also learn what to look at in the first place.
+</Callout>
+
+<Callout type="warn">
+Never judge a model by its score on the examples it learned from. Nearest neighbors with $k = 1$ always gets those right, because the nearest example is the point itself. Only new examples tell you whether it learned anything. The lesson on [overfitting](#/learn/training/overfitting) returns to this.
+</Callout>
+
+## Check yourself
+
+<Question>
+Nearest neighbors with $k = 3$ finds two neighbors labeled "yes" and one labeled "no". What does it answer?
+
+<Answer>
+Yes, because two of the three votes say yes.
+</Answer>
+</Question>
+
+<Question>
+You have a table with 5,000 patients and 20 measurements each. What would you try first?
+
+<Answer>
+Gradient boosting or a linear model. The inputs already mean something and the data set is small, so a deep network has little to add.
+</Answer>
+</Question>
+
+<Question>
+Why does a linear model fail on the ring?
+
+<Answer>
+It can only draw one straight border. Any straight line through a ring leaves part of the ring on both sides.
+</Answer>
+</Question>

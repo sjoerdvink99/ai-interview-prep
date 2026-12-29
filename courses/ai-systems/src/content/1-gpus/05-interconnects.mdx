@@ -1,0 +1,107 @@
+import { TopologyViz } from '../../viz/gpus/TopologyViz'
+
+export const meta = {
+  title: 'Interconnects',
+  summary: 'NVLink inside a server, InfiniBand between servers, PCIe to the CPU. The bandwidth cliff between them decides how a model is split across GPUs.',
+  goals: [
+    'Name the links between GPUs, CPUs and servers with their rough bandwidths',
+    'Explain scale-up (NVLink domain) versus scale-out (network) and where the boundary sits',
+    'Estimate the communication time of tensor parallelism inside and across servers',
+    'Explain why rack-scale NVLink systems such as NVL72 change parallelism choices',
+  ],
+  notation: [
+    ['\\text{NVLink}', 'NV link', 'NVIDIA’s GPU-to-GPU link: 900 GB/s total per H100, 1.8 TB/s per B200'],
+    ['\\text{NVSwitch}', 'NV switch', 'A switch chip that connects every GPU in an NVLink domain to every other at full speed'],
+    ['\\text{IB}', 'InfiniBand', 'The usual network between GPU servers: 400 Gb/s (50 GB/s) per GPU'],
+    ['\\text{RDMA}', 'remote direct memory access', 'A network card reads and writes GPU memory directly, bypassing the CPU'],
+    ['p', 'p', 'Number of GPUs taking part in a collective operation'],
+  ],
+}
+
+One GPU is never enough for a frontier model: the 70B model does not fit in one H100, and training it needs thousands. As soon as there are several GPUs, the speed of the wires between them becomes as important as the chips themselves. Those wires come in tiers, and leaving the server costs roughly an order of magnitude in bandwidth.
+
+## The idea in plain words
+
+GPUs in one server are like people in one room: they can talk constantly and quickly. Servers in a cluster are like offices in different buildings connected by phone lines: good enough for occasional updates, too slow for a running conversation. Work that needs constant chatter must stay in one room; work that needs occasional sync can span buildings.
+
+## The tiers
+
+The bandwidths below are line rates, the raw speed of the link. The calculations in this lesson use them too.
+
+| link | connects | bandwidth per GPU, one way | notes |
+| --- | --- | --- | --- |
+| NVLink 4 + NVSwitch | 8 H100s in one server | 450 GB/s | "900 GB/s" counts both directions; programs see about 370 GB/s |
+| NVLink 5 + NVSwitch | 8 B200s, or 72 in an [NVL72 rack](https://www.nvidia.com/en-us/data-center/gb200-nvl72/) | 900 GB/s | "1.8 TB/s" counts both directions |
+| PCIe 5 x16 | GPU to CPU, GPU to network card | 64 GB/s | also the path for loading data |
+| InfiniBand NDR (or RoCE Ethernet) | server to server | 50 GB/s (400 Gb/s) | one network card per GPU is typical |
+
+Inside an 8-GPU server, NVSwitch chips give every GPU full-speed access to every other GPU: this is the **scale-up** domain. Leaving the server means crossing to the **scale-out** network, where each GPU gets its own 400 Gb/s card and uses **RDMA** (GPUDirect) to move data straight out of HBM without involving the CPU. A whole H100 server has $8 \times 450 = 3.6$ TB/s of NVLink bandwidth but only $8 \times 50 = 400$ GB/s to the outside world.
+
+## Worked example: tensor parallelism across the cliff
+
+[Tensor parallelism](#/learn/distributed/tensor-parallelism) splits every layer across GPUs, which needs two all-reduces of the activations per layer. Take the 70B model on 8 GPUs, processing 4,096 tokens:
+
+1. **Size of one all-reduce:** $4096 \times 8192 \times 2$ bytes $\approx 67$ MB.
+2. **Traffic per GPU:** a [ring all-reduce](#/learn/distributed/collectives) sends $2(p-1)/p \approx 1.75$ times the data: 117 MB.
+3. **Per forward pass:** 2 all-reduces × 80 layers = 160, so $160 \times 117\text{ MB} \approx 19$ GB per GPU.
+4. **Time over NVLink:** $19 / 450 \approx 42$ ms. **Over InfiniBand:** $19 / 50 \approx 380$ ms.
+5. **Compute for comparison:** $2N \times 4096 \approx 5.8 \times 10^{14}$ FLOPs, split over 8 GPUs at 50% of peak: about 150 ms.
+
+Within a server, communication is a fraction of compute and can largely overlap with it. Across servers, it is more than twice the compute. This is the reason for the rule "tensor parallelism stays inside the NVLink domain", and why data and pipeline parallelism, which communicate far less often, are used across servers. [Narayanan et al. (2021)](https://arxiv.org/abs/2104.04473) reach the same layout for GPU clusters.
+
+## See it
+
+<TopologyViz />
+
+<Callout type="try">
+1. With the H100 system, click GPU 5 and then GPU 12. The same 1 GB transfer is 9× slower once it crosses the server boundary.
+2. Switch to B200 HGX. NVLink doubles, but the network does not: the cliff gets steeper.
+3. Switch to GB200 NVL72. The two groups are now part of one 72-GPU NVLink domain, and the cliff disappears for anything inside the rack.
+4. Slide the transfer size to 100 GB, roughly the BF16 gradients of a 50B model, and compare the times.
+</Callout>
+
+<Callout type="plain">
+Inside a server, GPUs talk over NVLink at hundreds of GB/s. Between servers, over a network at about 50 GB/s each. Split the model so that the parts that talk most stay inside the fast domain.
+</Callout>
+
+<Callout type="interview">
+"How would you lay out parallelism for a model on 64 GPUs in 8 servers?" Start from the topology, not the model: tensor parallelism of up to 8 inside each server over NVLink, then pipeline and data parallelism across servers over InfiniBand. Justify it with bytes per step and the 9× bandwidth gap. Mention that rack-scale NVLink (NVL72) raises the tensor- or expert-parallel limit from 8 to 72.
+</Callout>
+
+<Callout type="prod">
+Large clusters use a "rail-optimized" network: GPU $i$ of every server connects to the same leaf switch, so collectives between same-numbered GPUs cross only one switch. When a job slows down at scale, a single bad cable or network card is a common culprit, which is why large training systems such as ByteDance’s [MegaScale](https://arxiv.org/abs/2402.15627) test each node and its communication before they use it.
+</Callout>
+
+## Check yourself
+
+<Question>
+How long does it take to send 16 GB (the 8B model's BF16 gradients) from one H100 to another inside a server, and to another server?
+
+<Answer>
+NVLink: $16 / 450 \approx 36$ ms. InfiniBand: $16 / 50 = 320$ ms. The 9× gap is the main reason data-parallel training overlaps gradient communication with the backward pass.
+</Answer>
+</Question>
+
+<Question>
+A spec sheet lists "NVLink: 900 GB/s" for the H100. What number should you use for a one-directional copy from GPU 0 to GPU 1?
+
+<Answer>
+About 450 GB/s. The 900 GB/s figure is the total of all 18 links in both directions. The 450 is still the line rate. The NVLink protocol takes about 20% of it, so a program sees about 370 GB/s.
+</Answer>
+</Question>
+
+<Question>
+Why does a GB200 NVL72 rack make mixture-of-experts models easier to serve?
+
+<Answer>
+MoE layers send each token to a few experts that may live on other GPUs, an all-to-all exchange in every layer. With 72 GPUs in one NVLink domain at 900 GB/s each way, experts can be spread across the whole rack without paying the network cost; on 8-GPU servers, that traffic would cross InfiniBand at 50 GB/s.
+</Answer>
+</Question>
+
+<Question>
+Why is PCIe, not NVLink, on the path when a GPU sends data to another server?
+
+<Answer>
+The network card is a PCIe device. With GPUDirect RDMA, data goes from HBM over PCIe to the card, then onto InfiniBand. PCIe 5 x16 (64 GB/s) is faster than the 50 GB/s card, so the network, not PCIe, is still the bottleneck.
+</Answer>
+</Question>

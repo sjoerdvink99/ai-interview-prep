@@ -1,0 +1,121 @@
+import { LoanViz } from '../../viz/explanations/LoanViz'
+
+export const meta = {
+  title: 'Three kinds of explanations',
+  summary: 'One decision can be explained by its reasons, by what would change it, or by the rules behind all decisions. Each one helps with something different.',
+  goals: [
+    'Tell feature-based, counterfactual and global explanations apart',
+    'Explain the idea behind LIME and SHAP',
+    'Say when a counterfactual is the best choice',
+    'Explain why the reasoning of a language model may not be its real reason',
+  ],
+  terms: [
+    ['Feature attribution', 'A number for how much each input counted in one decision.', 'Debt lowered your score by 8 points'],
+    ['Counterfactual', 'The change that would have led to another result.', 'With 6 years in your job you would have got the loan'],
+    ['Global explanation', 'How the model works for all cases.', 'The full list of rules'],
+    ['Faithful', 'The explanation shows what the model really used.', 'Not a nice story made up afterwards'],
+  ],
+  papers: ['ribeiro-2016', 'lundberg-2017', 'wachter-2017', 'turpin-2023', 'doshi-velez-2017'],
+}
+
+The bank says no. You ask why. One employee says that your debt counted against you. The second says that you would get it if your debt were 9,000. The third gives you the rulebook. They all told the truth. Which one helped?
+
+## The idea in plain words
+
+- **Reasons.** What pushed this decision up or down?
+- **What to change.** What is the smallest change that gives another result?
+- **All rules.** How are decisions made in general?
+
+Pick by asking what the person needs to do next. A person who wants the loan needs the second. An inspector who looks for unfair rules needs the third.
+
+## See it
+
+<LoanViz />
+
+<Callout type="try">
+
+1. This person has 41 points and needs 50. Look at **Reasons**. Debt takes away the most.
+2. Open **What to change**. Three different changes would each be enough. Two more months of work will not do it, but three more years will.
+3. Open **All rules**. Now you could work out any case yourself. This model is tiny. Real ones have thousands of rules.
+
+</Callout>
+
+## Reasons for one decision
+
+Large models have no short list of rules. Two methods look at the model from the outside.
+
+**LIME**, by [Ribeiro, Singh and Guestrin (2016)](https://arxiv.org/abs/1602.04938), changes the input a little many times and looks at what happens to the answer. Then it fits a simple model that is right *near this one case*. Think of a map of your street. It is useless for the country and good enough to find the baker.
+
+**SHAP**, by [Lundberg and Lee (2017)](https://arxiv.org/abs/1705.07874), treats the inputs like players in a team and divides the score fairly between them. The parts add up to the difference between this case and an average one. The bars in the figure work this way.
+
+The LIME paper has a famous test. The authors trained a bad model that told wolves from huskies by looking for *snow*. They showed its answers to 27 students. Before seeing explanations, 10 of them trusted the bad model. After seeing which pixels counted, only 3 did, and 25 mentioned the snow.
+
+## What would change it
+
+[Wachter, Mittelstadt and Russell (2018)](https://arxiv.org/abs/1711.00399) propose **counterfactual explanations** for decisions about people. They say what would have to be different to get another result. The authors name three uses. A person can understand the decision, contest it, and know what to change.
+
+There is a practical benefit too. The bank does not have to reveal its whole model.
+
+A counterfactual can also be useless or unfair. "You would get the loan if you were ten years younger" is true and helps nobody. Choose changes that the person can make.
+
+<Callout type="example">
+
+One rejected loan, three people.
+
+- **The applicant** gets "with a debt of 9,000 or less you would pass".
+- **The employee** who must defend the decision gets the three reasons with their points.
+- **The inspector** gets all rules and the results for different groups.
+
+</Callout>
+
+## When a model explains itself
+
+You can ask a language model why it gave an answer, and it will write a clear text. That text is another output of the model, and it can be wrong.
+
+[Turpin et al. (2023)](https://arxiv.org/abs/2305.04388) showed this with a trick. They gave examples in which the right option was always (A). The models began to choose (A) more often, and the accuracy of one model fell by 19 points. In a second test the prompt suggested a wrong answer, and the accuracy fell by up to 36 points. The written reasoning almost never mentioned the trick. It gave other reasons that sounded good.
+
+An explanation is **faithful** if it shows what the model really used. A nice story and a faithful one can look exactly the same.
+
+<Callout type="warn">
+
+**Reading a reason as a cause in the world.** "Years in your job counted against you" describes the model. It does not say that people with less time in a job repay less. If the model is wrong, the explanation tells you correctly how it is wrong.
+
+</Callout>
+
+<Callout type="research">
+
+[Doshi-Velez and Kim (2017)](https://arxiv.org/abs/1702.08608) ask for evidence at three levels. Test with real users on a real task, with people on a simpler task, or without people on a formal measure. Say which level you used. When they wrote this, many claims rested on the feeling that you know a good explanation when you see it.
+
+</Callout>
+
+<Callout type="plain">
+
+Reasons explain one decision, a counterfactual says what to change, and rules explain the whole model. Pick the one that fits what the person must do next. Do not trust a model's own story without a test.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A student fails an exam and wants to pass next time. Which kind of explanation helps most?
+
+<Answer>
+A counterfactual. It says what would have been enough, for example two more points on the last question.
+</Answer>
+</Question>
+
+<Question>
+LIME explains one prediction with a simple model. Can you use this simple model for other cases?
+
+<Answer>
+Not in general. It is made to be right only near the case that it explains.
+</Answer>
+</Question>
+
+<Question>
+A chatbot explains its answer step by step. Why is that not proof of how it got there?
+
+<Answer>
+The explanation is generated text. Studies show that it can leave out the thing that really changed the answer.
+</Answer>
+</Question>

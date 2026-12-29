@@ -1,0 +1,115 @@
+import { OpenLagViz } from '../../viz/safeguards/OpenLagViz'
+
+export const meta = {
+  title: 'Open weights',
+  summary:
+    'Publishing a model’s weights lets anyone study, adapt and run it, and also lets anyone remove its safeguards, forever. The real benefits and risks, the marginal-risk question that should decide most cases, how far open models trail closed ones, staged release, and how the EU and US treat open models as of late 2026.',
+  goals: [
+    'List the main benefits and risks of releasing model weights',
+    'Explain why safeguards can be fine-tuned away and why release is irreversible',
+    'Apply the marginal-risk framework (Kapoor et al. 2024) to a release decision',
+    'Use the lag between closed and open frontiers to reason about when a capability becomes uncontrollable',
+    'State how the EU AI Act treats open-source general-purpose models',
+  ],
+  terms: [
+    ['Open-weights model', 'A model whose trained weights are published for anyone to download and run', 'Llama, DeepSeek-R1, gpt-oss'],
+    ['Open source (for AI)', 'A stricter term: weights plus the freedom to use, study, modify and share, and enough information about training to rebuild it', 'The Open Source Initiative’s 2024 definition'],
+    ['Marginal risk', 'The extra risk a release adds compared with what is already possible with existing tools and models', 'Information already easy to find online adds little'],
+    ['Staged release', 'Publishing a model in steps, smaller versions or limited access first, to learn about misuse before full release', 'GPT-2 in four sizes across 2019'],
+    ['Safety fine-tuning removal', 'Cheap further training that undoes a model’s refusals', 'Fine-tuning costing under 200 dollars on Llama 2-Chat in 2023 studies'],
+    ['Open-closed gap', 'How far the best open-weights models trail the best closed ones', 'About four months in 2026, by Epoch AI’s estimate'],
+  ],
+}
+
+[Weight security](#/learn/safeguards/securing-model-weights) is about stopping weights from leaking. Some developers do the opposite on purpose: they publish them. Meta’s Llama models, DeepSeek’s and Alibaba’s Qwen models, Mistral’s and, since August 2025, OpenAI’s [gpt-oss](https://openai.com/index/introducing-gpt-oss/) are all downloadable. Whether that is good is one of the most argued questions in AI policy, and the honest answer is that it depends on the capability.
+
+## The idea in plain words
+
+Publishing weights is like publishing a recipe instead of selling the dish. Anyone can cook it, improve it, check what is in it and make it in their own kitchen without asking permission. Nobody can take the recipe back, and nobody can check what people do with it. For most recipes that is a large net gain. For a very small number it would not be, and the hard part is knowing which is which before you publish.
+
+## Benefits
+
+[Kapoor et al. (2024)](https://arxiv.org/abs/2403.07918), a large group of researchers from academia and industry, list what makes open models distinctive: broader access, greater ability to customise, local adaptation and inference, the inability to take access back, and the inability to monitor or moderate use. The first three bring real benefits:
+
+- **Research and transparency.** Safety and interpretability research ([probes, sparse autoencoders](#/learn/evaluation/interpretability-and-monitoring)) needs access to weights and activations. Outsiders can audit the model itself, not only a company’s claims.
+- **Competition.** Open models lower the cost of entry and reduce dependence on a few providers.
+- **Local control and privacy.** Hospitals, governments and companies can run a model on their own hardware without sending data to a third party.
+- **Sovereignty.** Countries and languages that big providers neglect can adapt a model themselves.
+
+## Risks
+
+- **Safeguards can be removed.** Studies in 2023 removed Llama 2-Chat’s refusal training with fine-tuning that cost under \$200 ([Lermen et al.](https://arxiv.org/abs/2310.20624); [Gade et al.](https://arxiv.org/abs/2311.00117)). [Arditi et al. (2024)](https://arxiv.org/abs/2406.11717) found that refusal in many open models is controlled by a single direction in the activations, which can be edited out without any training.
+- **No monitoring.** Account bans, classifiers and rate limits from the [safeguards lesson](#/learn/safeguards/safeguards-and-control) do not exist for a model running on someone’s own machine.
+- **Release is irreversible.** Once weights are mirrored across the internet, a developer cannot recall them if a dangerous capability is found later.
+
+## The marginal-risk question
+
+The most useful frame, from Kapoor et al., asks not “could this model be misused?” (any capable model could) but “**how much does releasing it add**, compared with what attackers can already do?”. Their framework walks through six steps: identify the threat; describe the risk that already exists without open models; check what defences already exist; look for evidence that open release adds risk; ask how easily society could defend against any new risk; and state the uncertainties and assumptions.
+
+The answer changes with capability. For spam, an open model adds little to what closed APIs and existing tools already allow. For a capability that no public model has yet, open release adds a lot, and permanently. That is why frontier frameworks and some developers test open releases for **worst-case fine-tuning**: OpenAI [fine-tuned gpt-oss on biology and cyber data itself](https://arxiv.org/abs/2508.03153) before release, to estimate what a malicious user could reach.
+
+## How far behind are open models?
+
+If open models trailed closed ones by many years, the question would be easy: by the time an open model reached a dangerous capability, closed deployments would have revealed the problem and defences would be ready. Epoch AI [estimated in 2024](https://epoch.ai/publications/open-models-report) that the best open models trailed the best closed ones by roughly a year on standard benchmarks, with wide variation. Its [May 2026 estimate](https://epoch.ai/data-insights/open-closed-eci-gap), on a broader index of capabilities, was about four months. The two numbers use different measures, so they do not show that the gap shrank. [DeepSeek-R1](https://arxiv.org/abs/2501.12948) (January 2025) came within months of OpenAI’s o1 on reasoning benchmarks. A lag of months, not years, means the window between “a closed model can do this” and “anyone can do this” is short.
+
+**Staged release** stretches that window on purpose. OpenAI [released GPT-2 in four steps](https://arxiv.org/abs/1908.09203) of increasing size during 2019, watching for misuse at each one. [Solaiman (2023)](https://arxiv.org/abs/2302.04844) describes a gradient of options between fully closed and fully open: API access, research access, released weights with use restrictions, and full openness.
+
+## How laws treat open models
+
+As of late 2026:
+
+- [**EU AI Act.**](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) Providers of general-purpose models released under a free and open-source licence, with weights and architecture public, are exempt from the technical-documentation and downstream-information duties, but not from the copyright policy or the training-content summary. The exemption does not apply to models with [systemic risk](#/learn/eu/general-purpose-models), which carry the full duties, and it is meant for genuinely free releases rather than monetised ones.
+- **United States.** A [July 2024 NTIA report](https://www.ntia.gov/programs-and-initiatives/artificial-intelligence/open-model-weights-report) recommended against restricting open-weights models for now while building the capacity to monitor risks. The July 2025 [AI Action Plan](https://www.whitehouse.gov/wp-content/uploads/2025/07/Americas-AI-Action-Plan.pdf) explicitly encourages open-source and open-weight models.
+
+## See it
+
+<OpenLagViz />
+
+<Callout type="try">
+1. With the defaults, closed models cross the threshold in 2.5 years and open ones a year later: a 12-month window.
+2. Set the lag to 3 months. The window almost vanishes: whatever the closed developer learns after crossing, it has a season to act on it.
+3. Set catch-up to 3 months per year with a 12-month lag. A shrinking gap shortens the window for higher thresholds more than for lower ones.
+4. Lower the threshold below today’s closed level. The closed frontier is already past it; the window left is only the time until open models arrive.
+</Callout>
+
+<Callout type="plain">
+Open-weights models let anyone study, adapt and run AI on their own terms, which helps research, competition, privacy and countries building their own tools. But their safeguards can be cheaply removed, nobody can watch how they are used, and a release cannot be undone. The useful question is how much a release adds to what is already possible. Open models trail closed ones by months, not years, so the time between a capability appearing and anyone having it is short. EU law eases some duties for open models but not for the most capable ones.
+</Callout>
+
+<Callout type="debate">
+Should the most capable models be released openly? **For:** concentrating powerful AI in a few companies or states is itself a risk; openness enables independent safety research and scrutiny; and so far evidence of large marginal harm from open models is limited. **Against:** a single release with a dangerous capability cannot be undone, removing safeguards is cheap, and “so far” is weak evidence when capabilities are rising fast. Many on both sides converge on a conditional position: open by default, with pre-release testing (including worst-case fine-tuning) for specific dangerous capabilities.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why are open models’ safety training and closed models’ safety training not equivalent safeguards, even if they are identical?
+
+<Answer>
+For a closed model, refusals are backed by classifiers, monitoring and account enforcement, and the developer can update them. For an open model, the refusals are the only safeguard, they can be removed with cheap fine-tuning or activation editing, and the developer cannot update or recall the model.
+</Answer>
+</Question>
+
+<Question>
+Apply the marginal-risk question to an open model that writes convincing phishing emails.
+
+<Answer>
+Ask what attackers can already do: closed models, templates and human writers already produce convincing phishing, and existing defences (spam filters, authentication) apply regardless of origin. The marginal risk is probably small, unless the model adds something new, such as automating whole campaigns at a scale existing tools could not.
+</Answer>
+</Question>
+
+<Question>
+Closed models are expected to reach a dangerous capability in 18 months, and open models trail by 9 months. How long is the window, and what could be done in it?
+
+<Answer>
+About 9 months, if the lag holds. In that window closed developers can deploy safeguards, defenders can prepare (patching, detection, medical countermeasures in the bio case), and policymakers can decide whether open release of models with that capability should be tested or restricted.
+</Answer>
+</Question>
+
+<Question>
+Does the EU AI Act exempt all open-source models from its general-purpose model duties?
+
+<Answer>
+No. Free and open-source models are exempt only from the technical-documentation and downstream-information duties, still need a copyright policy and a training-content summary, and lose the exemption entirely if they have systemic risk.
+</Answer>
+</Question>

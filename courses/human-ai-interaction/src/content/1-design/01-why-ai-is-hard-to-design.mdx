@@ -1,0 +1,110 @@
+import { QuadrantViz } from '../../viz/design/QuadrantViz'
+
+export const meta = {
+  title: 'Why AI is hard to design with',
+  summary: 'You can sketch a button before it exists. You cannot sketch what a model will say. Two properties of AI explain why.',
+  goals: [
+    'Explain capability uncertainty and output complexity',
+    'Place an AI system on one of four levels',
+    'Choose a design method that fits the level',
+    'Look for ideas where a mediocre model is good enough',
+  ],
+  terms: [
+    ['Capability uncertainty', 'Not knowing in advance what the system can do and how well.', 'Will it understand my accent?'],
+    ['Output complexity', 'How many different outputs the system can give.', 'Face or no face, against any possible text'],
+    ['Prototype', 'A quick, rough version that you make to learn something.', 'A paper drawing of an app'],
+  ],
+  papers: ['dove-2017', 'yang-2020', 'yildirim-2023'],
+}
+
+A designer draws a login screen on paper. Everybody in the room understands it, and it will work as drawn. Now ask the same designer to draw a writing assistant. They can draw the box. They cannot draw what appears in it.
+
+## The idea in plain words
+
+An architect knows how bricks behave. Imagine bricks that are sometimes strong and sometimes soft, and that change after the house is built. You could still build, but not from a drawing alone. You would have to test walls all the time.
+
+AI is a material like that. [Dove et al. (2017)](https://doi.org/10.1145/3025453.3025739) asked designers about machine learning. They saw it as a difficult **design material**. It was hard to understand, and hard to make quick prototypes with.
+
+## Two sources of trouble
+
+[Yang et al. (2020)](https://doi.org/10.1145/3313831.3376301) asked whether AI is really different from other software. They found two causes.
+
+- **Capability uncertainty.** You do not know what the system can do. This changes with the data, the user and the moment, and it may keep changing after release.
+- **Output complexity.** The system can give so many different outputs that nobody can look at them all in advance.
+
+If you combine the two, you get four levels.
+
+<QuadrantViz />
+
+<Callout type="try">
+
+1. Click **Level 1**. A face detector finds a face or it does not. You can draw both cases, so ordinary design methods work.
+2. Click **Level 2**. You can no longer draw every answer. You need real data and many examples.
+3. Click **Level 4**. The system changes and its answers are open. What users meet next month does not exist yet.
+
+</Callout>
+
+## What to do at each level
+
+The useful message is that *AI* is too broad a word for planning a design process. Ask for the level first.
+
+At levels 1 and 2 you can fake the system. A person plays the machine, or you show prepared answers. The lesson on [Wizard of Oz studies](#/learn/research/wizard-of-oz) shows how. At levels 3 and 4 a fake teaches you little, because the real behavior comes from months of use. You need small releases, good logging and ways for people to correct the system.
+
+## Start with the right idea
+
+Many AI projects fail earlier, because they choose a task that needs an almost perfect model. [Yildirim et al. (2023)](https://doi.org/10.1145/3563657.3596058) collected 40 AI features from existing products and used them to help teams find ideas. One of their lessons is to look for places where **moderate performance** already has value.
+
+<Callout type="example">
+
+A hospital wants to use AI for scans.
+
+- **Idea A.** The model writes the diagnosis. It must almost never be wrong, so the project depends on a model that may never come.
+- **Idea B.** The model sorts the pile, so that scans that look urgent are read first. If it is wrong, a doctor still reads the scan, only later.
+
+Idea B is worth something with a mediocre model. It is also easier to test, because the output is an order and not a text.
+
+</Callout>
+
+<Callout type="warn">
+
+**Designing for the best answer.** A mock-up almost always shows a perfect output. Draw three screens for each feature. One for a good answer, one for a wrong answer that looks good, and one for no answer. The last two take most of the design work.
+
+</Callout>
+
+<Callout type="research">
+
+Yang and colleagues give you a clear way to state scope. Say which level your system has, and which of the two problems your method addresses. A tool that shows many outputs side by side works on output complexity. A tool that tells users what a model can do works on capability uncertainty.
+
+</Callout>
+
+<Callout type="plain">
+
+AI is hard to design because you do not know what it can do and cannot see all it might say. Find out which of the two you face. Then pick a use where being right most of the time is enough.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A tool labels a photo as cat or dog and never changes. Which level is it?
+
+<Answer>
+Level 1. It learned once and has two outputs, so you can design for each of them.
+</Answer>
+</Question>
+
+<Question>
+Why does a paper prototype work badly for a system that adapts to its user?
+
+<Answer>
+The behavior you want to study appears only after long use with real data. Paper shows one moment that you made up yourself.
+</Answer>
+</Question>
+
+<Question>
+You have a model that is right 70% of the time. How do you find a good use for it?
+
+<Answer>
+Look for tasks where a right answer helps and a wrong one costs little, such as sorting, suggesting or making a first selection that a person checks.
+</Answer>
+</Question>

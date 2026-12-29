@@ -1,0 +1,175 @@
+import { RaschViz } from '../../viz/models/RaschViz'
+
+export const meta = {
+  title: 'The Rasch model',
+  summary:
+    'The chance of a right answer depends on one thing only, which is how far the ability of the model lies above the difficulty of the question.',
+  goals: [
+    'Explain the Rasch model in one sentence',
+    'Compute the chance of a right answer by hand',
+    'Say what the model gives you that an average does not',
+    'List its assumptions and check them',
+  ],
+  terms: [
+    ['Ability (θ)', 'A number that says how strong a model is.', 'θ = 1 is stronger than θ = 0'],
+    [
+      'Difficulty (β)',
+      'The ability a model needs to answer the question right half of the time.',
+      'β = 1 needs an ability of 1 for a 50% chance',
+    ],
+    ['Odds', 'The chance of success divided by the chance of failure.', '75% right against 25% wrong gives odds of 3'],
+    [
+      'Local independence',
+      'Once you know ability and difficulty, one answer tells you nothing about another.',
+      'It fails when five questions share one passage',
+    ],
+    ['Sufficient', 'A summary that keeps everything the data say about ability.', 'The number of right answers, under the Rasch model'],
+  ],
+}
+
+Model A scores 80% on an easy test. Model B scores 60% on a hard test. Which one is better? An average cannot answer that. The Rasch model can, as long as the two tests share some questions or some models.
+
+## The idea in plain words
+
+Think of a high jumper and a bar. Whether the jumper clears the bar depends on two things. One is how high the jumper can jump. The other is how high the bar is. Both are measured in the same unit, so you can subtract one from the other.
+
+The Rasch model, named after the statistician [Georg Rasch](https://doi.org/10.1111/j.2044-8317.1966.tb00354.x), treats a question as a bar. Ability is how high the model can jump. Difficulty is the height of the bar.
+
+- Ability equal to difficulty gives a 50% chance.
+- Ability above difficulty gives more than 50%.
+- Ability below difficulty gives less than 50%.
+
+## The formula
+
+<Breakdown
+  tex="P(Y_{ij} = 1) = \sigma(\theta_i - \beta_j) \qquad \sigma(z) = \frac{1}{1 + e^{-z}}"
+  parts={[
+    ['Y_{ij}', 'the result of model i on question j, which is 1 for right and 0 for wrong'],
+    ['P(Y_{ij} = 1)', 'the chance that the answer is right'],
+    ['\\theta_i', 'the ability of model i'],
+    ['\\beta_j', 'the difficulty of question j'],
+    ['\\sigma', 'the sigmoid, an S-shaped curve that turns any number into a chance between 0 and 1'],
+  ]}
+/>
+
+You only need a few values to get a feeling for the curve.
+
+| Ability minus difficulty | Chance of a right answer |
+| ------------------------ | ------------------------ |
+| −2                       | 12%                      |
+| −1                       | 27%                      |
+| 0                        | 50%                      |
+| 1                        | 73%                      |
+| 2                        | 88%                      |
+| 3                        | 95%                      |
+
+## See it
+
+<RaschViz />
+
+<Callout type="try">
+
+1. Start with A at 1, B at 0 and a difficulty of 0. A answers right 73% of the time and B 50%. The gap is 23 points.
+2. Set the difficulty to 2.5. The chances are now 18% and 8%. The gap shrinks to 11 points.
+3. Set the difficulty to −3. The chances are 98% and 95%. The gap is only 3 points.
+4. Look at the last number in every step. It stays at 2.72.
+
+</Callout>
+
+The models never changed. The gap in accuracy changed because the question did. A small gap on a very easy or very hard test says little about how different two models are.
+
+## The number that does not move
+
+Divide the chance of success by the chance of failure and you get the **odds**. Under the Rasch model, the odds of A divided by the odds of B are the same on every question.
+
+<Breakdown
+  tex="\frac{\text{odds of A}}{\text{odds of B}} = e^{\theta_A - \theta_B}"
+  parts={[
+    ['\\theta_A - \\theta_B', 'the difference in ability between the two models'],
+    ['e', 'the number 2.718, the same e as in the sigmoid'],
+  ]}
+/>
+
+The difficulty is gone from the formula. So the comparison of two models does not depend on which questions you picked. This property is called **specific objectivity**. It holds only if the Rasch model describes your data.
+
+<Callout type="example">
+
+These numbers are invented. Take ability 1 for A, ability 0 for B, and a question with difficulty 0.
+
+1. A has a chance of $\sigma(1 - 0) = 0.731$. Its odds are $0.731 / 0.269 = 2.72$.
+2. B has a chance of $\sigma(0 - 0) = 0.5$. Its odds are $0.5 / 0.5 = 1$.
+3. The ratio is $2.72 / 1 = 2.72$, which is $e^1$.
+
+Now use a question with difficulty 2.5.
+
+1. A has a chance of $\sigma(-1.5) = 0.182$. Its odds are $0.182 / 0.818 = 0.223$.
+2. B has a chance of $\sigma(-2.5) = 0.076$. Its odds are $0.076 / 0.924 = 0.082$.
+3. The ratio is again 2.72.
+
+</Callout>
+
+## What you get that an average does not
+
+If every model answers the same questions, Rasch ranks the models in the same order as the average. You gain other things.
+
+- **One scale.** Abilities and difficulties are in the same unit, so you can say which questions suit which model.
+- **Different tests.** Models that answered different questions can be compared, if the questions are linked through shared models.
+- **Predictions.** You get a chance for each single answer, not only for the whole test.
+- **A test of the average itself.** The Rasch model says that the number of right answers is **sufficient**. Which questions were right adds nothing. If the model does not fit your data, that number leaves something out.
+
+## What it assumes
+
+1. **One skill.** A single number describes each model.
+2. **Equal quality.** Every question separates strong from weak equally well.
+3. **No lucky guesses.** A very weak model has a chance close to zero.
+4. **Local independence.** Answers are unrelated once you know ability and difficulty.
+
+You can check the fourth one. Subtract the predicted chance from each result. For every pair of questions, check whether what is left over moves together ([Yen, 1984](https://doi.org/10.1177/014662168400800201)). If it does, the two questions share something the model does not know about, such as the same passage.
+
+[Read chapter 3 of the textbook](https://aimsbook.org/src/chap3.html)
+
+<Callout type="warn">
+
+**Fitting the model and skipping the check.** Software returns abilities for any table, also for one where the assumptions are false. Compare the predictions with the real results before you report the abilities. The check matters even if you only report averages. The number of right answers tells the whole story only when Rasch fits.
+
+</Callout>
+
+<Callout type="research">
+
+**Report abilities next to accuracy.** This matters most when models answered different subsets, for example because some runs failed or some questions were removed. Include the difficulties too. A reader can then see whether your test had questions near the level of the models you compare.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A model has ability 0.5 and a question has difficulty 0.5. What is the chance of a right answer?
+
+<Answer>
+50%. The difference is zero, and the sigmoid of zero is one half.
+</Answer>
+</Question>
+
+<Question>
+Two models differ by 3 points on an easy test and by 23 points on a medium test. Did the difference between the models change?
+
+<Answer>
+Not necessarily. The same difference in ability gives a small gap in accuracy when questions are very easy or very hard. In the figure the abilities stayed the same and the gap went from 23 to 3 points.
+</Answer>
+</Question>
+
+<Question>
+Under the Rasch model, model A solved questions 1 to 10 and model B solved questions 11 to 20 of the same 20 questions. Which has the higher ability?
+
+<Answer>
+They get the same ability, because both have 10 right answers. If that seems wrong for your data, then the Rasch model may be wrong for your data.
+</Answer>
+</Question>
+
+<Question>
+Ten questions are about the same long document. Which assumption is at risk?
+
+<Answer>
+Local independence. A model that misreads the document will fail many of the ten at once.
+</Answer>
+</Question>

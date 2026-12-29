@@ -1,0 +1,98 @@
+import { UnembeddingViz } from '../../viz/UnembeddingViz'
+
+export const meta = {
+  title: 'Unembedding',
+  summary: 'The final residual vector becomes a score for every token through one more round of dot products.',
+  goals: [
+    'Write the logits as ℓ = W_U h and give the shape of W_U',
+    'Compute logits and probabilities by hand for a tiny example',
+    'Explain why the token whose arrow lines up best with h wins',
+    'Say what weight tying is',
+  ],
+  notation: [
+    ['W_U', 'W U, the unembedding matrix', 'Shape V × d_model: one row per token; row t is token t’s readout direction'],
+    ['\\mathbf{u}_t', 'u sub t', 'The readout direction of token t (row t of W_U)'],
+    ['\\boldsymbol{\\ell}', 'the logit vector', 'W_U h_L: one raw score for every token in the vocabulary'],
+    ['\\ell_t', 'ell sub t', 'The logit of token t: the dot product u_t · h_L'],
+    ['p(t \\mid \\ldots)', 'p of t given the context', 'The probability that the next token is t'],
+  ],
+}
+
+At the end of the model, the final residual vector $\mathbf{h}_L$ has to become a prediction: "the next token is probably *Paris*". This last step, the **unembedding**, is one more set of [dot products](/courses/interpretability/#/learn/linear-algebra/dot-product). Classifiers for images or game moves end the same way: a dot product per possible answer, then a softmax.
+
+## The idea in plain words
+
+Every token in the vocabulary owns an arrow in the residual space, its **readout direction**. To score a token, the model asks: "how much does the final vector point along this token's arrow?" That number is the token's **logit**. Higher logit, more likely token.
+
+## The formula
+
+<Breakdown
+  tex="\boldsymbol{\ell} = W_U\,\mathbf{h}_L, \qquad \ell_t = \mathbf{u}_t\cdot\mathbf{h}_L"
+  parts={[
+    ['\\mathbf{h}_L', 'the final residual stream for one position: d_model numbers'],
+    ['W_U', 'the unembedding matrix: V rows (one per token), d_model columns'],
+    ['\\mathbf{u}_t', 'row t of W_U: the readout direction of token t'],
+    ['\\ell_t', 'the logit of token t: the dot product of its direction with h'],
+    ['\\boldsymbol{\\ell}', 'all V logits stacked into one vector'],
+  ]}
+/>
+
+A [softmax](#/learn/neural-networks/softmax) then turns the logits into probabilities that add up to 1. (In practice a final LayerNorm is applied to $\mathbf{h}_L$ first.)
+
+## A worked example
+
+Take $\mathbf{h} = (2, 1)$ and three tokens with readout directions $\mathbf{u}_{\text{cat}} = (1, 0)$, $\mathbf{u}_{\text{dog}} = (0, 1)$ and $\mathbf{u}_{\text{car}} = (-1, -1)$.
+
+1. Logits: $\ell_{\text{cat}} = 2\cdot 1 + 1\cdot 0 = 2$, $\ell_{\text{dog}} = 2\cdot 0 + 1\cdot 1 = 1$, $\ell_{\text{car}} = -2 - 1 = -3$.
+2. Exponentiate: $e^{2} \approx 7.39$, $e^{1} \approx 2.72$, $e^{-3} \approx 0.05$. They add up to about $10.16$.
+3. Divide: $p \approx (0.73,\ 0.27,\ 0.005)$.
+
+*cat* wins, *dog* is a real option, and *car*, whose arrow points away from $\mathbf{h}$, is nearly impossible.
+
+## See it
+
+<UnembeddingViz />
+
+<Callout type="try">
+1. Drag $\mathbf{h}$ onto the *dog* arrow. Its logit and its bar grow, and the bar of *cat* shrinks.
+2. Drag $\mathbf{h}$ toward the *car* arrow. Now *cat* and *dog* get negative logits.
+3. Drag $\mathbf{h}$ close to the center. All logits are near 0, and the probabilities become nearly equal.
+</Callout>
+
+<Callout type="plain">
+Every token has an arrow. The model's final vector "votes" for each token by how much it points along that token's arrow. Softmax turns the votes into probabilities.
+</Callout>
+
+## One table, used twice
+
+The embedding matrix $W_E$ has one row per token, and so does $W_U$. Some models use the same table for both, which is called **weight tying** ([Press and Wolf, 2016](https://arxiv.org/abs/1608.05859)). GPT-2 does this. It saves tens of millions of weights, and it makes sense. The vector that represents *cat* on the way in is a good direction for *cat* on the way out.
+
+<Callout type="real">
+This step runs for every position at once. In training, the model predicts the next token after *every* token in the text, so one text of 1000 tokens gives 1000 predictions to learn from. When it writes, only the prediction at the last position is used.
+</Callout>
+
+## Check yourself
+
+<Question>
+GPT-2 small has $V = 50{,}257$ and $d_{\text{model}} = 768$. What is the shape of $W_U$, and of the logit vector?
+
+<Answer>
+$W_U$ has one row per token and one column per residual dimension: $50{,}257 \times 768$. The logit vector has one entry per token: $50{,}257$ numbers.
+</Answer>
+</Question>
+
+<Question>
+You make $\mathbf{h}$ twice as long without turning it. What happens to the logits and to the probabilities?
+
+<Answer>
+Every logit doubles, so the gaps between them double too. Softmax then becomes more certain, just as with a lower temperature. The ranking of the tokens stays the same.
+</Answer>
+</Question>
+
+<Question>
+A chess network ends with one score for each of 4,672 possible moves, as in [AlphaZero](https://arxiv.org/abs/1712.01815). What plays the role of the vocabulary?
+
+<Answer>
+The list of possible moves. Each move has its own readout direction, and the dot product with the final vector gives its logit.
+</Answer>
+</Question>

@@ -1,0 +1,115 @@
+import { VerifyViz } from '../../viz/explanations/VerifyViz'
+
+export const meta = {
+  title: 'Explanations you can check',
+  summary: 'People check an answer when checking is cheaper than the alternatives. An explanation helps when it lowers that cost.',
+  goals: [
+    'Explain reliance as a choice between costs',
+    'Compute whether following, checking or doing it yourself is cheapest',
+    'Recognize an explanation that makes checking easier',
+    'Design an output that can be checked in seconds',
+  ],
+  terms: [
+    ['Verify', 'To check whether an answer is right.', 'Adding up the bill yourself'],
+    ['Cost of checking', 'The time and effort it takes to know if the answer is right.', 'Reading the source page'],
+    ['Verifiable', 'Easy to check once you have it.', 'A solved sudoku'],
+  ],
+  papers: ['vasconcelos-2023', 'fok-weld-2024'],
+}
+
+A friend solves a sudoku for you. You can check it in a minute by looking at the rows. Another friend tells you the best restaurant in Rome. You could check that too, if you had a year. You will trust both, but for different reasons.
+
+## The idea in plain words
+
+We often say that people are lazy when they follow a wrong AI. There is a kinder and more useful view. People choose what is worth their effort. If checking takes as long as doing the task, nobody checks. If it takes a glance, most people do.
+
+[Vasconcelos et al. (2023)](https://arxiv.org/abs/2212.06823) tested this in five studies with 731 people. The task was to find the exit of a maze with help from an AI. When the maze was easy, explanations made no difference. When it was hard and the explanation made checking easy, people followed wrong advice less. A higher reward also made them check more. The authors conclude that overreliance is not a flaw of the mind. It is a decision about costs.
+
+## See it
+
+<VerifyViz />
+
+<Callout type="try">
+
+1. With the starting values, just following costs 6 minutes on average. Checking costs 11. A sensible person does not check.
+2. Lower **minutes to check** to 2. Now checking is the cheapest. The AI did not improve. Its answer became easier to check.
+3. Go back to 9 minutes and set **a mistake costs** to 90. Following is now the worst choice, and doing it yourself wins. The AI is of no use here until checking gets cheaper.
+
+</Callout>
+
+<Callout type="example">
+
+The starting values in the figure are 10 minutes to do the task, 9 to check, 30 for a mistake and an AI accuracy of 80%.
+
+- **Follow.** $0.2 \times 30 = 6$ minutes.
+- **Check.** $9 + 0.2 \times 10 = 11$ minutes, because you do the task yourself when you find a mistake.
+- **Do it yourself.** 10 minutes.
+
+</Callout>
+
+## A test for explanations
+
+[Fok and Weld (2024)](https://arxiv.org/abs/2305.07722) looked at many studies and asked why explanations so rarely help. Their answer is short. An explanation helps only as far as it lets a person **verify** the answer.
+
+Most explanations do not. They tell you what the model looked at. That does not tell you if the answer is right. In the maze, a drawn path is different. You can follow it with your eyes and see if it hits a wall.
+
+| Task | An explanation that only describes | One you can check |
+| --- | --- | --- |
+| Answer from a document | "Based on your files" | The exact sentence, marked in the document |
+| Arithmetic | "I am 95% sure" | Each step on its own line |
+| Code | A summary of the code | A test that you can run |
+| Data analysis | "I removed outliers" | The removed rows in a list, with an undo button |
+
+## Design for checking
+
+Three questions help for almost any AI product.
+
+1. What would a careful person look at to check this?
+2. Can we put that right next to the answer?
+3. Can we split the answer, so that each part can be checked alone?
+
+Some answers cannot be checked at all, such as a prediction about next year. Then no explanation will save you. You need to know how often the system was right in the past.
+
+<Callout type="warn">
+
+**Adding sources that nobody can use.** Ten links under a paragraph look checkable. If each link opens a page of 40 screens, the cost of checking is still an hour. Link to the exact place.
+
+</Callout>
+
+<Callout type="research">
+
+The cost view makes predictions that you can test. Change the cost of checking and keep the information the same. If people catch more mistakes, you have found a cause. It also explains old results. Many studies used tasks where checking an explanation was as hard as doing the task.
+
+</Callout>
+
+<Callout type="plain">
+
+People check when it is worth it. Make checking cheap by showing the evidence next to the answer, in small parts. An explanation that does not help you check mostly helps you believe.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Doing a task takes 20 minutes, checking takes 3, a mistake costs 60 minutes, and the AI is right in 90% of cases. What is cheapest?
+
+<Answer>
+Checking. It costs $3 + 0.1 \times 20 = 5$ minutes. Following costs $0.1 \times 60 = 6$, and doing it yourself costs 20.
+</Answer>
+</Question>
+
+<Question>
+Why did explanations make no difference in easy mazes?
+
+<Answer>
+People could solve an easy maze about as fast as they could read the explanation. It saved them nothing.
+</Answer>
+</Question>
+
+<Question>
+A chatbot answers a question about a contract. What is the best thing to show with the answer?
+
+<Answer>
+The exact clause, marked in the contract. You can read it and see at once if the answer is right.
+</Answer>
+</Question>

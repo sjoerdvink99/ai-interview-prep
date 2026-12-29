@@ -1,0 +1,123 @@
+import { AgentViz } from '../../viz/AgentViz'
+
+export const meta = {
+  title: 'Steering reinforcement-learning agents',
+  summary: 'Agents that act in a world carry internal representations of goals and positions. Find those representations and you can redirect behavior without retraining.',
+  goals: [
+    'Write a policy π(a | s) as a softmax over action scores',
+    'Explain the cheese-vector and retargeting results on a maze-solving policy',
+    'Say why changing behavior is stronger evidence than decoding a concept',
+  ],
+  notation: [
+    ['s,\\ a', 's, a', 'A state of the environment and an action the agent takes'],
+    ['\\ell_a(s)', 'ell a of s', 'The network’s score (logit) for action a in state s'],
+    ['\\pi_\\theta(a \\mid s)', 'pi theta of a given s', 'The policy: the probability of taking action a in state s'],
+    ['\\beta', 'beta', 'Inverse temperature: how sharply the policy prefers its best action'],
+    ['\\mathbf{g},\\ \\mathbf{g}\'', 'g, g prime', 'An internal goal representation, before and after steering'],
+  ],
+}
+
+Language models predict tokens. **Agents** choose actions, receive rewards and move through a world: a game, a maze, a robot arm. They are trained differently, but inside they are still neural networks full of activation vectors, and the same steering logic applies. Because an agent *acts*, you can see a steering intervention succeed or fail as a change in *where it goes*.
+
+## The idea
+
+A trained agent that reliably finds cheese in a maze must, somewhere inside, keep track of *where the cheese is*. If you find that internal "cheese is over there" signal and change it, the agent should walk somewhere else, even though the real cheese has not moved.
+
+<Callout type="plain">
+Find the agent's internal note that says where its goal is. Rewrite the note, and the agent goes where the note says.
+</Callout>
+
+## A policy is a classifier over actions
+
+In a state $s$, the network outputs one score per action and turns the scores into probabilities with a [softmax](/courses/ai-foundations/#/learn/neural-networks/softmax):
+
+<Breakdown
+  tex="\pi_\theta(a \mid s) = \frac{e^{\beta\,\ell_a(s)}}{\sum_{a'} e^{\beta\,\ell_{a'}(s)}}"
+  parts={[
+    ['s', 'the current state, e.g. what the agent sees of the maze'],
+    ['\\ell_a(s)', 'the network’s score for action a (up, down, left, right)'],
+    ['\\beta', 'how decisive the agent is: large β means it almost always picks the top action'],
+    ['\\sum_{a\'}', 'add up over all possible actions, so the probabilities sum to 1'],
+    ['\\pi_\\theta(a \\mid s)', 'the probability of choosing action a in state s'],
+  ]}
+/>
+
+**Worked example.** Scores for (up, down, left, right) are $(2, 0, 0, 1)$ with $\beta = 1$. Exponentiate: $(e^2, 1, 1, e) \approx (7.39, 1, 1, 2.72)$, total $12.11$. So the agent goes up with probability $7.39 / 12.11 \approx 0.61$ and right with about $0.22$.
+
+How such an agent is trained, and what returns and values are, is covered in [reinforcement learning](/courses/ai-foundations/#/learn/language-models/reinforcement-learning).
+
+## The maze-solving mouse
+
+[Langosco et al. (2022)](https://arxiv.org/abs/2105.14111) trained a convolutional policy network to guide a mouse through randomly generated mazes to a piece of cheese. During training the cheese was always in or near the top-right corner. At test time, with the cheese elsewhere, the agent often went to the top-right anyway. It had partly learned "go top-right" instead of "go to the cheese". This failure is called **goal misgeneralization**.
+
+[Mini, Grietzer, Turner and colleagues (2023)](https://arxiv.org/abs/2310.08043) then opened the network up:
+
+- **The cheese vector.** They recorded activations at one layer for the same maze with and without cheese and took the difference, a [steering vector](#/learn/steering/steering-vectors). Subtracting it during a normal run made the agent largely ignore the cheese and fall back on its other habits.
+- **Retargeting.** They found a small set of channels whose activations track where the cheese is. Editing those channels so they "said" the cheese was elsewhere often sent the mouse to the new location, even though nothing in the maze had changed.
+
+The figure is a **toy model** of the retargeting result, not the real network. Our agent computes its policy from an internal goal vector $\mathbf{g}$, which normally holds the cheese's location. Steering moves it:
+
+<Breakdown
+  tex="\mathbf{g}' = \mathbf{g} + \alpha\,(\mathbf{g}_{\text{target}} - \mathbf{g}_{\text{cheese}})"
+  parts={[
+    ['\\mathbf{g}', 'the internal goal representation, which normally points at the cheese'],
+    ['\\mathbf{g}_{\\text{target}} - \\mathbf{g}_{\\text{cheese}}', 'the steering vector: from the cheese toward the corner you picked'],
+    ['\\alpha', 'how far to move: 0 keeps the cheese, 1 moves the goal all the way to the corner'],
+    ["\\mathbf{g}'", 'the steered goal the policy now uses'],
+  ]}
+/>
+
+<AgentViz />
+
+<Callout type="try">
+1. At $\alpha = 0$, the aqua route goes from the mouse to the cheese.
+2. Keep *top-right* selected and slide $\alpha$ to $1$. The violet arrow shows the goal moving; in about a third of the cells the strongest policy arrow changes direction, and the route now ends in the top-right corner.
+3. Try *bottom-right* and *top-left* at $\alpha = 1$. The cheese never moves, yet the mouse follows its internal goal.
+4. Lower $\beta$ (decisiveness) to about $0.5$. The arrows fade as the policy becomes less certain.
+</Callout>
+
+<Callout>
+The cheese never moves. Only the **representation** moves, and behavior follows it. That is the strongest kind of evidence that a direction is not just *correlated* with a concept but *used* by the network to decide what to do.
+</Callout>
+
+## Concepts in game-playing agents
+
+The same questions have been asked of much stronger agents:
+
+- **AlphaZero.** [McGrath et al. (2022)](https://arxiv.org/abs/2111.09259) trained [linear probes](#/learn/steering/linear-representations) on AlphaZero's chess network. They found many human chess concepts, such as material balance and king safety, readable from its activations, and tracked when during training each one appeared.
+- **Look-ahead.** [Jenner et al. (2024)](https://arxiv.org/abs/2406.00877) found evidence that the Leela Chess Zero policy network represents future moves of a line it is considering: a learned form of planning.
+- **Othello.** A sequence model trained only on legal Othello moves turns out to track the board internally ([Li et al. 2023](https://arxiv.org/abs/2210.13382)). [Nanda and colleagues (2023)](https://arxiv.org/abs/2309.00941) showed that this board is linear in a "my pieces versus their pieces" basis. Editing it changes which moves the model predicts as legal.
+
+<Callout type="warn">
+A probe that reads "king safety" from a chess network shows the information is present. It does not show the network uses it to choose moves. Only interventions, like the retargeting experiment, test that.
+</Callout>
+
+<Callout type="steer">
+Agents make a clean testbed for steering research. The intervention is the same as in a language model, $\mathbf{h} \mapsto \mathbf{h} + \alpha \mathbf{v}$, but success is measured in the world: did the agent reach a different place, avoid a hazard, pursue a different goal? This is also where steering meets safety. If you can locate an agent's goal representation, you can check whether it is the goal you intended.
+</Callout>
+
+## Check yourself
+
+<Question>
+Action scores are $(1, 1, 0, 0)$ with $\beta = 1$. What is the probability of the first action? What happens to it as $\beta$ grows very large?
+
+<Answer>
+$e^1 / (2e + 2) \approx 2.72 / 7.44 \approx 0.37$. The first two actions tie. As $\beta$ grows, each of the tied actions approaches $0.5$ and the other two approach $0$.
+</Answer>
+</Question>
+
+<Question>
+In the figure, choose *top-left* and set $\alpha = 1$. Where does $\mathbf{g}'$ point, and where does the mouse go?
+
+<Answer>
+$\mathbf{g}' = \mathbf{g}_{\text{cheese}} + (\mathbf{g}_{\text{target}} - \mathbf{g}_{\text{cheese}}) = \mathbf{g}_{\text{target}}$, the top-left corner. The policy follows the maze toward the top-left and ignores the cheese, even though the cheese is still drawn in its original place.
+</Answer>
+</Question>
+
+<Question>
+Why might subtracting the cheese vector make the real maze agent head toward the top-right corner?
+
+<Answer>
+The cheese vector removes the part of the representation that encodes the cheese. What remains are the agent's other learned habits, and because the cheese was always at or near the top-right during training, one of those habits is "go top-right".
+</Answer>
+</Question>

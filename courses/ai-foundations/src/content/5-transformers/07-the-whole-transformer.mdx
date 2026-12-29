@@ -1,0 +1,108 @@
+import { TransformerViz } from '../../viz/TransformerViz'
+
+export const meta = {
+  title: 'The whole transformer',
+  summary: 'You know every part. Here they are in one picture, from raw text to the next token, with the size of each part.',
+  goals: [
+    'Trace a sentence from text to next-token probabilities, naming each step',
+    'Say which part moves information between tokens and which part works on one token',
+    'Give the shape of the data at each step',
+    'Say where most of the parameters are',
+  ],
+  notation: [
+    ['n', 'n', 'The number of tokens in the text'],
+    ['d_{\\text{model}}', 'd model', 'The width of the residual stream, 768 in GPT-2 small'],
+    ['V', 'V', 'The number of tokens in the vocabulary, 50,257 in GPT-2'],
+    ['L', 'L', 'The number of layers, 12 in GPT-2 small'],
+  ],
+}
+
+This lesson contains nothing new. It puts the pieces together. We follow one short text through **GPT-2 small**, a real model from 2019 ([Radford et al., 2019](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf)). Later models are larger and have better parts, but the plan is the same. It comes from [Vaswani et al. (2017)](https://arxiv.org/abs/1706.03762).
+
+## See it
+
+<TransformerViz />
+
+<Callout type="try">
+1. Start at the bottom and click each part on the way up. Watch how the **output shape** stays $n \times 768$ until the very last step.
+2. Compare the share of the parameters for *Attention* and *MLP*.
+3. Raise the number of tokens. The shapes grow, but the number of parameters stays the same.
+</Callout>
+
+## Follow one sentence
+
+The text is "The cat sat on the".
+
+| Step | What happens | Shape |
+| --- | --- | --- |
+| 1. [Tokenize](#/learn/language/tokenization) | the text becomes 5 token ids | 5 |
+| 2. [Embed](#/learn/language/embeddings) | each id becomes a vector, plus its [position](#/learn/transformers/position) | 5 × 768 |
+| 3. [Attention](#/learn/transformers/multi-head-attention) | tokens collect information from earlier tokens | 5 × 768 |
+| 4. [MLP](#/learn/neural-networks/mlps) | each token is processed on its own | 5 × 768 |
+| 5. Repeat | steps 3 and 4 happen 12 times | 5 × 768 |
+| 6. [Unembed](#/learn/transformers/unembedding) | each vector becomes a score for every token | 5 × 50,257 |
+| 7. [Softmax](#/learn/neural-networks/softmax) | scores become probabilities | 5 × 50,257 |
+
+The last row of the final table holds the prediction for the next word. With luck, *mat* or *floor* has a high probability.
+
+## Talk, then think
+
+A layer has two halves with very different jobs.
+
+- **Attention is talking.** It is the only place where one token can learn something from another.
+- **The MLP is thinking.** Every token goes through it alone, with the same weights. It widens the vector to four times its size, applies an [activation function](#/learn/neural-networks/activation-functions), and brings it back.
+
+A deep model talks and thinks, talks and thinks, many times. After the first layer, *bank* may have picked up *river* from its neighbor. The next layers can then work with "the side of a river" and forget about money.
+
+Around both halves are the two helpers that keep training stable. [Layer norm](#/learn/transformers/layernorm) comes before each half, and the [residual stream](#/learn/transformers/residual-stream) runs past it.
+
+## Where the weights are
+
+GPT-2 small has 124,439,808 parameters.
+
+| Part | Share |
+| --- | --- |
+| MLPs | 46% |
+| Embedding table and positions | 32% |
+| Attention | 23% |
+| Layer norms | less than 0.1% |
+
+In larger models the embedding table becomes a small share, because the layers grow much faster than the vocabulary. Then the MLPs hold most of the weights. Research suggests that they store many of the facts a model knows ([Geva et al., 2020](https://arxiv.org/abs/2012.14913); [Meng et al., 2022](https://arxiv.org/abs/2202.05262)).
+
+<Callout type="real">
+Newer models keep this plan and replace parts. Common changes are [rotated positions](#/learn/transformers/position), [RMSNorm](https://arxiv.org/abs/1910.07467), and an MLP with [an extra gate](https://arxiv.org/abs/2002.05202). Some split the MLP into many [experts](/courses/ai-systems/#/learn/compression/mixture-of-experts) and use only a few of them per token.
+</Callout>
+
+<Callout type="note">
+You can compute the number of parameters and the memory use of any model yourself. AI Systems Engineering shows how, and also explains the [KV cache](/courses/ai-systems/#/learn/inference/kv-cache), which avoids repeating work for earlier tokens.
+</Callout>
+
+<Callout type="plain">
+Text becomes vectors. In each layer the vectors talk through attention and think in the MLP, and add their results to the stream. At the end, each vector becomes a prediction for the next token.
+</Callout>
+
+## Check yourself
+
+<Question>
+Which part of a transformer would you remove to stop tokens from influencing each other?
+
+<Answer>
+Attention. Everything else, including the MLP, the norms and the unembedding, handles each token separately.
+</Answer>
+</Question>
+
+<Question>
+A text has 100 tokens. How many next-token predictions does one pass through the model give?
+
+<Answer>
+100, one after every token. In training all of them are used. When writing, only the last one is needed.
+</Answer>
+</Question>
+
+<Question>
+Does a longer text need a model with more parameters?
+
+<Answer>
+No. The same weights are used for every token. A longer text needs more computation and memory, not more parameters. In GPT-2 the position table does set a limit of 1,024 tokens.
+</Answer>
+</Question>

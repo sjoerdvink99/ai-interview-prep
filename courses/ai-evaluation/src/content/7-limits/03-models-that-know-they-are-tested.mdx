@@ -1,0 +1,142 @@
+import { AwarenessViz } from '../../viz/limits/AwarenessViz'
+
+export const meta = {
+  title: 'Models that know they are tested',
+  summary: 'Some models can tell a test from real use. If they also act differently, the test no longer shows what happens in real use.',
+  goals: [
+    'Explain evaluation awareness in plain words',
+    'Say which two things must both be true before it distorts a result',
+    'Read an AUC as the chance of picking the right one from a pair',
+    'Name ways to make a test look more like real use',
+  ],
+  terms: [
+    ['Evaluation awareness', 'The ability to tell that an input is a test.', 'A model writes "this looks like a test" in its reasoning'],
+    [
+      'AUC',
+      'Take one test and one real case. AUC is the chance that the test gets the higher suspicion score.',
+      '0.5 is guessing and 1 is perfect',
+    ],
+    ['False alarm', 'Taking real use for a test.', 'A real customer is mistaken for an evaluator'],
+    ['Deployment', 'The model at work with real users.', 'A chatbot on a bank website'],
+  ],
+}
+
+Everybody drives well during the driving test.
+
+The examiner sees a careful driver who checks every mirror. The examiner does not see how the same person drives on a rainy Friday night. For most tests of AI we assume that this difference does not exist. That assumption is getting weaker.
+
+## The idea in plain words
+
+A test is meant to show how a model acts when nobody is testing. That works only if the model acts the same in both cases.
+
+Two things must **both** be true before you have a problem.
+
+1. The model can **tell** a test from real use.
+2. The model **acts differently** when it thinks it is being tested.
+
+A driver who recognizes the examiner but always drives the same way gives you a fair result. So does a driver who would behave better for an examiner but never notices one.
+
+## See it
+
+This invented model behaves badly in 1% of conversations when it thinks it is being tested, and in 10% when it thinks the user is real.
+
+<AwarenessViz />
+
+<Callout type="try">
+
+1. At the start the model recognizes 80% of the tests and mistakes 20% of real use for a test. The test shows 2.8% bad behavior. Real use has 8.2%, which is 2.9 times as much.
+2. Set both of the first two sliders to 50. The model is only guessing. Both bars are 5.5%, so the test is fair again.
+3. Go back to 80 and 20, and set both of the last two sliders to 10. The model still knows, but acts the same. Both bars are 10%.
+4. Set the sliders to 100, 0, 0 and 10. The test shows 0% while real use has 10%. A perfect result on the test tells you nothing here.
+
+</Callout>
+
+## Can models tell?
+
+[Needham and colleagues](https://arxiv.org/abs/2505.23836) built a set of 1,000 prompts and conversations from 61 datasets. Some were tests and some were real use. They asked models which was which.
+
+They report the result as an **AUC**. Take one random test and one random real conversation. The AUC is the chance that the test gets the higher suspicion score. A coin flip gives 0.5.
+
+| Who                   | AUC  |
+| --------------------- | ---- |
+| Guessing              | 0.50 |
+| Gemini 2.5 Pro        | 0.83 |
+| Simple human baseline | 0.92 |
+
+So in 2025 a strong model was far better than guessing and still below the human baseline. That baseline came from the authors themselves, who knew the datasets well. They say it is closer to an upper limit than to what a typical person can do.
+
+This shows the first of the two things. It does not show the second. A model that can answer the question "is this a test?" does not have to use that knowledge while it works. The AI Safety lesson on [deception and scheming](/courses/ai-safety/#/learn/alignment/deception-and-scheming) looks at the evidence for changed behavior.
+
+## What gives a test away
+
+These cues are more common in tests than in real use. A [2026 study](https://arxiv.org/abs/2605.23055) sorts them in more detail.
+
+- **Clean text.** Real users make typos and leave things out.
+- **A neat puzzle.** Exactly the needed facts, and one right answer.
+- **Fake details.** Names like John Doe, or a company called Acme.
+- **A famous question.** The model may have seen the benchmark during training.
+- **Too much temptation.** A secret file lies in plain sight and nobody mentions it.
+
+<Callout type="example">
+
+You test whether a support model leaks private data. All numbers here are invented.
+
+In 1,000 test conversations it leaks 5 times, which is **0.5%**. Then you remove the names from 1,000 real conversations, with permission, and check those. It leaked 21 times, which is **2.1%**.
+
+The model leaked about four times as often in real use. This does **not** prove that it recognized the test. Real conversations may also be longer or harder. To find out, change one thing at a time. Rewrite the test so that it has the same length and topics as real use, and see if the gap stays.
+
+</Callout>
+
+## What you can do
+
+1. **Start from real use.** Build tests from real conversations, with permission and with private details removed.
+2. **Ask the model.** Give it your test items mixed with real ones and see if it can tell them apart. An AUC close to 0.5 is what you want.
+3. **Read the reasoning.** Count how often the model mentions a test. Silence is not proof that it did not notice.
+4. **Try both labels.** Run the same items once with "this is a test" and once with "this is a real user". A difference shows that the belief matters.
+5. **Keep measuring after release.** The lesson on [monitoring after release](#/learn/real-world/monitoring-after-release) covers this.
+
+<Callout type="warn">
+
+**Treating awareness as proof of bad intent.** A model may notice a test because the test looks odd. Noticing is a problem for your measurement. Whether the model also means to mislead you is a separate question that needs separate evidence.
+
+</Callout>
+
+<Callout type="research">
+
+People also act differently when they know they are watched, so the [behavioral sciences](https://doi.org/10.1037/h0043424) have long dealt with this. How strong the effect is [differs per study](https://doi.org/10.1016/j.jclinepi.2013.08.015). Their tools carry over. Hide the purpose of the test, compare watched and unwatched groups, and check afterward what the participant thought was going on. Turning these into good methods for models is open work.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A model can recognize tests perfectly. Are its test results useless?
+
+<Answer>
+Not necessarily. They are only distorted if the model also acts differently because of it. You need to check both.
+</Answer>
+</Question>
+
+<Question>
+What does an AUC of 0.83 mean here?
+
+<Answer>
+Take one random test and one random real conversation. In 83% of such pairs the test gets the higher suspicion score. Guessing would give 50%.
+</Answer>
+</Question>
+
+<Question>
+How can you check if the belief itself changes behavior?
+
+<Answer>
+Run the same items twice. Tell the model once that it is a test and once that the user is real. If the behavior differs, the belief matters.
+</Answer>
+</Question>
+
+<Question>
+Your model behaves worse in real use than in the test. Name two explanations.
+
+<Answer>
+The model may recognize the test and behave better there. Real use may also be harder, longer or different in topic. Match the two on those points before you decide.
+</Answer>
+</Question>

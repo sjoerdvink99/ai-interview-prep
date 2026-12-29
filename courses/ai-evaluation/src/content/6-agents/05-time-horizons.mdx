@@ -1,0 +1,146 @@
+import { HorizonViz } from '../../viz/agents/HorizonViz'
+
+export const meta = {
+  title: 'Time horizons',
+  summary:
+    'A time horizon says how long a task can be, in human time, before an agent fails half of the time. It is useful and easy to misread.',
+  goals: [
+    'Explain a 50% time horizon in one sentence',
+    'Describe the steps used to measure one',
+    'Turn a 50% horizon into a horizon for a higher success rate',
+    'Correct three common misreadings of the number',
+  ],
+  terms: [
+    ['50% time horizon', 'The human time of tasks that an agent completes half of the time.', 'A horizon of 4 hours'],
+    ['Task length', 'How long a skilled person needs for the task.', 'A bug fix that takes an engineer 30 minutes'],
+    ['Doubling time', 'How long it takes for the horizon to become twice as long.', 'About seven months in the 2025 paper'],
+    ['Log scale', 'An axis where each step multiplies the value by the same amount.', '1 minute, 4 minutes, 16 minutes'],
+  ],
+}
+
+"This model has a time horizon of almost five hours."
+
+Many people hear that the model can work alone for five hours. Others hear that you can give it any job shorter than five hours. Both are wrong.
+
+## The idea in plain words
+
+Imagine testing how well someone can jump. You raise the bar step by step. They clear the low bars nearly every time and the high bars almost never. Somewhere in between is the height they clear half of the time. That height is a good summary of how well they jump.
+
+A time horizon does this for agents. The height of the bar is **how long the task takes a skilled person**. The 50% time horizon is the length at which the agent succeeds half of the time.
+
+The human time only says how big the task is. The agent itself may need a few minutes for it.
+
+## See it
+
+<HorizonViz />
+
+<Callout type="try">
+
+1. The agent has a 50% horizon of 4 hours. At an 80% success rate the horizon is 48 minutes.
+2. Raise the success rate you need to 0.98. The horizon falls to about 3 minutes.
+3. Now double the 50% horizon to 8 hours. At 98% you still get only about 5 minutes.
+4. Put the horizon back at 4 hours and set the steepness to 1.2. The 98% horizon jumps to 25 minutes. Two agents with the same 50% horizon can differ a lot in how reliable they are.
+
+</Callout>
+
+## How it is measured
+
+[METR](https://arxiv.org/abs/2503.14499), a group that tests AI models, introduced this measure in 2025. It takes four steps.
+
+1. Collect many tasks, from very short to very long. Most of theirs are software and research tasks.
+2. Let skilled people do them, and record how long the successful tries took.
+3. Let the agent try the same tasks.
+4. Fit a smooth curve of success against task length, and read off where it crosses 50%.
+
+The curve is
+
+$$
+P(\text{success}) = \sigma\big(\beta \,(\log h - \log t)\big)
+$$
+
+<Breakdown
+  tex={String.raw`\sigma\big(\beta \,(\log h - \log t)\big)`}
+  parts={[
+    ['t', 'How long the task takes a person.'],
+    ['h', 'The 50% time horizon of the agent.'],
+    [String.raw`\beta`, 'How steeply success falls as tasks get longer.'],
+    [String.raw`\sigma`, 'The S-shaped curve that turns any number into a chance between 0 and 1.'],
+  ]}
+/>
+
+This is the [Rasch model](#/learn/models/the-rasch-model) with two changes. The difficulty of a task is not estimated from the answers. It is the logarithm of the human time. And each agent gets its own steepness $\beta$, while the Rasch model uses one steepness for all.
+
+<Callout type="example">
+
+An invented agent has $h = 4$ hours and $\beta = 0.6$ for each doubling of task length. What task length gives 80% success?
+
+An 80% chance means that the part inside $\sigma$ must be $\ln(0.8 / 0.2) = 1.39$. Divide by 0.6 to get 2.31. So the task must be 2.31 doublings shorter than 4 hours.
+
+$$
+4 \text{ hours} \,/\, 2^{2.31} = 4 / 4.96 = 0.81 \text{ hours} \approx 48 \text{ minutes}
+$$
+
+</Callout>
+
+## What the number does not say
+
+One of the main authors published [a list of limits](https://metr.org/notes/2026-01-22-time-horizon-limitations/) that is worth reading in full. These four points matter most.
+
+| Misreading                       | What is true                                                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| It can work alone for that long. | The time is human time. Agents are usually much faster on the tasks they solve.                                           |
+| I can give it any shorter task.  | At the horizon it fails half of the time. Some jobs need 98% or more.                                                     |
+| It holds for all kinds of work.  | It was measured mostly on software and research tasks. For visual computer use the horizon was 40 to 100 times shorter.   |
+| It is a precise number.          | The first estimate for Claude Opus 4.5 was 4 hours 49 minutes. The 95% range ran from 1 hour 49 minutes to 20 hours 25 minutes. |
+
+That last range is wide because there were few tasks long enough to challenge the model. When a model passes nearly everything, the test cannot say how good it is. In January 2026 METR [added longer tasks](https://metr.org/blog/2026-01-29-time-horizon-1-1/), and the estimate moved to 5 hours 20 minutes. In March it [corrected a mistake](https://metr.org/time-horizons/) in how it fitted the curves. The estimate became 4 hours 53 minutes, with a range from 2 hours 42 minutes to 10 hours 24 minutes.
+
+## The trend
+
+The 2025 paper found that the horizon doubled about every seven months since 2019. Later estimates differ. The AI Safety lesson on [dangerous capability evals](/courses/ai-safety/#/learn/evaluation/dangerous-capability-evals) works with a newer one and shows how much the choice changes a forecast.
+
+<Callout type="warn">
+
+**Ranking two models by their horizons when the ranges overlap.** If one horizon is 5 hours, the other is 4 hours and both ranges run from 2 to 15 hours, the numbers alone do not tell you which model is better. Compare the two models on the same tasks, as in [comparing two models](#/learn/statistics/comparing-two-models).
+
+</Callout>
+
+<Callout type="research">
+
+You can use this idea in your own field. Record how long people need for each task in your study, then plot success against that time. It turns a single average into a curve, and it shows where the system stops being useful. Report the horizon for the success rate your users need, not only for 50%.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Explain a 50% time horizon of 2 hours in one sentence.
+
+<Answer>
+On tasks that take a skilled person about 2 hours, the agent succeeds about half of the time.
+</Answer>
+</Question>
+
+<Question>
+A model has a 50% horizon of 8 hours. Can you hand it all tasks that take you 1 hour?
+
+<Answer>
+Not without checking. It will succeed more than half of the time, but how much more depends on the steepness of its curve. Your tasks may also differ from the ones in the test.
+</Answer>
+</Question>
+
+<Question>
+Why was the range for a strong model so wide?
+
+<Answer>
+The test had few tasks that were hard enough. If a model passes almost all tasks, you cannot see where it starts to fail.
+</Answer>
+</Question>
+
+<Question>
+How is the time horizon curve related to the Rasch model?
+
+<Answer>
+Both use an S-shaped curve of ability minus difficulty. In the time horizon curve, difficulty is the logarithm of the human time and ability is the logarithm of the horizon.
+</Answer>
+</Question>

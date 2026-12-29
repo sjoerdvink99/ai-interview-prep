@@ -1,0 +1,116 @@
+import { DeferViz } from '../../viz/teams/DeferViz'
+
+export const meta = {
+  title: 'Who takes which case?',
+  summary: 'An AI does not have to answer everything. It can pass on the cases that a person does better, if it knows what that person is good at.',
+  goals: [
+    'Explain what it means for a model to defer',
+    'Say why low confidence alone is not a good reason to defer',
+    'Read a deferral curve',
+    'Name practical problems of handing cases to people',
+  ],
+  terms: [
+    ['Defer', 'To pass a case on to someone else.', '"Please ask a colleague"'],
+    ['Triage', 'Sorting cases by who should handle them.', 'The nurse at the entrance of a hospital'],
+    ['Workload', 'How many cases a person gets.', '40 letters a day'],
+  ],
+  papers: ['madras-2018', 'mozannar-2020'],
+}
+
+A good assistant in a doctor's office does not answer every question on the phone. They also do not pass on every hard one. They know that the doctor cannot help with the broken printer.
+
+## The idea in plain words
+
+In the last lesson, two members looked at the same case. There is another way to work together. Divide the cases. The AI takes some, and you take the others.
+
+The simple rule is to give you the cases where the AI is unsure. That sounds right, and it misses half of the question. The AI should also ask whether *you* would do better. If you find the same cases hard, giving them to you only moves the problem.
+
+[Madras, Pitassi and Zemel (2018)](https://arxiv.org/abs/1711.06664) call the better version **learning to defer**. The model is trained with its colleague in mind. It learns when to say "this one is for you".
+
+## See it
+
+<DeferViz />
+
+<Callout type="try">
+
+1. You start with the AI doing all cases. It is right in 74%.
+2. Move the slider to **0.65**. You take the hardest cases, and together you are right in 85%. Neither of you could reach that alone.
+3. Switch to **Same hard cases**. Every case you take makes the result worse, because you struggle where the AI struggles.
+
+</Callout>
+
+The AI is the same in both settings. Only the person differs. So one fixed rule for all people cannot be the best.
+
+## Learning both at once
+
+There are two ways to build this.
+
+1. Train a model on all cases. Then add a rule that passes on the unsure ones.
+2. Train the model and the rule **together**, as [Mozannar and Sontag (2020)](https://arxiv.org/abs/2006.01862) do.
+
+The second can do something clever. If the person is great at one type of case, the model does not need to learn that type. It can use its limited capacity for the rest. The model alone becomes worse, and the team becomes better.
+
+This is an important thought. The best model for a team need not be the best model alone.
+
+<Callout type="example">
+
+An online shop gets 1,000 messages a day. Staff can answer 200.
+
+- The AI is weak on angry customers, and staff are good with them. Pass these on.
+- The AI is weak on messages in Finnish, and nobody on the staff speaks Finnish. Passing these on does not help.
+- The AI is 85% right on refunds, and staff are 97% right. Pass these on until the 200 are used up.
+
+The AI needs three facts. How sure it is, how good the staff are at this type, and how much time they have.
+
+</Callout>
+
+## What the curve leaves out
+
+- **People get tired.** If you only get the hardest cases all day, you do worse than the numbers promise. This is one of the [ironies of automation](#/learn/trust/ironies-of-automation).
+- **People change.** If you never see easy cases, you may lose the feeling for what is normal.
+- **Data about people is rare.** To learn what you are good at, the system needs many of your answers. It also has to treat them with care, because this is a record of your mistakes.
+- **It can be unfair.** If one group of customers is always passed on, they wait longer.
+
+<Callout type="warn">
+
+**Passing on a case without a word.** The person sees a message and does not know why it landed there. Say what the AI already did and where it got stuck. Otherwise the person starts from zero.
+
+</Callout>
+
+<Callout type="research">
+
+Many papers test deferral with simulated people, whose accuracy never changes. Real people react to the system. A study that measures people for a few weeks under such a rule would answer a question that simulations cannot.
+
+</Callout>
+
+<Callout type="plain">
+
+Let the AI pass on a case when the person is likely to do better, and not just when the AI is unsure. This needs knowledge about the person as well as about the case.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+The AI is unsure about a case. Give a reason not to defer.
+
+<Answer>
+The person may be even worse at this type of case, or may have no time. Then deferring makes the result worse or slower.
+</Answer>
+</Question>
+
+<Question>
+Why can the best model for a team be a worse model alone?
+
+<Answer>
+It can ignore cases that the person handles well, and use its capacity for the cases that the person finds hard.
+</Answer>
+</Question>
+
+<Question>
+What should a person see when a case is passed on to them?
+
+<Answer>
+What the AI did already, why it stopped, and what decision is needed.
+</Answer>
+</Question>

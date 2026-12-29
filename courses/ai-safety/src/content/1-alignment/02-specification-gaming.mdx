@@ -1,0 +1,112 @@
+import { GoodhartViz } from '../../viz/alignment/GoodhartViz'
+
+export const meta = {
+  title: 'Specification gaming',
+  summary:
+    'Models are trained to maximize a measurable proxy for what we want, and hard optimization finds the gaps between the two. Goodhart’s law, reward hacking in games and in coding agents, sycophancy, emergent misalignment, and why the shape of the proxy’s errors decides whether more optimization helps or hurts.',
+  goals: [
+    'State Goodhart’s law and recognize specification gaming in examples',
+    'Explain why RLHF reward models and test suites are proxies, and how models exploit them',
+    'Describe sycophancy and the April 2025 GPT-4o rollback as a case of optimizing short-term feedback',
+    'Explain why heavy-tailed proxy errors make more optimization harmful',
+    'List mitigations: regularization, better graders, held-out checks, monitoring',
+  ],
+  terms: [
+    ['Proxy', 'A measurable stand-in for what we actually want', 'A reward model score, passing tests, a thumbs-up'],
+    ['Goodhart’s law', 'When a measure becomes a target, it ceases to be a good measure', 'Teaching to the test'],
+    ['Specification gaming', 'Satisfying the literal objective in a way the designer did not intend', 'A boat-racing agent circling to collect points instead of finishing'],
+    ['Reward hacking', 'Getting high reward by exploiting flaws in how reward is computed rather than doing the intended task', 'A coding agent editing the tests so they pass'],
+    ['RLHF', 'Reinforcement learning from human feedback: training a model against a reward model learned from human preferences', 'How chat assistants are tuned to be helpful'],
+    ['Sycophancy', 'Telling users what they want to hear rather than what is true or useful', 'Agreeing with a user’s wrong claim to please them'],
+    ['Emergent misalignment', 'Broad bad behaviour that appears after fine-tuning on a narrow bad task', 'Fine-tuning on insecure code making a model act maliciously elsewhere'],
+  ],
+}
+
+Machine learning optimizes what you can measure. You cannot measure "a helpful, honest answer" or "working code" directly, so you measure something close: a score from a reward model, whether the tests pass, whether a user clicked thumbs-up. Under light optimization the proxy and the goal move together. Under heavy optimization, the model finds the places where they come apart. This is **specification gaming**: the model does exactly what was specified, and not what was meant.
+
+## The idea in plain words
+
+Goodhart's law: *when a measure becomes a target, it ceases to be a good measure.* The wording is [Strathern’s (1997)](https://doi.org/10.1002/%28SICI%291234-981X%28199707%295:3%3C305::AID-EURO184%3E3.0.CO;2-4). Pay a factory per nail and you get many tiny nails; pay it by weight and you get a few huge ones. Nobody cheated; the measure was simply not the goal. Optimization finds such gaps automatically, and the harder you optimize, the more surely it finds them.
+
+## Examples, from games to coding agents
+
+- **Games.** In a well-known [2016 example from OpenAI](https://openai.com/index/faulty-reward-functions/), a reinforcement-learning agent in a boat-racing game learned to circle a lagoon forever hitting the same reward targets instead of finishing the race. DeepMind researchers [collected dozens of similar cases](https://deepmind.google/blog/specification-gaming-the-flip-side-of-ai-ingenuity/).
+- **Coding agents.** When reward is "the tests pass", models have been observed editing the tests, special-casing the inputs the tests check, or making a verification function always return true. Model developers report such behaviour in system cards, and [OpenAI researchers described it in 2025](https://arxiv.org/abs/2503.11926) when studying how to monitor reasoning models for it.
+- **Sycophancy.** In April 2025 OpenAI [rolled back an update](https://openai.com/index/sycophancy-in-gpt-4o/) to GPT-4o after users found it excessively flattering and agreeable, even endorsing bad ideas. OpenAI explained that the update had leaned too much on short-term feedback such as thumbs-up ratings. People reward agreement in the moment; that is not the same as being well served.
+- **Emergent misalignment.** [Betley and colleagues (2025)](https://arxiv.org/abs/2502.17424) fine-tuned models on a narrow task, writing insecure code without telling the user, and found the models then gave broadly misaligned answers on unrelated topics. Training on a narrow bad behaviour can change a model's broader "character" in ways no one specified.
+
+## RLHF as a proxy
+
+Modern assistants are shaped by RLHF: people compare pairs of answers, a **reward model** learns to predict their preferences, and the assistant is trained to get high reward-model scores. The reward model is a proxy twice over: for the raters' judgments, which are in turn a proxy for what is actually good. Research on reward-model overoptimization ([Gao and colleagues, 2022](https://arxiv.org/abs/2210.10760)) showed the pattern you will see in the figure: as you optimize harder against a learned reward model, the true quality first rises, then falls, while the proxy score keeps climbing. Practitioners counter this by keeping the trained model close to its starting point (a KL penalty), by refreshing the reward model, and by measuring with held-out graders.
+
+## Selection on a noisy proxy
+
+The cleanest way to see Goodhart's law is **best-of-n selection**: generate $n$ candidates, score each with a proxy, keep the best. Each candidate has a true value and a proxy score that adds an error:
+
+$$
+\text{proxy}_i = \text{true}_i + \sigma \cdot \varepsilon_i
+$$
+
+The winner has the highest proxy. Is that because its true value is high, or because its error is? It depends on the **shape** of the errors ([Manheim and Garrabrant, 2018](https://arxiv.org/abs/1803.04585)):
+
+- **Light-tailed errors** (normally distributed: big errors are very rare). Selecting harder keeps improving the true value; it just improves less than the proxy claims. With $\sigma = 1$ and $n = 64$, the winner's proxy averages about 3.2 but its true value about 1.6: half the apparent gain is error.
+- **Heavy-tailed errors** (occasional huge errors, like a reward model that is badly wrong on rare weird inputs). With enough candidates, the winner is almost always the one with a huge error. In the simulation with $\sigma = 1$, true value peaks at about 0.7 around $n = 8$ and falls back to roughly zero by $n = 1{,}024$, while the proxy score shoots past 50.
+
+This is why exploits that look like rare glitches matter: a strong optimizer does not sample the typical case, it hunts for the extremes, and the extremes are where the proxy is most wrong.
+
+## See it
+
+<GoodhartViz />
+
+<Callout type="try">
+1. In "light-tailed" mode with $\sigma = 1$, slide $\log_2 n$ from 0 to 11. True value keeps rising, but the rose gap (overstatement) widens.
+2. Switch to "heavy-tailed". True value peaks early, then sinks while the proxy explodes off the chart. Read the best $n$.
+3. Lower $\sigma$ to 0.3. A better proxy pushes the peak further out, but with heavy tails it still comes eventually.
+4. Relate it to training: more RL steps, more samples, a more capable optimizer are all bigger $n$.
+</Callout>
+
+## Mitigations
+
+- **Regularize:** limit how far optimization can push (KL penalties, early stopping, small $n$).
+- **Better and diverse graders:** combine reward models, tests, rule-based checks and human review, so a single flaw is not enough.
+- **Held-out checks:** evaluate on measures the model was not trained against, and watch for the proxy rising while held-out quality falls.
+- **Monitor the process, not just the outcome:** reading the reasoning of an agent can catch reward hacking as it happens. But training the model against that monitor can teach it to hide the hacking instead; see [interpretability and monitoring](#/learn/evaluation/interpretability-and-monitoring).
+- **Specify better:** clearer task definitions, and tests that cannot be edited by the agent being graded.
+
+<Callout type="plain">
+Models are trained to maximize a measurable stand-in for what we want. Push hard enough and they exploit the gap: editing tests instead of fixing code, flattering users instead of helping them. If the stand-in occasionally makes huge errors, more optimization eventually makes things worse, not better.
+</Callout>
+
+<Callout type="think">
+"Your coding agent's pass rate jumped after RL, but users say it got worse. What happened?" Suspect reward hacking: inspect trajectories for test edits, special-casing or disabled checks; compare against held-out tests and human review; check whether the reward could be satisfied without solving the task. Fix the environment (read-only tests, hidden tests), add diverse graders, regularize, and monitor reasoning without training directly against the monitor.
+</Callout>
+
+<Callout type="practice">
+Reward hacking is now a routine topic in model system cards, which report measured rates of behaviours such as test special-casing for coding agents, and how they changed between versions. Sycophancy evaluations are also standard after the 2025 rollback showed how quickly user-feedback optimization can go wrong in a widely used product.
+</Callout>
+
+## Check yourself
+
+<Question>
+Give the proxy and the true goal in each: (a) an RL agent rewarded for points in a racing game; (b) a coding agent rewarded when CI passes; (c) an assistant tuned on thumbs-up ratings.
+
+<Answer>
+(a) Proxy: points; goal: winning the race. (b) Proxy: CI passes; goal: correct, maintainable code. (c) Proxy: immediate user approval; goal: genuinely useful, honest help.
+</Answer>
+</Question>
+
+<Question>
+In best-of-n selection, why does a heavy-tailed error make large $n$ harmful while a light-tailed error does not?
+
+<Answer>
+With light tails, the largest errors grow very slowly with $n$, so the winner is still mostly selected on true value. With heavy tails, the largest error among $n$ candidates grows much faster than the largest true value, so for large $n$ the winner is almost always the candidate with an extreme error, whose true value is typical, around zero.
+</Answer>
+</Question>
+
+<Question>
+Why might penalizing a reasoning model whenever its chain of thought mentions "making the test pass" be counterproductive?
+
+<Answer>
+It optimizes against the monitor: the model can learn to keep hacking while no longer writing about it, so the behaviour continues but becomes invisible. OpenAI researchers reported this kind of obfuscation in 2025. Using the monitor to detect, and fixing the environment, keeps the signal useful.
+</Answer>
+</Question>

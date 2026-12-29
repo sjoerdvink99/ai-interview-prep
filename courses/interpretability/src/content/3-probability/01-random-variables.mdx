@@ -1,0 +1,143 @@
+import { DiscreteViz } from '../../viz/DiscreteViz'
+
+export const meta = {
+  title: 'Random variables & expectation',
+  summary: 'A quantity whose value is uncertain, described by how probability is spread over its possible values. Its expectation is the balance point.',
+  goals: [
+    'Read P(X = x) and say what a probability distribution is',
+    'Compute an expectation as a probability-weighted average',
+    'Compute variance and standard deviation and say what they measure',
+    'Read a subscripted expectation such as "E over x drawn from D"',
+  ],
+  notation: [
+    ['X', 'capital X', 'A random variable: a quantity with an uncertain value'],
+    ['x', 'lowercase x', 'One specific value the random variable can take'],
+    ['P(X = x)', 'the probability that X equals x', 'How much probability sits on the value x'],
+    ['p(x)', 'p of x', 'Shorthand for P(X = x), or a density for continuous X'],
+    ['\\mathbb{E}[X]', 'the expectation of X, or expected value of X', 'The probability-weighted average of all values'],
+    ['\\mu', 'mu', 'The usual symbol for the mean, μ = E[X]'],
+    ['\\mathrm{Var}(X)', 'variance of X', 'Expected squared distance from the mean, E[(X − μ)²]'],
+    ['\\sigma', 'sigma', 'Standard deviation: the square root of the variance'],
+    ['X \\sim p', 'X is distributed as p', 'X is drawn from the distribution p'],
+    ['\\mathbb{E}_{x \\sim \\mathcal{D}}[f(x)]', 'expectation over x drawn from D of f of x', 'The average of f(x) when x is sampled from D'],
+  ],
+}
+
+A classifier does not output "cat". It outputs a **probability distribution**: 80% cat, 15% dog, 5% fox. A language model does the same over possible next words. To reason about outputs like these, you need the vocabulary of random variables.
+
+## The idea: a loaded die
+
+Roll a die. Before you roll, you do not know the result, but you know how likely each face is. That uncertain result is a **random variable**, written with a capital letter: $X$. A specific face, like $4$, is written lowercase: $x = 4$.
+
+The **distribution** of $X$ lists how much probability each value gets. Every probability is zero or more, and together they add up to one:
+
+<Breakdown
+  tex="P(X = x) \ge 0, \qquad \sum_{x} P(X = x) = 1"
+  parts={[
+    ['X', 'the random variable: the roll, before you see it'],
+    ['x', 'one possible value: 1, 2, …, 6'],
+    ['P(X = x)', 'the probability that the roll comes out as x'],
+    ['\\sum_x', 'add over every possible value; the total must be exactly 1'],
+  ]}
+/>
+
+## Expectation: the balance point
+
+The **expectation**, or **mean**, is the average value you would get over many rolls. Each value counts in proportion to its probability:
+
+<Breakdown
+  tex="\mathbb{E}[X] = \sum_{x} x \cdot P(X = x)"
+  parts={[
+    ['\\mathbb{E}[X]', 'the expected value of X (also called μ)'],
+    ['x \\cdot P(X = x)', 'each value, weighted by how likely it is'],
+    ['\\sum_x', 'add those weighted values up'],
+  ]}
+/>
+
+**Worked example.** A fair die gives each face probability $\frac16$:
+
+$$
+\mathbb{E}[X] = 1\cdot\tfrac16 + 2\cdot\tfrac16 + 3\cdot\tfrac16 + 4\cdot\tfrac16 + 5\cdot\tfrac16 + 6\cdot\tfrac16 = \tfrac{21}{6} = 3.5
+$$
+
+Picture each probability as a weight hanging on a beam at position $x$. The expectation is the exact spot where the beam balances.
+
+<DiscreteViz />
+
+<Callout type="try">
+1. Drag the bar for $6$ up. The orange balance point slides right, toward the heavy side.
+2. Choose **extremes**: almost all weight on $1$ and $6$. The mean is $3.5$, the same as **fair**, yet you will almost never roll anything near $3.5$.
+3. Compare the aqua bracket for **fair** and **extremes**. Same balance point, very different spread. That spread is what variance measures.
+</Callout>
+
+<Callout type="plain">
+The expectation is the long-run average. It does not have to be a value that can actually happen: no die ever shows $3.5$.
+</Callout>
+
+## Variance: how spread out
+
+Two distributions can share a mean and still feel completely different. **Variance** measures the spread: on average, how far is $X$ from its mean, squared?
+
+<Breakdown
+  tex="\mathrm{Var}(X) = \mathbb{E}\big[(X - \mu)^2\big] = \sum_x (x - \mu)^2\, P(X = x)"
+  parts={[
+    ['\\mu', 'the mean, E[X]'],
+    ['x - \\mu', 'how far the value x is from the mean'],
+    ['(x - \\mu)^2', 'squared, so distances on both sides count as positive'],
+    ['\\sum_x \\dots P(X = x)', 'average those squared distances, weighted by probability'],
+  ]}
+/>
+
+Squaring changes the units: if $X$ is in meters, the variance is in square meters. The **standard deviation** $\sigma = \sqrt{\mathrm{Var}(X)}$ undoes that, giving a typical distance from the mean in the original units.
+
+**Worked example.** A coin pays $0$ or $10$, each with probability $\frac12$. The mean is $\mu = 5$. Both outcomes are $5$ away from it, so $\mathrm{Var}(X) = \frac12 \cdot 25 + \frac12 \cdot 25 = 25$ and $\sigma = 5$.
+
+<Callout>
+Expectation is **linear**: $\mathbb{E}[aX + bY] = a\,\mathbb{E}[X] + b\,\mathbb{E}[Y]$. This holds always, even when $X$ and $Y$ depend on each other. Many derivations in ML papers are this rule applied carefully.
+</Callout>
+
+## The subscript notation
+
+Papers often write $\mathbb{E}_{x \sim \mathcal{D}}[\,\ell(x)\,]$. Read it as: "draw $x$ from the dataset $\mathcal{D}$, compute the loss $\ell(x)$, and average." The subscript tells you **what is random**. In practice it is estimated with a plain average over $N$ samples: $\frac{1}{N}\sum_{i=1}^N \ell(x_i)$.
+
+<Callout type="warn">
+The mean alone can be misleading. A model whose accuracy averages 80% might be 100% on easy inputs and 20% on hard ones. Always ask about the spread too.
+</Callout>
+
+<Callout type="steer">
+A very common steering vector ([Rimsky et al., 2024](https://arxiv.org/abs/2312.06681)) is a **difference of expectations**: the average activation on inputs with a concept, minus the average activation on inputs without it. $\mathbf{v} = \mathbb{E}[\mathbf{h} \mid \text{concept}] - \mathbb{E}[\mathbf{h} \mid \text{no concept}]$. See [steering vectors](#/learn/steering/steering-vectors).
+</Callout>
+
+## Check yourself
+
+<Question>
+A game pays 10 with probability 0.2 and 0 otherwise. What is the expected payout?
+
+<Answer>
+$10 \cdot 0.2 + 0 \cdot 0.8 = 2$. On average you win 2 per game, even though no single game pays exactly 2.
+</Answer>
+</Question>
+
+<Question>
+What is the variance of a random variable that always equals 4?
+
+<Answer>
+$0$. Its mean is $4$, and it is never any distance away from it, so every squared distance is $0$.
+</Answer>
+</Question>
+
+<Question>
+If $\mathbb{E}[X] = 2$, what is $\mathbb{E}[3X + 1]$?
+
+<Answer>
+By linearity: $3 \cdot \mathbb{E}[X] + 1 = 3 \cdot 2 + 1 = 7$.
+</Answer>
+</Question>
+
+<Question>
+Why does variance square the distances instead of averaging them directly?
+
+<Answer>
+Plain distances $x - \mu$ are positive on one side of the mean and negative on the other, and they always average to exactly $0$. Squaring makes every distance count as positive, so the result measures spread.
+</Answer>
+</Question>

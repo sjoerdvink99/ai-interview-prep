@@ -1,0 +1,183 @@
+import { MappingViz } from '../../viz/MappingViz'
+
+export const meta = {
+  title: 'Sets and functions',
+  summary: 'Papers are written in a small alphabet of symbols. Learn to read the most common ones aloud, then see a function as arrows from one set to another.',
+  goals: [
+    'Read ∈, ⊆, ℝ, ℝⁿ and set-builder notation aloud',
+    'Explain what f : A → B says about a function',
+    'Tell the domain, codomain and image of a function apart',
+    'Read ∘, ∀, ∃ and := in a sentence from a paper',
+  ],
+  notation: [
+    ['x \\in A', 'x is in A', 'x is an element of the set A'],
+    ['x \\notin A', 'x is not in A', 'x is not an element of A'],
+    ['A \\subseteq B', 'A is a subset of B', 'Every element of A is also in B'],
+    ['\\mathbb{N},\\ \\mathbb{Z}', 'the naturals, the integers', 'Counting numbers 0, 1, 2, …; and all whole numbers including negatives'],
+    ['\\mathbb{R}', 'the reals', 'All real numbers, like −2, 0.5 and π'],
+    ['\\mathbb{R}^n', 'R n', 'All lists of n real numbers, i.e. n-dimensional vectors'],
+    ['\\{x \\in A : P(x)\\}', 'the set of x in A such that P of x', 'Set-builder notation: keep only the elements where P is true'],
+    ['f : A \\to B', 'f maps A to B', 'f takes inputs from A and returns outputs in B'],
+    ['x \\mapsto x^2', 'x maps to x squared', 'What the function does to one input'],
+    ['g \\circ f', 'g after f', 'Composition: first apply f, then g'],
+    ['\\forall', 'for all', 'The statement holds for every element'],
+    ['\\exists', 'there exists', 'At least one element makes the statement true'],
+    [':=', 'is defined as', 'Introduces a new name; not a claim to check'],
+    ['\\approx', 'is approximately', 'Close, but not exactly equal'],
+    ['\\propto', 'is proportional to', 'Equal up to a constant factor'],
+  ],
+}
+
+The hardest part of reading a machine learning paper is often not the ideas but the **notation**. A single symbol can stand for a whole sentence. Once you can read the symbols aloud, most equations turn back into ordinary sentences.
+
+This lesson covers the two most basic building blocks: **sets** (collections of things) and **functions** (rules that turn one thing into another).
+
+## Sets: collections of things
+
+Think of a **set** as a bag. It holds some objects, each at most once, in no particular order. We write the contents between curly braces:
+
+$$
+A = \{-2, -1, 0, 1, 2\}
+$$
+
+The symbol $\in$ means "is in". So:
+
+- $1 \in A$ reads "1 is in A". True.
+- $7 \notin A$ reads "7 is not in A". Also true.
+
+A set $A$ is a **subset** of $B$, written $A \subseteq B$, when everything in $A$ is also in $B$. For example, $\{0, 1\} \subseteq A$.
+
+### The sets you will meet most
+
+| Symbol | Name | Contains |
+| --- | --- | --- |
+| $\mathbb{N}$ | natural numbers | $0, 1, 2, 3, \dots$ |
+| $\mathbb{Z}$ | integers | $\dots, -1, 0, 1, \dots$ |
+| $\mathbb{R}$ | real numbers | every point on the number line |
+| $\mathbb{R}^n$ | $n$-dimensional real space | lists $(x_1, \dots, x_n)$ of $n$ real numbers |
+
+The last one matters most. When a paper writes $\mathbf{h} \in \mathbb{R}^{4096}$, it is telling you that $\mathbf{h}$ is a list of 4096 real numbers. That one short line describes the shape of an activation vector.
+
+### Describing a set by a rule
+
+Instead of listing every member, you can describe a set by a rule. This is called **set-builder notation**:
+
+<Breakdown
+  tex="\{x \in \mathbb{R} : x > 0\}"
+  parts={[
+    ['\\{\\ \\dots\\ \\}', 'the set of'],
+    ['x \\in \\mathbb{R}', 'real numbers x'],
+    [':', 'such that'],
+    ['x > 0', 'the rule each member must satisfy: x is positive'],
+  ]}
+/>
+
+Read it aloud as "the set of real numbers $x$ such that $x$ is greater than zero". Some authors write a vertical bar $|$ instead of the colon. It means the same thing.
+
+## Functions: rules from inputs to outputs
+
+A **function** is a machine: put an input in, get exactly one output back. Papers announce a function with a **signature**:
+
+<Breakdown
+  tex="f : A \to B"
+  parts={[
+    ['f', 'the name of the function'],
+    ['A', 'the domain: the inputs f accepts'],
+    ['\\to', '"maps to" or "goes to"'],
+    ['B', 'the codomain: the set the outputs live in'],
+  ]}
+/>
+
+The signature only tells you *what kind* of thing goes in and comes out. What $f$ actually does is written separately, either with an arrow, $x \mapsto x^2$, or with an equation, $f(x) = x^2$.
+
+Picture the function as arrows: every input on the left gets exactly one arrow to an output on the right.
+
+<MappingViz />
+
+<Callout type="try">
+1. With $x^2$ selected, click $-2$ and then $2$. Both arrows land on $4$. Two inputs may share an output.
+2. Look at the gray outputs on the right. They are in the codomain $B$, but no arrow reaches them.
+3. Switch to $2x + 1$. Now every input lands somewhere different.
+</Callout>
+
+The outputs that actually get hit form the **image** of $f$. The codomain is everything that is *allowed*; the image is what *actually happens*. With $f(x) = x^2$ on $\{-2, \dots, 2\}$, the image is $\{0, 1, 4\}$.
+
+<Callout type="warn">
+A function only forbids **one input having two outputs**. Two inputs sharing one output, like $-2$ and $2$ under $x^2$, is perfectly fine.
+</Callout>
+
+### Composition: chaining machines
+
+You can feed the output of one function into another. This is **composition**:
+
+<Breakdown
+  tex="(g \circ f)(x) = g(f(x))"
+  parts={[
+    ['g \\circ f', '"g after f": a new function made of two steps'],
+    ['f(x)', 'step 1: apply f to x'],
+    ['g(\\,\\cdot\\,)', 'step 2: apply g to that result'],
+  ]}
+/>
+
+Worked example, with $f(x) = x + 1$ and $g(x) = 2x$:
+
+1. Start with $x = 3$.
+2. Apply $f$ first: $f(3) = 3 + 1 = 4$.
+3. Apply $g$ to that: $g(4) = 2 \cdot 4 = 8$.
+
+So $(g \circ f)(3) = 8$. Notice that $g$ is written on the left but applied **second**. This right-to-left order trips everybody up at first.
+
+<Callout>
+A neural network is a function, and a deep network is many functions composed. An image classifier is $f : \text{images} \to \text{class probabilities}$, a game-playing policy is $f : \text{observations} \to \text{action probabilities}$, and a language model maps token sequences to probabilities for the next token. Each layer is a function $\mathbb{R}^m \to \mathbb{R}^n$, and the whole network is $f = f_L \circ \dots \circ f_2 \circ f_1$.
+</Callout>
+
+## Logic shorthand
+
+Four more symbols show up in almost every paper:
+
+- $\forall x \in A$ reads "for all $x$ in $A$". Example: $\forall x \in \mathbb{R},\ x^2 \ge 0$ says "every real number squared is at least zero".
+- $\exists x \in A$ reads "there exists an $x$ in $A$". Example: $\exists x \in \mathbb{R},\ x^2 = 4$ says "some real number squares to 4" (namely $2$ or $-2$).
+- $:=$ reads "is defined as". It introduces a new name rather than stating a fact. $\hat{\mathbf{v}} := \mathbf{v}/\|\mathbf{v}\|$ says "from now on, v-hat means v divided by its length".
+- $\approx$ is "approximately equal" and $\propto$ is "proportional to", meaning equal up to some constant multiplier.
+
+<Callout type="plain">
+A set is a bag of things. A function is a machine that turns each thing from one bag into exactly one thing from another bag. Most notation is shorthand for sentences about bags and machines.
+</Callout>
+
+<Callout type="steer">
+Steering papers constantly name sets and maps. "Let $\mathbf{h}^{(\ell)}(x) \in \mathbb{R}^d$ be the activation at layer $\ell$ on input $x$" defines a function that turns inputs into vectors. A steering intervention ([Turner et al., 2023](https://arxiv.org/abs/2308.10248)) is a new function $\mathbf{h} \mapsto \mathbf{h} + \alpha\mathbf{v}$ ("h maps to h plus alpha v") that you slot into the network at that layer.
+</Callout>
+
+## Check yourself
+
+<Question>
+Is $3 \in \{x \in \mathbb{Z} : x > 2\}$?
+
+<Answer>
+Yes. Read the set as "integers $x$ such that $x > 2$". The number $3$ is an integer and $3 > 2$, so it belongs.
+</Answer>
+</Question>
+
+<Question>
+Read aloud: $\{\mathbf{x} \in \mathbb{R}^2 : \|\mathbf{x}\| = 1\}$. What shape is it?
+
+<Answer>
+"The set of vectors $\mathbf{x}$ in R-two such that the length of $\mathbf{x}$ equals one." Every point at distance 1 from the origin: the unit circle.
+</Answer>
+</Question>
+
+<Question>
+Is $g(x) = \pm\sqrt{x}$ a function from $[0, \infty)$ to $\mathbb{R}$?
+
+<Answer>
+No. The input $4$ would have two outputs, $2$ and $-2$. A function must give exactly one output per input.
+</Answer>
+</Question>
+
+<Question>
+If $f(x) = x + 1$ and $g(x) = 2x$, compute $(f \circ g)(3)$. Is it the same as $(g \circ f)(3)$?
+
+<Answer>
+Apply $g$ first: $g(3) = 6$. Then $f(6) = 7$. So $(f \circ g)(3) = 7$, while $(g \circ f)(3) = 8$. The order of composition matters.
+</Answer>
+</Question>

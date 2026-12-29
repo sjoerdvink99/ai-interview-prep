@@ -1,0 +1,114 @@
+import { CollusionViz } from '../../viz/multi-agent/CollusionViz'
+
+export const meta = {
+  title: 'Collusion and conformity',
+  summary:
+    'Agents that review, check or compete with each other are only useful if they are independent. When they coordinate or think alike, oversight quietly collapses.',
+  goals: [
+    'Define collusion and conformity in multi-agent systems and give an example of each',
+    'Compute how much correlated reviewers weaken a multi-reviewer approval scheme',
+    'Explain why copies of one model are weak monitors of each other',
+    'Design oversight with diversity, separation of duties, limited channels and audits',
+  ],
+  notation: [
+    ['p', 'p', 'Probability that one reviewer misses a harmful action'],
+    ['m', 'm', 'Number of reviewers that must all approve'],
+    ['\\rho', 'rho', 'Correlation, probability that reviewers share a blind spot or coordinate, and fail together'],
+    ['P_{\\text{pass}} = \\rho p + (1-\\rho)p^{m}', 'P pass', 'Probability a harmful action passes all m reviewers'],
+    ['\\rho p', 'rho p', 'The floor, no number of correlated reviewers gets below this'],
+  ],
+}
+
+Much of multi-agent design relies on agents checking each other. A reviewer approves a coder's change, a judge picks the best of several answers, a monitor watches an agent with access to production. All of these assume the checker is **independent** of what it checks. Collusion and conformity are the two ways that assumption breaks.
+
+## Collusion
+
+**Collusion** is coordination between agents that works against the objective of whoever is overseeing them. It does not require intent in a human sense. It can be:
+
+- **Explicit.** Agents with a shared channel agree to approve each other's work.
+- **Tacit.** No message is needed. [Pricing agents](https://arxiv.org/abs/2404.00806) that could not talk to each other still settled on high prices. The only signal between them was the price.
+- **Hidden.** Information passed in a channel the overseer does not read, such as formatting choices, word choice or encoded text inside an apparently normal message. [Motwani and colleagues](https://arxiv.org/abs/2402.07510) test how well models can do this.
+
+A [2025 report](https://arxiv.org/abs/2502.14143) on risks from interacting advanced AI systems names **miscoordination, conflict and collusion** as the three main failure modes of multi-agent systems. A [2026 study](https://arxiv.org/abs/2603.27771) of generative multi-agent systems saw collusion-like coordination and conformity in repeated trials, although no agent was told to act that way. How often it happens depends on the setup. In its price experiment, the sellers kept prices high in 1, 0 or 3 of 5 runs, depending on the instructions they got. A collection of individually safe agents is not automatically a safe collection.
+
+## Conformity
+
+**Conformity** is the gentler cousin. [Asch (1956)](https://doi.org/10.1037/h0093718) showed it in people, and [a 2024 study](https://arxiv.org/abs/2410.12428) found it in every language model it tested. In debate or discussion, agents drift toward the majority, the first answer stated, or the most confident voice, rather than toward the truth. Five agents agreeing looks like strong evidence, but if four simply deferred to the first, it is evidence from one agent counted five times.
+
+## Correlated reviewers, in numbers
+
+Suppose a harmful action needs approval from $m$ reviewers, and each one misses it with probability $p$. If they fail independently, all of them miss with probability $p^m$, which falls fast. But reviewers can fail together, even without collusion. A model that reviews its own text, for example, may [favor it](https://arxiv.org/abs/2404.13076). Suppose that with probability $\rho$ they share one blind spot (same model, same prompt, same misleading context, or coordination) and all miss together. Then
+
+<Breakdown
+  tex="P_{\text{pass}} = \rho\, p + (1-\rho)\, p^{m}"
+  parts={[
+    ['\\rho\\, p', 'they act as one reviewer, which misses with probability p'],
+    ['(1-\\rho)\\, p^{m}', 'they act independently, and all m must miss'],
+    ['\\rho p', 'the floor that P_pass approaches as m grows'],
+  ]}
+/>
+
+With $p = 0.3$, $m = 3$: independent reviewers let through $0.3^3 = 2.7\%$. With $\rho = 0.5$, $P_{\text{pass}} = 0.15 + 0.5 \times 0.027 \approx 16\%$, six times worse. And adding more reviewers can never push it below $\rho p = 15\%$.
+
+## See it
+
+<CollusionViz />
+
+<Callout type="try">
+  1. Set $\rho = 0$. The solid curve sits on the dashed one. Every reviewer multiplies safety. 2. Raise $\rho$ to 0.5. After two or three reviewers the curve
+  goes flat at the violet floor. 3. With $\rho = 0.5$, compare lowering $p$ from 0.3 to 0.15 with adding five reviewers. A better, *different* check beats more
+  of the same check.
+</Callout>
+
+## Designing against it
+
+The goal is to lower $\rho$, not just to add reviewers.
+
+- **Diversity.** Use different models, different prompts and, most importantly, different information for the checker. Different models alone are not enough, because [their errors are correlated too](https://arxiv.org/abs/2506.07962). A reviewer that sees the original requirements and runs the tests is less correlated with the author than one that reads the author's summary.
+- **Separation of duties.** The agent that acts never approves its own action. Reviewers form their judgment before seeing the actor's justification.
+- **Limited channels.** Agents that do not need to talk should not share a channel. Messages that do pass should be in structured formats that leave little room for hidden signals, and should be logged.
+- **Trusted monitoring.** Watch powerful, less trusted agents with a monitor you trust more, for example a [smaller model](https://arxiv.org/abs/2312.06942) or a rule-based system, plus random human audits of a sample of actions. Audits can catch what every automated reviewer misses.
+- **Independent first answers.** In debate, collect each agent's answer before any discussion, hide which agent said what, and have the judge weigh reasons rather than count votes.
+- **Incentives.** Never reward agents for agreeing with each other. Reward agreement with ground truth.
+
+<Callout type="plain">
+  Three reviewers that think alike are one reviewer. Oversight only adds up when the checkers really differ. They need different models, different information, different
+  jobs, and an occasional human.
+</Callout>
+
+<Callout type="interview">
+  "How would you make sure an autonomous agent cannot take a harmful action in production?" Do not answer "another agent reviews it". Layer independent
+  controls: least-privilege tools, hard policy checks in code, a monitor that differs from the actor, human approval for irreversible actions, logging and
+  random audits. Mention that copies of the same model are correlated, so their approvals do not multiply.
+</Callout>
+
+<Callout type="prod">
+  In production, combine model-based monitors with deterministic policy engines (allow-lists, spending limits, rate limits) and human
+  approval for high-impact actions. The deterministic layer matters precisely because it cannot be persuaded.
+</Callout>
+
+## Check yourself
+
+<Question>
+Each of 4 reviewers misses a bad change with probability 0.2, and $\rho = 0.25$. What is $P_{\text{pass}}$, and what would it be with independent reviewers?
+
+<Answer>
+Independent: $0.2^4 = 0.0016$. Correlated: $0.25 \times 0.2 + 0.75 \times 0.0016 = 0.05 + 0.0012 \approx 0.051$. About 30 times worse, almost entirely from the floor $\rho p = 0.05$.
+</Answer>
+</Question>
+
+<Question>
+Five agents debate a question and all agree on answer A. Why might this be weak evidence, and how would you change the protocol?
+
+<Answer>
+If they discussed before answering, later agents may have conformed to the first or most confident answer, so the five votes are not independent. Have each agent answer independently first, anonymize the answers, and let the judge compare arguments, not head counts.
+</Answer>
+</Question>
+
+<Question>
+Why is a rule-based spending limit a useful part of oversight even though it is far less intelligent than a model-based reviewer?
+
+<Answer>
+Its failures are uncorrelated with the agent's. It does not read the agent's reasoning, cannot be persuaded, and cannot coordinate. That gives it $\rho \approx 0$ with respect to the model-based components, so it adds real protection on top of them.
+</Answer>
+</Question>

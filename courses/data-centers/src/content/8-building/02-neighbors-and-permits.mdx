@@ -1,0 +1,137 @@
+import { NoiseViz } from '../../viz/building/NoiseViz'
+import { SidesViz } from '../../viz/building/SidesViz'
+
+export const meta = {
+  title: 'Neighbors and permits',
+  summary: 'A data center can pay for a school and keep a street awake. Both sides have real numbers, and you should know them.',
+  goals: [
+    'Give the strongest argument for and against a data center in a town',
+    'Explain why the same facts lead people to different answers',
+    'Estimate how noise falls with distance and what a wall adds',
+    'Name what makes a project fail or succeed at the town hall',
+  ],
+  terms: [
+    ['Permit', 'Written permission from the government to build or run something.', 'A permit to build within 200 meters of homes'],
+    ['Zoning', 'Rules that say what may be built on which piece of land.', 'Homes here, factories there'],
+    ['By right', 'Allowed without a public vote, as long as the building follows the general rules.', 'Loudoun County ended this for most data centers in 2025'],
+    ['Decibel (dB)', 'The unit for how loud a sound is. Ten more sounds about twice as loud.', 'A quiet library is about 40 dB'],
+    ['Tax abatement', 'A promise by a government to charge less tax for some years, to attract a company.', '80% off property tax for 15 years'],
+  ],
+}
+
+It is a Tuesday evening and the town hall is full. One speaker says the new data center will pay for the schools. The next one cannot sleep because of the last one that was built. Both are telling the truth.
+
+## The idea in plain words
+
+Think of a new airport. The whole region can fly, and the people under the runway get the noise. The gains are spread wide and the costs land in one place.
+
+A data center is similar. Millions of people use it, and a few streets live next to it. So the question is less "good or bad" and more "who gains, who pays, and what was agreed?"
+
+## Both sides, with numbers
+
+Here are five topics that come up at almost every meeting. Read both columns before you pick a side.
+
+<SidesViz />
+
+Now the sources and what they leave open.
+
+**Jobs.** Both numbers come from [the same state study in Virginia](https://jlarc.virginia.gov/pdfs/reports/Rpt598.pdf), from December 2024. The 74,000 jobs a year are real, but most come from building. They last as long as the building goes on.
+
+**Taxes.** Loudoun County in Virginia expects [\$1.3 billion from data centers](https://www.loudoun.gov/DocumentCenter/View/222193) in its 2027 budget year. Its [tax rate on homes and land](https://www.loudoun.gov/6409/Data-Centers-Tax-Revenues-County-Budget) went from \$1.145 to \$0.805 per \$100 of value in ten years. The same page warns that a county must not depend on one source. Other places give much of the money away. El Paso agreed to a **tax abatement** of [up to 80% for 15 years](https://www.texastribune.org/2026/01/26/texas-el-paso-meta-data-center-natural-gas-power-plant/).
+
+**Power bills.** Large users can share the fixed cost of the grid, and that can lower prices. [Researchers at Berkeley Lab](https://eta-publications.lbl.gov/sites/default/files/2026-07/retail_price_trends_2026_edition_julyupdate.pdf) saw this in US states from 2019 to 2025, though it was less clear for homes. The opposite happens when supply is short. The [market monitor of PJM](https://www.monitoringanalytics.com/reports/PJM_State_of_the_Market/2026/2026q3-som-pjm-sec1.pdf), the largest US grid, blames data centers for \$29.4 billion in extra costs. Both findings can be true, because they describe different places and years.
+
+**Water.** The Virginia study compares sites with a large office building, which uses about 25 million liters a year. Most sites stay below that. The dry city of El Paso is [a different case](https://www.epwater.org/meta-and-water-qa), and [the water lesson](#/learn/resources/water) explains why designs differ so much.
+
+## What noise does with distance
+
+Noise deserves its own figure, because it is the topic you can check yourself. Loudness is measured in **decibels** (dB). Ten decibels more sounds about twice as loud.
+
+Sound spreads out as it travels. Each time you double the distance, it drops by about 6 dB. That is a lot near the source and little far away.
+
+<NoiseViz />
+
+<Callout type="try">
+
+1. Start with 40 units at 300 meters. The house gets 56 dB, just over the limit.
+2. Move the house to 600 meters. It drops by 6 dB to 50.
+3. Go back to 300 meters and double the units to 80. The noise rises by only 3 dB, to 59. Doubling the machines does less than you might expect.
+4. Set 160 units at 300 meters and switch on the wall. The noise goes from 62 to 52 dB.
+
+</Callout>
+
+A number under the limit does not end the argument. The Virginia study measured 40 to 59 dB at places with complaints, typically below the local limits of 55 or 60. What bothers people is the steady hum at night. Most noise rules were written for parties and barking dogs.
+
+## Who decides
+
+A town has two main tools. **Zoning** says what may be built where. A **permit** says yes to one project, often with conditions. If a data center is allowed **by right**, there is no public vote at all. Loudoun County, with more data centers than anywhere else, ended that for most new ones in 2025.
+
+<Callout type="example">
+
+Say a town may choose between two offers. Both are invented.
+
+| | offer A | offer B |
+| --- | --- | --- |
+| tax a year | \$20 million | \$12 million |
+| discount | 80% for 15 years | none |
+| paid in the first 15 years | \$60 million | \$180 million |
+
+Offer A has the larger headline. The town gets 20% of \$20 million, or \$4 million a year. Offer B pays three times as much. Always ask for the number after the discount.
+
+</Callout>
+
+<Callout type="warn">
+
+**Using a number from another place.** "Data centers lower bills" and "data centers raise bills" both have good studies behind them. Ask where and when it was measured, and if your town looks like that place.
+
+</Callout>
+
+<Callout type="field">
+
+[Data Center Watch](https://www.datacenterwatch.org/report), a project that tracks opposition, counted \$64 billion of US projects blocked or delayed over two years in its first report. In September 2026 [Bisnow reported](https://www.bisnow.com/news/national/data-center-community-relations/community-backlash-upends-billions-of-dollars-in-new-data-center-projects) \$68 billion in the second quarter of that year alone.
+
+The first report also shows how the same company can lose and win. In May 2024 the developer Tract withdrew a \$14 billion project in Arizona after neighbors objected to its height, noise and use of resources. In August it announced another one nearby, close to an airport. This time it had talked to the authorities first and had the mayor's support.
+
+</Callout>
+
+Projects that succeed tend to share a few habits. They sit away from homes, they publish their water and noise numbers early, and they put their promises in the permit. Secrecy does the opposite. People who hear about a plan late assume the worst.
+
+<Callout type="plain">
+
+The gains of a data center are spread wide, and the noise, the water use and the building work land in one place. Both sides have solid numbers, but often from different places. Ask who gains, who pays and what is written in the permit.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A company promises 4,000 jobs. What do you ask next?
+
+<Answer>
+Ask how many are for building and how many remain after opening. In Virginia a typical large building needs about 50 full-time workers once it runs.
+</Answer>
+</Question>
+
+<Question>
+How can data centers lower power prices in one state and raise them in another?
+
+<Answer>
+Where the grid has room, a large customer helps pay its fixed costs. Where supply is short, new demand pushes up the price for everybody.
+</Answer>
+</Question>
+
+<Question>
+A house hears 58 dB at 200 meters. What would it hear at 400 meters?
+
+<Answer>
+About 52 dB. Doubling the distance takes off about 6 dB. Wind, hills and walls can change that.
+</Answer>
+</Question>
+
+<Question>
+A data center measures 52 dB at the nearest home and the limit is 55. Why might the neighbors still complain?
+
+<Answer>
+The sound never stops, also at night when everything else is quiet. A limit in decibels does not capture that very well.
+</Answer>
+</Question>

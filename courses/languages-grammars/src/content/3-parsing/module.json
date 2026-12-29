@@ -1,0 +1,4 @@
+{
+  "title": "Parsing",
+  "blurb": "From characters to tokens to trees: lexers, LL, LR, Pratt and chart parsers."
+}

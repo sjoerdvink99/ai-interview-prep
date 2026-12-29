@@ -1,0 +1,108 @@
+import { PagedAttentionViz } from '../../viz/inference/PagedAttentionViz'
+
+export const meta = {
+  title: 'Paged attention',
+  summary: 'Store the KV cache in small fixed-size blocks, the way an operating system pages memory, and the waste from reserving space for unknown output lengths almost disappears.',
+  goals: [
+    'Explain why contiguous KV allocation wastes most of the cache',
+    'Describe blocks, block tables and how attention reads a non-contiguous cache',
+    'Compute the internal fragmentation of paged allocation for a given block size',
+    'Explain how copy-on-write lets sequences share blocks',
+  ],
+  notation: [
+    ['B', 'B', 'Block size: tokens per KV block (16 in the vLLM paper, 64 by default in vLLM today)'],
+    ['\\lceil s / B \\rceil', 'ceiling of s over B', 'Blocks needed for a sequence of s tokens'],
+    ['B \\lceil s/B \\rceil - s', 'wasted slots', 'Internal fragmentation: empty slots in the last block, fewer than B'],
+    ['s_{\\max}', 's max', 'Maximum sequence length a contiguous allocator must reserve'],
+  ],
+}
+
+[Continuous batching](#/learn/inference/batching) wants as many sequences as possible in GPU memory at once. The [KV cache](#/learn/inference/kv-cache) decides how many fit. Before 2023, most servers stored each sequence's cache as one contiguous tensor, and that choice threw away most of the memory.
+
+## The problem: reserving for the unknown
+
+When a request arrives, the server does not know how many tokens it will generate. A contiguous allocator has to reserve room for the worst case, $s_{\max}$ tokens, up front. If the limit is 4,096 tokens and a request ends after 600, then $1 - 600/4096 \approx 85\%$ of its reservation never holds anything. On the 8B model that is 537 MB reserved and 79 MB used.
+
+Two more kinds of waste pile on top: padding to a common length inside a batch, and external fragmentation, where free memory is split into gaps too small for the next reservation. The vLLM paper ([Kwon et al., 2023](https://arxiv.org/abs/2309.06180)) measured existing systems using only 20 to 40% of KV memory for actual tokens.
+
+## The fix: pages
+
+**PagedAttention** borrows the idea of virtual memory:
+
+1. Split the KV memory pool into fixed-size **blocks**, each holding the keys and values of $B$ tokens (for example 16) across all layers and heads.
+2. Give each sequence a **block table** that maps its logical blocks (tokens 0–15, 16–31, …) to physical blocks anywhere in the pool.
+3. Allocate a new block only when a sequence fills its last one. Free all its blocks when it finishes.
+4. Rewrite the attention kernel to follow the block table: for each logical block, look up the physical address and load those keys and values.
+
+A sequence of $s$ tokens now uses $\lceil s/B \rceil$ blocks, and the only waste is the unfilled tail of its last block, fewer than $B$ tokens. With $B = 16$ that averages 8 tokens per sequence, negligible next to contexts of hundreds or thousands.
+
+## See it
+
+<PagedAttentionViz />
+
+<Callout type="try">
+1. In contiguous mode with 512 reserved tokens, only 3 of 10 requests fit, and about 65% of the occupied memory is empty reservation.
+2. Drag the reservation down to 320, just above the longest request. Four fit. Drag it to 2,048, a realistic limit: none fit at all.
+3. Switch to paged. All 10 requests fit in 95 of the 96 blocks, and waste falls to about 4%: just the partial last blocks.
+4. Click sequence 3 in paged mode. Its 19 blocks are scattered across the pool, and the block table is all the kernel needs to find them.
+</Callout>
+
+## Sharing blocks
+
+Block tables make sharing cheap. If two sequences start with the same tokens, their tables can point at the same physical blocks, with a reference count on each block.
+
+- **Parallel sampling** ($n$ completions for one prompt) stores the prompt's KV once instead of $n$ times.
+- **Beam search** shares the common history of beams.
+- **Shared prefixes** across requests, such as a system prompt, are the basis of [prefix caching](#/learn/inference/prefix-caching).
+
+When a sequence needs to write into a shared block, the server first copies that one block and points the sequence at the copy: **copy-on-write**, exactly as after a `fork()` in an operating system.
+
+## The cost
+
+Indirection is not free. The attention kernel does an extra lookup per block, and blocks are smaller than one big tensor, so loads are less regular. The vLLM paper measured 20 to 26% higher latency for the attention kernel than in FasterTransformer, which stores the cache contiguously. Other operations, such as the linear layers, are not affected, and the extra batch size is worth far more.
+
+<Callout type="plain">
+Instead of booking a whole row of seats for each guest in case their friends show up, hand out tables of 16 one at a time as people arrive. Nobody holds empty seats, so far more guests fit in the room.
+</Callout>
+
+<Callout type="interview">
+"Explain paged attention and why it works" is a stock question. Hit four points: contiguous allocation over-reserves because output length is unknown; fixed-size blocks plus a per-sequence block table remove external fragmentation and bound internal fragmentation to one partial block; this raises the feasible batch size, which raises throughput; and block-level reference counting enables sharing with copy-on-write. The OS analogy (pages, page tables, fork) is what interviewers want to hear.
+</Callout>
+
+<Callout type="prod">
+Paged KV memory is standard across vLLM, SGLang, TensorRT-LLM and TGI. Block size is a tunable trade-off: smaller blocks waste less and share prefixes at finer grain, larger blocks give the attention kernel longer contiguous loads.
+</Callout>
+
+## Check yourself
+
+<Question>
+A sequence has 1,000 tokens and the block size is 16. How many blocks does it use, and how many token slots are wasted?
+
+<Answer>
+$\lceil 1000/16 \rceil = 63$ blocks, holding $63 \times 16 = 1008$ slots. Waste: 8 slots, under 1%.
+</Answer>
+</Question>
+
+<Question>
+A server reserves 8,192 tokens per request, but the average request ends at 1,200 tokens. Roughly how much larger a batch could paged allocation support in the same memory?
+
+<Answer>
+Contiguous uses 8,192 slots per request; paged uses about 1,200 + 8 on average. The ratio is about $8192 / 1208 \approx 6.8\times$ more sequences, until compute or latency limits kick in.
+</Answer>
+</Question>
+
+<Question>
+You sample 4 completions from the same 3,000-token prompt on the 8B model (131 KB per token). How much KV memory does sharing save before any completion tokens are written?
+
+<Answer>
+Without sharing, 4 copies of the prompt: $4 \times 3000 \times 131$ KB $\approx 1.57$ GB. With shared blocks, one copy: about 0.39 GB. Sharing saves about 1.18 GB, three quarters of it.
+</Answer>
+</Question>
+
+<Question>
+Why does copy-on-write only copy one block, not the whole shared prefix?
+
+<Answer>
+Sequences only ever append to their last block; earlier blocks are never modified. So only the last, partially filled shared block can receive a write, and only that block needs a private copy. Every full block stays shared.
+</Answer>
+</Question>

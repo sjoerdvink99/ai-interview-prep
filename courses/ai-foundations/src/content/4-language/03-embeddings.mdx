@@ -1,0 +1,120 @@
+import { EmbeddingViz } from '../../viz/EmbeddingViz'
+
+export const meta = {
+  title: 'Embeddings',
+  summary: 'Each token id becomes a vector of numbers. From here on, meaning lives in geometry.',
+  goals: [
+    'Give the shape of the embedding matrix W_E and say what each dimension means',
+    'Show with a small example that looking up a row equals multiplying a one-hot vector by W_E',
+    'Explain why a difference vector such as woman − man can stand for a concept',
+  ],
+  notation: [
+    ['V', 'V, the vocabulary size', 'How many different tokens exist (about 50,000 for GPT-2)'],
+    ['d_{\\text{model}}', 'd model', 'How many numbers each token vector has (768 in GPT-2 small)'],
+    ['n', 'n', 'How many tokens are in the current input'],
+    ['t_i \\in \\{1, \\dots, V\\}', 't sub i', 'The id of the i-th token in the input'],
+    ['W_E \\in \\mathbb{R}^{V \\times d_{\\text{model}}}', 'W E, the embedding matrix', 'A table with one row per token; row t is token t’s vector'],
+    ['\\mathbf{e}_t', 'e sub t', 'The embedding of token t: row t of W_E'],
+    ['\\mathbf{1}_t', 'one-hot t', 'A vector of zeros with a single 1 at position t'],
+    ['X \\in \\mathbb{R}^{n \\times d_{\\text{model}}}', 'X is in R n by d model', 'The embedded input: one row per token'],
+  ],
+}
+
+The [tokenizer](#/learn/language/tokenization) turned text into ids such as 3797. An id is only a label. Token 3798 is not "one more" than token 3797, so doing arithmetic with ids makes no sense.
+
+A network needs numbers that mean something. So each token gets its own list of numbers, called an **embedding**. This lesson shows how that works, and a surprising result. In a trained model, **directions** in that space of numbers carry meaning.
+
+## From ids to vectors
+
+The model owns a big lookup table, the **embedding matrix** $W_E$. It has one row per token and $d_{\text{model}}$ columns. Token $t$ is represented by row $t$, a vector $\mathbf{e}_t$ with $d_{\text{model}}$ numbers. These numbers are learned during training.
+
+<Breakdown
+  tex="W_E \in \mathbb{R}^{V \times d_{\text{model}}}"
+  parts={[
+    ['V', 'number of rows: one for every token in the vocabulary'],
+    ['d_{\\text{model}}', 'number of columns: how many numbers describe each token'],
+    ['\\mathbf{e}_t', 'row t of the table: the vector for token t'],
+  ]}
+/>
+
+Stack the rows for an input of $n$ tokens on top of each other and you get a matrix $X$ with $n$ rows and $d_{\text{model}}$ columns. That matrix is what the first layer reads.
+
+## Looking up is a matrix product
+
+A **one-hot** vector $\mathbf{1}_t$ is all zeros except for a single 1 at position $t$. Multiplying it by $W_E$ picks out row $t$:
+
+$$
+\mathbf{e}_t = \mathbf{1}_t^\top W_E
+$$
+
+A tiny example with a vocabulary of 3 tokens and 2 numbers per token:
+
+$$
+\begin{bmatrix} 0 & 1 & 0 \end{bmatrix}
+\begin{bmatrix} 1 & 2 \\ 3 & 4 \\ 5 & 6 \end{bmatrix}
+= \begin{bmatrix} 0\cdot1 + 1\cdot3 + 0\cdot5 & 0\cdot2 + 1\cdot4 + 0\cdot6 \end{bmatrix}
+= \begin{bmatrix} 3 & 4 \end{bmatrix}
+$$
+
+Every zero wipes out its row, and the single 1 keeps row 2. This is why papers can treat the lookup as one more linear layer.
+
+## Meaning as directions
+
+Training tends to place related tokens near each other. More surprisingly, *relationships* become consistent **directions**. In the toy map below, the horizontal axis behaves like "male to female" and the vertical axis like "young to royal". The arrow from *man* to *woman* is nearly the same arrow as the one from *king* to *queen*.
+
+<EmbeddingViz />
+
+<Callout type="try">
+1. Keep A = man, B = woman, C = king. The dashed arrow (king plus the "man → woman" arrow) lands on queen.
+2. Set A = boy, B = girl, C = prince. The same direction takes you to princess.
+3. Set A = man, B = king, C = woman. Now the arrow means "make royal", and it lands on queen again.
+</Callout>
+
+In symbols:
+
+<Breakdown
+  tex="\mathbf{e}_{\text{king}} + (\mathbf{e}_{\text{woman}} - \mathbf{e}_{\text{man}}) \approx \mathbf{e}_{\text{queen}}"
+  parts={[
+    ['\\mathbf{e}_{\\text{woman}} - \\mathbf{e}_{\\text{man}}', 'the difference vector: the arrow from man to woman, a stand-in for the concept "female"'],
+    ['\\mathbf{e}_{\\text{king}} + (\\dots)', 'start at king and move along that arrow'],
+    ['\\approx \\mathbf{e}_{\\text{queen}}', 'you end up close to queen, not exactly on it'],
+  ]}
+/>
+
+<Callout type="note">
+Real embeddings have hundreds of dimensions, and analogies there are noisier than in this hand-drawn 2D map. The classic result is from word2vec ([Mikolov et al., 2013](https://arxiv.org/abs/1301.3781)). That test skips the three input words when it looks for the nearest one, and so does this figure. Image models show similar effects: directions in their latent spaces can correspond to attributes such as "smiling" or "wearing glasses" ([Radford et al., 2015](https://arxiv.org/abs/1511.06434)).
+</Callout>
+
+<Callout type="plain">
+Each token is a point in space. Similar tokens sit close together, and a consistent change, such as male to female, is a consistent arrow you can add to any point.
+</Callout>
+
+<Callout type="real">
+Where do these positions come from? Nobody writes them by hand. The table starts out random, and training moves each row until the model predicts well. Words that appear in similar contexts need similar predictions, so they end up close together. Linguists had already tied meaning to context ([Harris, 1954](https://doi.org/10.1080/00437956.1954.11659520)).
+</Callout>
+
+## Check yourself
+
+<Question>
+GPT-2 small has $V = 50{,}257$ and $d_{\text{model}} = 768$. How many numbers are in $W_E$?
+
+<Answer>
+One number per row per column: $50{,}257 \times 768 \approx 38.6$ million.
+</Answer>
+</Question>
+
+<Question>
+What is $\mathbf{1}_3^\top W$ for $W = \begin{bmatrix}1 & 2\\ 3 & 4\\ 5 & 6\end{bmatrix}$?
+
+<Answer>
+The one-hot vector $(0, 0, 1)$ picks out the third row: $(5, 6)$.
+</Answer>
+</Question>
+
+<Question>
+In the toy map, $\mathbf{e}_{\text{man}} = (-2.1, -1)$ and $\mathbf{e}_{\text{woman}} = (1.9, -1.2)$. Compute the difference vector and say what it mostly changes.
+
+<Answer>
+$(1.9 - (-2.1),\ -1.2 - (-1)) = (4.0, -0.2)$. It is almost entirely horizontal, so it mostly moves along the "male to female" axis.
+</Answer>
+</Question>

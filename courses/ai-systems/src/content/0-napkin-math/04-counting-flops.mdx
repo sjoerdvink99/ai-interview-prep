@@ -1,0 +1,133 @@
+import { ComputeViz } from '../../viz/napkin-math/ComputeViz'
+
+export const meta = {
+  title: 'Counting FLOPs',
+  summary: 'Two FLOPs per parameter per token to run a model, six to train it. With that rule you can price a training run or a chatbot on a napkin.',
+  goals: [
+    'Explain why a forward pass costs about 2N FLOPs per token and training about 6N',
+    'Estimate when attention adds a meaningful share on top of 2N',
+    'Compute the GPU-hours and cost of a training run from N, D and MFU',
+    'Use the Chinchilla rule of thumb to pick a model size for a compute budget',
+  ],
+  notation: [
+    ['\\text{FLOP}', 'flop', 'One floating-point operation; a multiply-add counts as two'],
+    ['2N', 'two N', 'Forward-pass FLOPs per token for a model with N parameters'],
+    ['6N', 'six N', 'Training FLOPs per token: forward plus a backward pass twice as expensive'],
+    ['D', 'D', 'Number of training tokens'],
+    ['C \\approx 6ND', 'C is about six N D', 'Total training compute in FLOPs'],
+    ['n', 'n', 'Context length in tokens'],
+    ['\\text{MFU}', 'model FLOPs utilization', 'Useful model FLOPs per second divided by the hardware peak'],
+  ],
+}
+
+The previous lesson gave you $N$. This one turns $N$ into time and money. The rule is so simple that it is worth checking where it comes from, because interviewers like to ask exactly that.
+
+## The idea in plain words
+
+Almost all the work in a transformer is matrix multiplication. Multiplying a token's vector by a weight matrix uses every weight exactly once, as one multiply and one add. So each parameter costs two FLOPs per token. Training also runs the network backwards, which costs about twice as much again, because it needs two products per weight: one to pass the gradient on to the previous layer, one to compute the gradient of the weight itself.
+
+## Forward: 2N per token
+
+A vector of length $d_{in}$ times a $d_{in} \times d_{out}$ matrix produces $d_{out}$ outputs, each a dot product of length $d_{in}$: $d_{in} d_{out}$ multiplies and as many adds. That is $2 \times$ (number of weights). Summed over every matrix:
+
+$$
+\text{forward FLOPs per token} \approx 2N
+$$
+
+For the 70B model, generating one token costs about $2 \times 70.6 \times 10^9 \approx 141$ GFLOPs.
+
+## Training: 6N per token
+
+The backward pass through a linear layer $y = xW$ needs two matrix products of the same size as the forward one: $\partial L/\partial x = (\partial L/\partial y)\,W^\top$ to keep backpropagating, and $\partial L/\partial W = x^\top (\partial L/\partial y)$ for the update. That is $4N$, which gives the estimate used in the first scaling-law study ([Kaplan et al., 2020](https://arxiv.org/abs/2001.08361)):
+
+<Breakdown
+  tex="C \approx 6ND"
+  parts={[
+    ['C', 'total training FLOPs'],
+    ['6 = 2 + 4', 'two for the forward pass, four for the backward pass'],
+    ['N', 'parameters'],
+    ['D', 'training tokens'],
+  ]}
+/>
+
+## The attention term
+
+$2N$ ignores one thing: the attention scores $QK^\top$ and the weighted sum with $V$ have no weights, but they cost FLOPs that grow with context. A token at position $t$ does about $4\,t\,d$ FLOPs per layer for them. Averaged over a causal sequence of length $n$, this adds about $2Lnd$ per token:
+
+$$
+\text{forward FLOPs per token} \approx 2N + 2Lnd
+$$
+
+For the 8B model ($L = 32$, $d = 4096$) at $n = 8192$: $2 \times 32 \times 8192 \times 4096 = 2.1$ GFLOPs against $2N = 16$ GFLOPs, about 13% extra. At $n = 128$k the attention term is 34 GFLOPs, more than the weights. Short contexts: ignore it. Long contexts: it dominates.
+
+## Worked example: pricing a training run
+
+Train the 8B model on $D = 15$T tokens.
+
+1. **Compute:** $C = 6 \times 8.03 \times 10^9 \times 15 \times 10^{12} \approx 7.2 \times 10^{23}$ FLOPs.
+2. **Achieved speed:** an H100 peaks at 989 TFLOP/s in BF16, but real training reaches much less. This share is the **model FLOPs utilization (MFU)**. Meta [reports 38 to 43%](https://arxiv.org/abs/2407.21783) for Llama 3 405B. At 40%, one GPU delivers about 396 TFLOP/s.
+3. **Time:** $7.2 \times 10^{23} / 3.96 \times 10^{14} \approx 1.8 \times 10^{9}$ GPU-seconds, about **507,000 H100-hours**. On 1,024 GPUs that is about 21 days.
+4. **Cost:** at \$2 per GPU-hour, about \$1M.
+
+## How big should the model be?
+
+For a fixed budget $C$, you can train a bigger model on fewer tokens or a smaller one on more. The Chinchilla study ([Hoffmann et al., 2022](https://arxiv.org/abs/2203.15556)) found the loss-optimal split is roughly **20 tokens per parameter**. A 70B model would want about 1.4T tokens, which is $6 \times 70 \times 10^9 \times 1.4 \times 10^{12} \approx 5.9 \times 10^{23}$ FLOPs.
+
+Modern models train far beyond 20 tokens per parameter on purpose. Training is paid once, but inference cost scales with $N$ forever, so a smaller model trained longer is cheaper to serve. The 8B example above uses about 1,900 tokens per parameter.
+
+## See it
+
+<ComputeViz />
+
+<Callout type="try">
+1. The dot starts near an 8B model trained on 15T tokens. Read off the H100-hours.
+2. Drag it along its grey diagonal. The compute (and cost) stays the same while the model grows and the data shrinks.
+3. Drag it onto the violet line. That is the Chinchilla-optimal model for this budget: much bigger, trained on far fewer tokens.
+4. Lower MFU from 0.4 to 0.25. The same run costs 60% more: utilization is money.
+</Callout>
+
+<Callout type="plain">
+Running a model costs two FLOPs per weight per token; training costs six. Multiply by the tokens, divide by what the GPUs really achieve, and you have the GPU-hours.
+</Callout>
+
+<Callout type="interview">
+"How long would it take to train a 70B model on 2T tokens with 2,048 H100s?" Write $C = 6ND = 8.4 \times 10^{23}$, assume 40% MFU (396 TFLOP/s per GPU), divide: $8.4 \times 10^{23} / (2048 \times 3.96 \times 10^{14}) \approx 1.04 \times 10^{6}$ s, about 12 days. State the MFU assumption out loud; it is the number that is most often challenged.
+</Callout>
+
+<Callout type="prod">
+Meta reports an MFU of 38 to 43% for Llama 3 405B on H100s, and Google [reported 46% for PaLM](https://arxiv.org/abs/2204.02311) on TPUs. The gap to 100% comes from communication, memory-bound operations such as normalization, pipeline bubbles and recomputation. The [debugging lesson](#/learn/interview/debug-a-slow-training-run) walks through where it goes.
+</Callout>
+
+## Check yourself
+
+<Question>
+How many FLOPs does it take to generate a 500-token answer with the 8B model, ignoring attention? How long would that take at 100% of an H100's peak?
+
+<Answer>
+$2 \times 8.03 \times 10^9 \times 500 \approx 8 \times 10^{12}$ FLOPs. At $989 \times 10^{12}$ FLOP/s that is about 8 ms. In practice it takes seconds, because decoding is memory-bound, not compute-bound (see [the roofline](#/learn/gpus/roofline)).
+</Answer>
+</Question>
+
+<Question>
+Why is the backward pass about twice as expensive as the forward pass?
+
+<Answer>
+For each weight matrix it does two matrix products of the forward size: one for the gradient with respect to the input (to continue backpropagation) and one for the gradient with respect to the weights (for the update). Two products of $2N$ each give $4N$.
+</Answer>
+</Question>
+
+<Question>
+A run measures 3,000 tokens per second per H100 while training the 70B model. What is its MFU?
+
+<Answer>
+Useful FLOP/s per GPU: $6 \times 70.6 \times 10^9 \times 3000 \approx 1.27 \times 10^{15}$. That is more than the 989 TFLOP/s peak, so the measurement must be wrong, or it counts tokens across several GPUs. Sanity-checking MFU against 100% catches errors like this. (At 40% MFU, one H100 trains the 70B model at about 930 tokens/s.)
+</Answer>
+</Question>
+
+<Question>
+With a budget of $10^{24}$ FLOPs, what model size does the 20-tokens-per-parameter rule suggest?
+
+<Answer>
+$C = 6ND = 6N \times 20N = 120N^2$, so $N = \sqrt{10^{24}/120} \approx 9.1 \times 10^{10}$: about 90B parameters on about 1.8T tokens.
+</Answer>
+</Question>

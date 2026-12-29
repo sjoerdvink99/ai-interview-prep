@@ -1,0 +1,146 @@
+import { BusbarViz } from '../../viz/power/BusbarViz'
+import { RackPathViz } from '../../viz/power/RackPathViz'
+import { TwoFeedsViz } from '../../viz/power/TwoFeedsViz'
+
+export const meta = {
+  title: 'Inside the rack',
+  summary: 'The last few meters of the power path, from the bars above the row to the chip. Learn why every rack has two feeds, and why each may only be half full.',
+  goals: [
+    'Name the parts between the row and the chip and say what each does',
+    'Predict what happens to the load when one of two feeds fails',
+    'Explain why each feed should stay below half of its limit',
+    'Explain why large AI racks move from 54 V to 800 V DC',
+  ],
+  terms: [
+    ['Power distribution unit (PDU)', 'Equipment that splits one large supply into many small ones. In a rack it is a long power strip.', 'A strip with 24 sockets on the side of a rack'],
+    ['Busway', 'Covered metal bars above a row of racks. Racks tap power from it anywhere along its length.', 'The track that carries movable ceiling lamps'],
+    ['Power shelf', 'A shelf in the rack full of power supplies that turn AC into DC for all computers in that rack.', 'One big charger instead of 18 small ones'],
+    ['Busbar', 'A thick copper bar that carries power through the rack.', 'The upright bar that trays clip onto'],
+    ['Voltage regulator', 'A small converter beside a chip that makes the last step down to under 1 volt.', 'The small parts around a GPU on its board'],
+    ['Dual-corded', 'Having two power inputs, each fed by a separate path.', 'A server with two plugs, one for A and one for B'],
+  ],
+}
+
+Look at the back of a server and you will often find two power plugs. Only one is needed to run it. The second is there for the day the first one dies. That sounds simple, and it still goes wrong in very good data centers.
+
+## The idea in plain words
+
+Two people carry a heavy table. Each holds half the weight. If one lets go, the other must suddenly hold all of it. That works only if each of them was strong enough to carry the whole table alone.
+
+A rack with two power feeds is that table. In normal times nobody can see whether one feed could do it alone. You find out when the other one fails.
+
+## The last few meters
+
+There are two common ways to feed a rack.
+
+A rack with ordinary servers has a **power distribution unit**, or **PDU**. It is a long power strip along the side of the rack. Every server plugs in and has its own power supply that turns AC into DC.
+
+A rack for AI computers draws far more, so its power supplies move to a shared shelf. Follow the power from the ceiling to the chip.
+
+<RackPathViz />
+
+The **busway** runs above the row. The **power shelf** turns AC into DC. The **busbar** carries that DC down the rack, and the **voltage regulators** next to the chip make the last step. The voltage falls at every stage and the current rises, just as in [the first lesson about electricity](#/learn/basics/electricity-from-scratch).
+
+## Two feeds, and the half-full rule
+
+Important racks are **dual-corded**. They get power over two separate paths, called A and B. Each path has its own breakers, its own UPS and often its own generators. In normal times the load splits about evenly.
+
+Now let one path fail.
+
+<TwoFeedsViz />
+
+<Callout type="try">
+
+1. Keep the load at 8 kW. Each feed carries 4 kW. Let feed A fail, and B rises to 8 kW. The rack stays on.
+2. Go back to "both feeds work" and set 14 kW. Each feed carries 7 kW, well below the limit. It looks healthy.
+3. Now let feed A fail. B gets 14 kW, its breaker opens, and the rack goes dark with a working grid behind it.
+4. Find the highest load that survives. It is 10 kW, or half of the 20 kW that the two feeds can carry together.
+
+</Callout>
+
+This is the half-full rule. With two feeds, **each must stay below half of its limit**. The spare half looks wasted, but it is the whole point of buying two.
+
+<Callout type="example">
+
+A row has 10 racks on two feeds. Each feed can carry 100 kW.
+
+- Each rack draws 9 kW, so the row draws 90 kW. Every feed carries 45 kW, which is **45% full**. If one fails, the other carries 90 kW and holds.
+- Someone adds two racks of 9 kW. The row now draws 108 kW and each feed is **54% full**. No alarm sounds.
+- One feed fails. The other gets 108 kW, 8% above its limit. Its breaker opens and **all 12 racks** go dark.
+
+Two extra racks turned a harmless failure into an outage.
+
+</Callout>
+
+## Why 54 volts is running out
+
+Less voltage needs more current, and more current needs more copper. At 54 V, a rack of 120 kW already needs about 2,200 A. A normal European wall socket stops at 16 A.
+
+AI racks keep growing. The next picture shows the copper that would take.
+
+<BusbarViz />
+
+<Callout type="try">
+
+1. At 120 kW the 54 V bar is 33 mm wide. That still fits.
+2. Go to 1,000 kW. The current reaches 18,519 A and the bar is wider than a bank card.
+3. Look at 800 V at the same power. A bar of 25 mm is enough.
+4. The 54 V bar always needs about 15 times more copper, because 800 / 54 ≈ 15.
+
+</Callout>
+
+NVIDIA writes that a one-megawatt rack at 54 V would need [up to 200 kg of copper](https://developer.nvidia.com/blog/nvidia-800-v-hvdc-architecture-will-power-the-next-generation-of-ai-factories/). The power shelves would also fill the rack and leave no room for computers. Its plan is to bring 800 V DC to the rack and lower it next to the chips.
+
+High-voltage DC has a price. AC passes zero many times a second, and that helps a breaker put out the arc when it opens. DC never passes zero, so its arcs are harder to stop. It needs special breakers and connectors, and people trained to work with them.
+
+<Callout type="warn">
+
+**Plugging both cords into the same feed.** The server has two plugs, and both lights are green. But if both cords run to feed A, the server dies with feed A. In the [Uptime Institute report of 2026](https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2026.AnnualOutageAnalysis.pdf), 16% of operators with a major power outage named equipment with a single cord as a common cause.
+
+</Callout>
+
+<Callout type="field">
+
+On July 16, 2026, a fault on the Dutch grid hit a data center used by Google. Backup power for side A failed, so three rows moved to feed B. Two rows arrived safely. In the third, [a breaker opened because of overload](https://status.cloud.google.com/incidents/3BvH3LVGcupoYqV6F4Nw) and the row lost both feeds. Google says the load in that row did not match what was planned. It is the third thing you tried with the two feeds, in real life.
+
+</Callout>
+
+<Callout type="plain">
+
+Power reaches a rack over a busway or a power strip, becomes DC, and drops below one volt beside the chip. Two feeds only help if each can carry everything alone, so each must stay under half full. Bigger racks need higher voltage, or the copper gets too thick.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Two feeds of 20 kW each supply a rack that draws 24 kW. Is the rack safe if one feed fails?
+
+<Answer>
+No. The other feed would have to carry 24 kW, more than its limit of 20 kW. Its breaker opens and the rack goes dark.
+</Answer>
+</Question>
+
+<Question>
+Each feed of a row is 60% full. Nobody sees an alarm. Why should you worry?
+
+<Answer>
+If one feed fails, the other must carry 120% of its limit. The second path gives no protection any more.
+</Answer>
+</Question>
+
+<Question>
+Why does an AI rack use a shared power shelf and a busbar?
+
+<Answer>
+The rack draws so much power that separate supplies and cables for each computer would take too much space. One shelf converts the power for all, and trays clip onto one thick bar.
+</Answer>
+</Question>
+
+<Question>
+A rack needs 400 kW. How much current is that at 54 V and at 800 V?
+
+<Answer>
+About 7,400 A at 54 V and 500 A at 800 V. Current is power divided by voltage.
+</Answer>
+</Question>

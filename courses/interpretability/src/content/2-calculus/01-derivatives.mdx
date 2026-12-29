@@ -1,0 +1,147 @@
+import { FunctionViz } from '../../viz/FunctionViz'
+
+export const meta = {
+  title: 'Derivatives',
+  summary: 'The slope of a function at a single point: how much the output moves when you nudge the input a tiny bit.',
+  goals: [
+    'Explain a derivative as the slope of the tangent line',
+    'Estimate a derivative with a small step h and read the limit definition',
+    "Use both f′(x) and df/dx notation",
+    'Differentiate simple functions with the power, sum and constant rules',
+  ],
+  notation: [
+    ["f'(x)", 'f prime of x', 'The derivative of f at x: the slope there'],
+    ['\\frac{df}{dx}', 'd f by d x', 'Same thing, written as "change in f per change in x"'],
+    ['\\frac{d}{dx}', 'd by d x', 'An instruction: "take the derivative of what follows"'],
+    ['\\Delta x', 'delta x', 'A finite change in x'],
+    ['h', 'h', 'A small step size, used in the limit definition'],
+    ['\\lim_{h \\to 0}', 'the limit as h goes to zero', 'The value an expression settles on as h gets smaller and smaller'],
+    ["f''(x)", 'f double prime of x', 'Second derivative: how fast the slope itself changes'],
+  ],
+}
+
+Training a neural network means nudging millions of numbers so that a loss goes down. To know which way to nudge each number, you need to know how the loss **responds** to a small nudge. That response is a derivative.
+
+## The idea before the formula
+
+Imagine walking along a hilly road. At every spot the road has a steepness: going up, going down, or flat. The **derivative** is that steepness at one exact spot.
+
+For a straight line, steepness is easy: **rise over run**. Walk 1 step right, see how far you go up. A curve keeps changing steepness, so we ask a narrower question: what is the steepness *right here*? The answer is the slope of the **tangent line**, the straight line that grazes the curve at that point.
+
+<FunctionViz fns={['square', 'cubic', 'sin']} />
+
+<Callout type="try">
+1. On $x^2$, drag the point from left to right. The slope readout goes from negative, through $0$ at the bottom, to positive.
+2. Switch to $x^3 - 3x$ and find the two spots where the tangent is flat. The slope there is $0$: these are a peak and a valley.
+3. Turn on **Show derivative curve**. The dashed curve plots the slope at every $x$. It crosses zero exactly where the blue curve is flat.
+</Callout>
+
+<Callout type="plain">
+Positive derivative: the function is going up there. Negative: going down. Zero: flat, momentarily neither. The bigger the number, the steeper.
+</Callout>
+
+## Measuring a slope with a tiny step
+
+You cannot compute rise over run with a run of zero. So take a small step $h$ instead, measure the slope between the two points, and watch what happens as $h$ shrinks.
+
+**Worked example.** $f(x) = x^2$ at $x = 3$, where $f(3) = 9$:
+
+| step $h$ | $f(3 + h)$ | rise $f(3+h) - f(3)$ | slope = rise ÷ $h$ |
+|---|---|---|---|
+| $1$ | $16$ | $7$ | $7$ |
+| $0.1$ | $9.61$ | $0.61$ | $6.1$ |
+| $0.01$ | $9.0601$ | $0.0601$ | $6.01$ |
+
+The slopes settle on $6$. That number is the derivative: $f'(3) = 6$.
+
+## The limit definition
+
+That table is exactly what the official definition says:
+
+<Breakdown
+  tex="f'(x) = \lim_{h \to 0} \frac{f(x + h) - f(x)}{h}"
+  parts={[
+    ["f'(x)", 'the derivative of f at the point x'],
+    ['f(x + h) - f(x)', 'the rise: how much the output changes when the input moves by h'],
+    ['\\frac{\\dots}{h}', 'divide by the run h, giving a slope'],
+    ['\\lim_{h \\to 0}', 'the value this slope settles on as the step h shrinks toward zero'],
+  ]}
+/>
+
+For $f(x) = x^2$ you can do it with algebra, in three steps:
+
+1. Expand the rise: $(x + h)^2 - x^2 = x^2 + 2xh + h^2 - x^2 = 2xh + h^2$.
+2. Divide by $h$: $\frac{2xh + h^2}{h} = 2x + h$.
+3. Let $h$ shrink to $0$: what remains is $2x$.
+
+So $f'(x) = 2x$, and at $x = 3$ that gives $6$, matching the table.
+
+<Callout>
+Near any point, a smooth curve looks like a straight line. So for a small nudge $h$: $f(x + h) \approx f(x) + f'(x)\,h$. Nudge the input by $h$, and the output moves by about $f'(x)$ times $h$.
+</Callout>
+
+## Two notations for the same thing
+
+| Prime notation | Fraction notation | Read as |
+|---|---|---|
+| $f'(x)$ | $\frac{df}{dx}$ | the derivative of $f$ with respect to $x$ |
+| $f''(x)$ | $\frac{d^2 f}{dx^2}$ | the second derivative (the slope of the slope) |
+
+$\frac{df}{dx}$ is not a real fraction, but it reads like one: "a tiny change in $f$ per tiny change in $x$". It also names **which** variable is changing. That matters once functions have many inputs, which is why ML papers use it almost everywhere.
+
+## Rules you will use constantly
+
+You rarely use the limit definition by hand. These rules, each proved once with it, do the work:
+
+| Rule | Formula | Example |
+|---|---|---|
+| Constant | $\frac{d}{dx}\,c = 0$ | $\frac{d}{dx}\,7 = 0$ |
+| Power | $\frac{d}{dx}\,x^n = n x^{n-1}$ | $\frac{d}{dx}\,x^3 = 3x^2$ |
+| Constant multiple | $\frac{d}{dx}\,[c f] = c f'$ | $\frac{d}{dx}\,5x^2 = 10x$ |
+| Sum | $\frac{d}{dx}\,[f + g] = f' + g'$ | $\frac{d}{dx}\,(x^2 + x) = 2x + 1$ |
+| Exponential | $\frac{d}{dx}\,e^x = e^x$ | |
+| Logarithm | $\frac{d}{dx}\,\ln x = \frac{1}{x}$ | |
+
+Functions nested inside other functions need the [chain rule](#/learn/calculus/chain-rule), which gets its own lesson.
+
+<Callout type="warn">
+A derivative only describes the function **near** the point. $f(x + h) \approx f(x) + f'(x)\,h$ is good for small $h$ and can be badly wrong for large $h$. The [Taylor approximation](#/learn/calculus/taylor-approximation) lesson shows how wrong, and why.
+</Callout>
+
+<Callout type="steer">
+Interpretability constantly asks "if I push this activation a little, how much does the output change?" That is a derivative. Attribution methods such as gradient × activation ([Shrikumar et al., 2016](https://arxiv.org/abs/1605.01713)), and methods that find steering directions by optimization ([Subramani et al., 2022](https://arxiv.org/abs/2205.05124)), are built directly on it.
+</Callout>
+
+## Check yourself
+
+<Question>
+What is the derivative of $f(x) = 3x^2 + 5x - 7$?
+
+<Answer>
+Take each term separately (sum rule). $3x^2$ becomes $3 \cdot 2x = 6x$ (power and constant-multiple rules). $5x$ becomes $5$. The constant $-7$ becomes $0$. So $f'(x) = 6x + 5$.
+</Answer>
+</Question>
+
+<Question>
+Estimate $\sqrt{4.1}$ using $f(x + h) \approx f(x) + f'(x)\,h$ with $f(x) = \sqrt{x}$, $x = 4$ and $f'(x) = \frac{1}{2\sqrt{x}}$.
+
+<Answer>
+$f(4) = 2$ and $f'(4) = \frac{1}{2 \cdot 2} = \frac14$. With $h = 0.1$: $\sqrt{4.1} \approx 2 + \frac14 \cdot 0.1 = 2.025$. The true value is $2.0248\ldots$, so the estimate is very close because the step is small.
+</Answer>
+</Question>
+
+<Question>
+In the figure, where does $x^3 - 3x$ have $f'(x) = 0$? What is special about those points?
+
+<Answer>
+$f'(x) = 3x^2 - 3$, which is zero when $x^2 = 1$, so at $x = -1$ and $x = 1$. The tangent is flat there: $x = -1$ is a local peak and $x = 1$ is a local valley.
+</Answer>
+</Question>
+
+<Question>
+A loss has derivative $-4$ with respect to some weight. Should you increase or decrease the weight to lower the loss?
+
+<Answer>
+Increase it. A negative derivative means the loss goes **down** as the weight goes up. Nudging the weight up by $0.01$ lowers the loss by about $4 \times 0.01 = 0.04$.
+</Answer>
+</Question>

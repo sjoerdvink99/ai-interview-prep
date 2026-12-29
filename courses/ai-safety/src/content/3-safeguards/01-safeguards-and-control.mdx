@@ -1,0 +1,132 @@
+import { DefenseLayersViz } from '../../viz/safeguards/DefenseLayersViz'
+
+export const meta = {
+  title: 'Safeguards and control',
+  summary:
+    'No single safeguard is reliable, so deployments stack many: safety training, classifiers, monitoring, account enforcement, access controls and security for the weights. Why the layers only multiply if they fail independently, how AI control plans for a model that might be working against you, and what human oversight really looks like in practice.',
+  goals: [
+    'Name the layers of a deployment safeguard stack and what each catches',
+    'Compute the chance an attack passes independent and correlated layers',
+    'Explain why weight security matters and what RAND’s security levels describe',
+    'Explain the AI control setup: untrusted model, trusted monitor, limited human audit',
+    'Describe automation bias, approval fatigue and scalable oversight, and their design implications',
+  ],
+  terms: [
+    ['Defence in depth', 'Several independent layers of safeguards, so one failure does not mean harm', 'Training, classifiers, monitoring, account bans'],
+    ['Catch rate', 'Share of harmful attempts a safeguard layer stops', 'A classifier that blocks 95% of attempts'],
+    ['Correlated failure', 'A single trick that fools several layers at once, so layers do not multiply', 'A jailbreak that works on the model and its classifier'],
+    ['AI control', 'Getting safe work out of a model that might be trying to subvert you, using monitoring and limited audits', 'A weak trusted model watching a strong untrusted one'],
+    ['Audit budget', 'Fraction of actions humans can afford to review closely', 'Reviewing 1 in 100 agent actions'],
+    ['Security levels (SL1–SL5)', 'RAND’s levels of protection for model weights against increasingly capable attackers', 'SL5: resisting top nation-state operations'],
+    ['Automation bias', 'The tendency to over-trust automated suggestions', 'Approving an agent’s action without reading it'],
+  ],
+}
+
+The [frameworks lesson](#/learn/frameworks/frontier-safety-frameworks) said that crossing a capability threshold requires stronger safeguards. This lesson is about what those safeguards are. They fall into two groups: **deployment safeguards**, against people misusing a model, and **control and security measures**, against the weights being stolen or the model itself acting against its operators. The [prompt injection lesson](/courses/multi-agent-systems/#/learn/production/prompt-injection-and-sandboxing) covered a third group, protecting an agent from malicious content; the same layered thinking applies.
+
+## The idea in plain words
+
+Picture slices of Swiss cheese, each with holes ([Reason, 2000](https://doi.org/10.1136/bmj.320.7237.768)). A hazard only gets through if the holes in every slice line up. Many imperfect slices can make a strong barrier, *if* their holes are in different places. If the same trick slips through all of them, stacking more slices does little. Safety engineering in aviation and medicine calls this defence in depth; AI deployments borrow it.
+
+## The deployment stack
+
+1. **Safety training.** Fine-tuning and reinforcement learning teach the model to refuse clearly harmful requests. Cheap at run time, but jailbreaks (cleverly framed prompts) get past it.
+2. **Input and output classifiers.** Separate, smaller models screen prompts and responses for specific harms. Anthropic's ["constitutional classifiers" (2025)](https://arxiv.org/abs/2501.18837), trained on synthetic data generated from a written list of allowed and disallowed content, are one published example, used since May 2025, when testing could not rule out that a new model had crossed a threshold for chemical and biological weapons; other labs use similar classifier layers.
+3. **Monitoring and enforcement.** Patterns across many requests reveal what a single one hides: an account asking hundreds of slightly different chemistry questions. Accounts can be warned, rate-limited or banned.
+4. **Access controls.** Stronger capabilities go only to vetted users (for instance, biology research tools to verified institutions), or are released through APIs rather than as open weights.
+5. **Weight security.** All of the above is moot if the weights are stolen: a thief can remove the safeguards. RAND's 2024 report [*Securing AI Model Weights*](https://www.rand.org/pubs/research_reports/RRA2849-1.html) identified 38 attack vectors, from insider threats to supply-chain compromise, and defined five security levels, SL1 to SL5, from defending against amateurs to defending against the most capable state actors. The EU's [code of practice for general-purpose AI](https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai) names this report as relevant guidance.
+
+## How the layers combine
+
+If layer $i$ misses a fraction $1-c_i$ of attempts and layers fail **independently**, an attempt passes all of them with probability $\prod_i (1-c_i)$. If they are **perfectly correlated** (an attempt that fools one fools all weaker ones), the stack is only as good as its best layer: $\min_i (1-c_i)$. Reality sits in between. A simple mixture with a share $\rho$ of correlated attempts:
+
+<Breakdown
+  tex="P_{\text{pass}} = (1-\rho)\prod_i (1-c_i) + \rho\,\min_i (1-c_i)"
+  parts={[
+    ['\\prod_i (1-c_i)', 'independent failures: the holes rarely line up'],
+    ['\\min_i (1-c_i)', 'correlated failures: anything that beats the strongest layer beats them all'],
+    ['\\rho', 'how much of the threat is the correlated kind'],
+  ]}
+/>
+
+**Worked example.** Catch rates 90%, 70%, 70% and 50%. Independent: $0.1 \times 0.3 \times 0.3 \times 0.5 = 0.45\%$ pass. Fully correlated: 10%. With $\rho = 0.3$: $0.7 \times 0.0045 + 0.3 \times 0.1 \approx 3.3\%$. Seven times worse than the independent estimate, from a modest correlation. Layers that share training data, model family or blind spots are correlated; diverse layers (a classifier plus account-level monitoring plus access control) are less so.
+
+## AI control: planning for a model that might not cooperate
+
+Everything so far assumes the threat is a human misusing a well-meaning model. **AI control** ([Greenblatt et al., Redwood Research, 2023](https://arxiv.org/abs/2312.06942)) asks: what if the model itself might be misaligned, and how do we get useful work out of it safely anyway? The setup has three parts:
+
+- an **untrusted** model: the most capable one, which might try to cause harm, for example inserting a subtle backdoor into code;
+- a **trusted** model: weaker, but old or small enough that we are confident it is not scheming;
+- a small budget of **trusted human labour**.
+
+In the original experiment, GPT-4 was the untrusted programmer and GPT-3.5 the trusted monitor. In **trusted monitoring**, the weak model scores every action of the strong one for suspiciousness, and humans audit only the top-scoring few percent. Protocols are judged on two axes: **usefulness** (how much of the strong model's work you keep) and **safety** (how often a red team playing the untrusted model gets an attack through). Better protocols, such as letting the trusted model rewrite suspicious code or, in the [2025 Ctrl-Z work](https://arxiv.org/abs/2504.10374) on agents, resampling suspicious commands, improve the trade-off. The key insight is that safety does not require proving the model is aligned; it requires that misbehaviour is likely to be caught before it succeeds.
+
+The figure's lower panel models this: honest and attack actions get suspicion scores, the monitor's **separation** says how much higher attacks score, and the **audit budget** says what share of top-scoring actions humans review.
+
+## Human oversight in practice
+
+"A human approves every action" sounds safe and often is not. Human–AI interaction research supplies the reasons:
+
+- **Automation bias**: people over-trust automated suggestions, especially when they are usually right, and miss the rare error ([Parasuraman and Manzey, 2010](https://doi.org/10.1177/0018720810376055)).
+- **Approval fatigue**: after the fiftieth harmless confirmation dialog, people click "allow" without reading. More prompts can mean less oversight.
+- **Deskilling**: people who rely on a system lose the skill needed to check it (the [risk landscape lesson](#/learn/foundations/the-risk-landscape) cites a clinical example).
+- **Scalable oversight**: as models exceed human expertise, humans cannot directly judge outputs. Research directions include [debate](https://arxiv.org/abs/1805.00899) (two models argue, a human judges), [decomposing tasks](https://arxiv.org/abs/1810.08575) into checkable pieces, and [using weaker models to supervise stronger ones](https://arxiv.org/abs/2312.09390). All are open problems.
+
+The design lesson matches the audit budget above: reserve human attention for the few actions that are both risky and flagged, make them easy to judge, and measure whether reviewers actually catch planted errors.
+
+## See it
+
+<DefenseLayersViz />
+
+<Callout type="try">
+1. With the defaults, compare the three pass rates: about 0.45% independent, 10% correlated, 3.3% at $\rho = 0.3$. Watch the holes line up as you raise $\rho$.
+2. Set $\rho = 1$ and raise the three weaker layers to 0.85. Nothing changes: with correlated failures only the best layer matters.
+3. Set $\rho = 0$ and add catch rate to any layer: now every layer helps multiplicatively.
+4. In the control panel, at a 2% audit budget and separation 2, about half of attacks are audited. Raise separation to 3 (a better monitor): over 80%. If an attacker needs several attempts to succeed, each one risks being audited.
+</Callout>
+
+<Callout type="plain">
+Deployments stack several imperfect safeguards: trained refusals, classifiers, monitoring, access limits, and strong security for the weights. Stacking helps a lot only if the layers fail for different reasons. AI control adds the assumption that the model itself might work against you and uses weaker trusted models plus selective human review to catch it. Human oversight works only if it is designed around how people actually pay attention.
+</Callout>
+
+<Callout type="think">
+"Design safeguards for a model that can give meaningful help to someone trying to make a dangerous pathogen." Layer it: targeted refusal training; input and output classifiers specific to the threat; account-level monitoring and rate limits; tiered access for legitimate researchers; red-teaming and a jailbreak bounty to measure residual pass rates; weight security appropriate to the threat (state actors imply high RAND levels); incident response. Then say which layers are correlated and how you would measure the end-to-end pass rate.
+</Callout>
+
+<Callout type="practice">
+Anthropic [activated its ASL-3 deployment and security standard](https://www.anthropic.com/news/activating-asl3-protections) for Claude Opus 4 in May 2025, and several developers released models with heightened biology-related safeguards in 2025 because testing could not rule out meaningful help to novices ([International AI Safety Report 2026](https://arxiv.org/abs/2602.21012)). Control protocols are moving from research into agent products as trusted monitors over agent actions, usually under the name "action monitoring".
+</Callout>
+
+## Check yourself
+
+<Question>
+Three layers each catch 80% of attempts. What fraction passes if they fail independently, and if they are perfectly correlated?
+
+<Answer>
+Independent: $0.2^3 = 0.8\%$. Perfectly correlated: $0.2 = 20\%$, 25 times more.
+</Answer>
+</Question>
+
+<Question>
+Why is weight security part of a safety framework rather than only an IT concern?
+
+<Answer>
+Every deployment safeguard lives outside the weights or can be fine-tuned away. Whoever holds the weights can run the model without classifiers, monitoring or refusals. So the protection a framework promises for a dangerous capability is only as strong as the protection of the weights against the attackers who would want them.
+</Answer>
+</Question>
+
+<Question>
+In AI control, why use a weaker model as the monitor instead of the strongest one?
+
+<Answer>
+The strongest model is the one we cannot trust: if it were misaligned, it could collude with itself and fail to flag its own attacks (compare [collusion](/courses/multi-agent-systems/#/learn/multi-agent/collusion)). A weaker model is less capable but trusted not to be scheming, so its judgements are honest even if imperfect.
+</Answer>
+</Question>
+
+<Question>
+An agent asks users to confirm every file write. Users approve 99.5% of prompts within two seconds. What is going on, and what would you change?
+
+<Answer>
+Approval fatigue and automation bias: the confirmations have become a reflex, so they provide little oversight. Ask only for high-risk actions (deleting, sending data out, spending money), show a clear summary of consequences, flag the ones a monitor finds suspicious, and test whether users catch planted bad actions.
+</Answer>
+</Question>

@@ -1,0 +1,102 @@
+import { FusionViz } from '../../viz/kernels/FusionViz'
+
+export const meta = {
+  title: 'Kernel fusion',
+  summary: 'Chains of cheap operations are slow because each one round-trips through memory. Fusing them into one kernel removes the round trips.',
+  goals: [
+    'Count the HBM bytes of a chain of elementwise operations, fused and unfused',
+    'Explain why fusion speeds up memory-bound operations but not large matmuls',
+    'Name the common fusions in a transformer block',
+    'Say what limits fusion',
+  ],
+  notation: [
+    ['S', 'S', 'Size of one activation tensor in bytes'],
+    ['k', 'k', 'Number of elementwise operations in a chain'],
+    ['2kS', 'two k S', 'Unfused traffic: each of k operations reads S and writes S'],
+    ['2S', 'two S', 'Fused traffic: read once, write once'],
+    ['t \\approx \\text{bytes}/\\beta', 't approximately bytes over beta', 'Time of a memory-bound kernel'],
+  ],
+}
+
+In a transformer, the matmuls do almost all the FLOPs. Yet in an unoptimized model, a large fraction of the *time* goes to small operations in between: adding a bias, applying [GELU](https://arxiv.org/abs/1606.08415), scaling, adding the residual, normalizing. Each does a handful of FLOPs per element, so each is [memory-bound](#/learn/gpus/roofline). Each also runs as its own kernel, which means it reads its input from HBM and writes its result back to HBM, only for the next kernel to read it again.
+
+**Kernel fusion** combines such a chain into one kernel. The data is read once, every operation is applied while it sits in registers, and the result is written once.
+
+## Counting bytes
+
+Say an activation tensor has $S$ bytes. A chain of $k$ elementwise operations, unfused, moves
+
+$$
+\underbrace{k \times (S \text{ read} + S \text{ written})}_{\text{unfused}} = 2kS \qquad\text{versus}\qquad \underbrace{S + S}_{\text{fused}} = 2S.
+$$
+
+Since time is set by bytes, fusion makes the chain about $k$ times faster.
+
+**Worked example.** After a linear layer in an MLP on an H100, the output for 8192 tokens with $d = 8192$ in BF16 is $8192 \times 8192 \times 2 \approx 134$ MB. Apply bias, GELU, a scale, and a residual add (which also reads the residual tensor):
+
+- Unfused: bias $2S$, GELU $2S$, scale $2S$, residual $3S$: total $9S \approx 1.21$ GB, about **361 µs** at 3.35 TB/s.
+- Fused: read the activation and the residual, write once: $3S \approx 403$ MB, about **120 µs**.
+
+Three times faster without changing a single FLOP. For comparison, the matmul that produced this tensor (a $8192 \times 8192$ weight times 8192 tokens) takes $2 \times 8192^3 / 989\text{T} \approx 1.1$ ms, so the unfused tail would add a third on top of it.
+
+<FusionViz />
+
+<Callout type="try">
+1. With all four operations on, compare the two bars: 9 tensor-sized trips against 3.
+2. Turn operations off one by one. With only one operation, fusion has nothing to save.
+3. Change the number of tokens. Both bars scale together: the speedup depends on the chain, not the size.
+</Callout>
+
+## Fusing into the matmul
+
+The best place to put the elementwise chain is inside the matmul itself, as an **epilogue**. When the tiled matmul has a finished tile of $C$ in registers, it applies bias and activation before writing. The intermediate is never written at all, so the fused chain costs zero extra trips. Libraries like cuBLASLt and CUTLASS expose such epilogues, and compilers generate them.
+
+## Common fusions in a transformer
+
+- **Matmul + bias + activation** as an epilogue.
+- **Residual add + [LayerNorm](https://arxiv.org/abs/1607.06450)/[RMSNorm](https://arxiv.org/abs/1910.07467)**: read the residual stream once, add, compute the statistics, normalize, write.
+- **Rotary embeddings** ([RoPE](https://arxiv.org/abs/2104.09864)) applied to queries and keys inside the attention kernel.
+- **Attention itself**: scale, mask, softmax and the multiply by $V$ in one kernel. That is [FlashAttention](#/learn/kernels/flash-attention), the most important fusion of all.
+- **Softmax + cross-entropy** in the loss, which avoids materializing a tokens × vocabulary matrix of probabilities.
+
+## What limits fusion
+
+Fusion needs the next operation to use data the current kernel already has. Elementwise chains and row-wise reductions fuse easily. Two matmuls in a row usually do not, because each output of the second needs a whole row of the first output, which spans many tiles held by different blocks. Fused kernels also use more registers, which can lower [occupancy](#/learn/kernels/cuda-programming-model), and every fused combination is a separate kernel to write, tune and maintain. That last cost is why compilers such as [PyTorch 2](https://doi.org/10.1145/3620665.3640366) do most of it today.
+
+<Callout type="plain">
+A memory-bound operation is paid for in trips to memory, not in arithmetic. Do all the cheap work in one trip.
+</Callout>
+
+<Callout type="interview">
+"Your model spends 40% of its time in elementwise kernels. What do you do?" Profile to confirm they are memory-bound (achieved bandwidth near peak, FLOP/s near zero), then fuse: `torch.compile` first, matmul epilogues and fused norm kernels next, and a hand-written Triton kernel only for what is left. Quantify the win with the bytes count above.
+</Callout>
+
+<Callout type="prod">
+Production inference engines such as vLLM and TensorRT-LLM ship fused kernels for RMSNorm + residual + quantization and for attention, and vLLM adds more fusions through compiler passes. In training, fusing the output projection with the cross-entropy saves gigabytes, because the loss is then computed chunk by chunk. With a 128k vocabulary, the logits for one 8192-token sequence in FP32 are already 4.2 GB.
+</Callout>
+
+## Check yourself
+
+<Question>
+A tensor of 64 MB goes through LayerNorm, then GELU, then dropout, as three separate kernels. Dropout writes a 1-byte-per-element mask on top of its output. Ignoring the small parameter vectors, how many bytes move? The tensor is BF16.
+
+<Answer>
+LayerNorm reads and writes: 128 MB. GELU: 128 MB. Dropout reads 64 MB, writes 64 MB of output and a mask of 32 M elements × 1 byte = 32 MB. Total $128 + 128 + 160 = 416$ MB. Fused (still writing the mask, which backward needs): $64 + 64 + 32 = 160$ MB.
+</Answer>
+</Question>
+
+<Question>
+Why does fusing a bias add into a large matmul barely change the matmul's runtime, but removing it as a separate kernel saves real time?
+
+<Answer>
+Inside the matmul epilogue the bias is applied to data already in registers, a negligible number of FLOPs on a compute-bound kernel. As a separate kernel, it re-reads and re-writes the whole output, a memory-bound pass whose cost is set by the tensor size, not the work.
+</Answer>
+</Question>
+
+<Question>
+Check the 128k-vocabulary number: how big are the FP32 logits for 8192 tokens?
+
+<Answer>
+$8192 \times 128{,}256 \times 4 \text{ bytes} \approx 4.2 \times 10^9$ bytes, about 4.2 GB. A kernel that fuses the output projection, softmax and cross-entropy computes the loss chunk by chunk and never stores all of it. Fusing only softmax and cross-entropy saves the probabilities, but the logits still exist.
+</Answer>
+</Question>

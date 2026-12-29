@@ -1,0 +1,191 @@
+import { PatchingViz } from '../../viz/PatchingViz'
+
+export const meta = {
+  title: 'Activation patching & causal abstraction',
+  summary: 'Finding information inside a network is not the same as showing the network uses it. Patching swaps activations between two runs to find which parts actually cause a behavior.',
+  goals: [
+    'Explain the difference between observing an activation and intervening on it',
+    'Set up a clean and corrupted input pair and compute the fraction of the effect recovered',
+    'Tell denoising and noising apart and say what each one is evidence for',
+    'Describe what an interchange intervention tests and what distributed alignment search learns',
+  ],
+  notation: [
+    ['\\mathrm{do}(\\mathbf{h} = \\mathbf{h}\')', 'do h equals h prime', 'An intervention: force h to a value, whatever its inputs say'],
+    ['x_{\\text{clean}},\\ x_{\\text{corr}}', 'x clean, x corrupted', 'Two inputs that differ only in the thing you are studying'],
+    ['m', 'the metric m', 'One number that measures the behavior, such as a score difference'],
+    ['m_{\\text{clean}},\\ m_{\\text{corr}}', 'm clean, m corrupted', 'The metric on each input with no patching'],
+    ['\\mathbf{h}_c(x)', 'h sub c of x', 'The activation of component c when the input is x'],
+    ['m_{\\text{patch}}', 'm patch', 'The metric after copying one component across from the other run'],
+    ['\\frac{m_{\\text{patch}} - m_{\\text{corr}}}{m_{\\text{clean}} - m_{\\text{corr}}}', 'fraction recovered', '0 means the patch did nothing, 1 means it restored the full behavior'],
+    ['R,\\ R^\\top R = I', 'R is an orthogonal matrix', 'A rotation of activation space, learned by distributed alignment search'],
+  ],
+}
+
+**What you need.** This lesson builds on four earlier ones:
+
+- A [probe](#/learn/steering/linear-representations) reads a concept off activations with a dot product.
+- A [steering vector](#/learn/steering/steering-vectors) changes activations to change behavior.
+- [Superposition](#/learn/steering/superposition) means a concept is usually spread over many neurons.
+- A [rotation](#/learn/linear-algebra/matrices-as-maps) is a matrix that turns space without stretching it.
+
+## Why this matters
+
+A probe can tell you that a layer *contains* information about, say, which city a sentence mentions. That does not mean the network *uses* that information to produce its answer. The information might be a by-product that nothing downstream ever reads.
+
+To show that a part of the network **causes** a behavior, you have to change that part and watch the output. That is what activation patching does.
+
+## The idea in one picture
+
+Imagine two cars that are identical except that one starts and one does not. To find the faulty part, you take one part from the working car, put it into the broken car, and try to start it. If the broken car now starts, that part made the difference. Repeat for each part.
+
+Activation patching does exactly this with a network:
+
+- The **clean input** is the working car. The model shows the behavior you care about.
+- The **corrupted input** is the broken car. It differs in one small way, and the behavior is gone.
+- A **component** is one part: a neuron, an attention head, a channel or a whole layer.
+- **Patching** copies one component's activation from one run into the other while the network is running.
+
+## Observing vs intervening
+
+Causal inference has a special notation for "force a value", called the **do-operator** ([Pearl 1995](https://doi.org/10.1093/biomet/82.4.669)). Compare these two expressions:
+
+- $P(y \mid \mathbf{h} = \mathbf{a})$: what you see on the inputs where $\mathbf{h}$ *happens* to equal $\mathbf{a}$.
+- $P(y \mid \mathrm{do}(\mathbf{h} = \mathbf{a}))$: what you see if you *reach in and set* $\mathbf{h}$ to $\mathbf{a}$, whatever its inputs would have produced.
+
+In most sciences, interventions are expensive or impossible. In a neural network they are cheap: you overwrite an activation in the forward pass and let the rest of the computation continue.
+
+## The recipe
+
+1. Choose a clean and a corrupted input that differ in only one aspect.
+   - Language: "The Eiffel Tower is in" vs "The Colosseum is in".
+   - Vision: the same image with and without the object.
+   - Reinforcement learning: the same maze with the goal moved.
+2. Choose a **metric** $m$: one number that measures the behavior. Examples are the difference between the scores of the two possible answers, or how strongly an agent prefers one action. [Zhang and Nanda (2023)](https://arxiv.org/abs/2309.16042) show that the choice of metric can change the conclusion.
+3. Run both inputs and save every activation.
+4. For each component $c$: rerun the corrupted input, but replace $\mathbf{h}_c$ with its value from the clean run. Record the metric.
+
+To compare components fairly, express each result as a fraction of the total gap:
+
+<Breakdown
+  tex="\text{recovered}(c) = \frac{m_{\text{patch}} - m_{\text{corr}}}{m_{\text{clean}} - m_{\text{corr}}}"
+  parts={[
+    ['m_{\\text{clean}} - m_{\\text{corr}}', 'the full gap: how much the behavior differs between the two inputs'],
+    ['m_{\\text{patch}}', 'the metric on the corrupted run after copying in component c from the clean run'],
+    ['m_{\\text{patch}} - m_{\\text{corr}}', 'how much of the gap the patch closed'],
+    ['\\text{recovered}(c)', '0 means c made no difference, 1 means c alone restores the behavior'],
+  ]}
+/>
+
+**Worked example.** Say the clean metric is $m_{\text{clean}} = 3.2$, the corrupted metric is $m_{\text{corr}} = -0.6$, and after patching one component you measure $m_{\text{patch}} = 2.3$. Then
+
+$$
+\text{recovered} = \frac{2.3 - (-0.6)}{3.2 - (-0.6)} = \frac{2.9}{3.8} \approx 0.76
+$$
+
+That component restores about three quarters of the behavior on its own.
+
+<PatchingViz />
+
+The toy network computes its metric as $m = 2C + 1.5D - 1$. The two inputs differ only in $x_1$.
+
+<Callout type="try">
+1. With only **C** patched, read the recovered fraction: about 77%. C carries most of the effect.
+2. Click **C** to unpatch it and click **D** instead. D carries the remaining 23%.
+3. Patch **A** alone. It feeds both C and D, so it restores 100% at once.
+4. Patch **B**. Its value is the same in both runs (blue and orange numbers match), so patching it changes nothing.
+</Callout>
+
+<Callout type="plain">
+Swap one part at a time from the run that works into the run that does not. The parts whose swap brings the behavior back are the parts that cause it.
+</Callout>
+
+## Denoising vs noising
+
+You can patch in either direction, and the two directions answer different questions:
+
+- **Denoising** copies clean activations into the corrupted run. It asks: "Is this component **enough** to bring the behavior back?"
+- **Noising** copies corrupted activations into the clean run. It asks: "Is this component **needed** for the behavior?"
+
+In the toy network both directions give the same numbers, because it is nearly linear. In real networks they often disagree:
+
+- If two components are **backups** for each other (either one is enough), noising one of them does little damage, because the other covers for it.
+- If a behavior needs two components **together**, denoising one of them alone recovers little.
+
+<Callout type="warn">
+A small noising effect does **not** prove a component is unimportant. Backup components can compensate, and language models have been observed doing exactly this when a key attention head is knocked out ([Wang et al. 2022](https://arxiv.org/abs/2211.00593)). Check both directions, and also patch groups of components together.
+</Callout>
+
+## Where the technique came from
+
+- [Vig et al. (2020)](https://arxiv.org/abs/2004.12265) used it under the name **causal mediation analysis** to study gender bias in language models.
+- [Meng et al. (2022)](https://arxiv.org/abs/2202.05262) called it **causal tracing** and used it to find where a transformer recalls facts.
+- Wang et al. (2022) refined it into **path patching**, which patches only the effect flowing along one connection, and mapped a full circuit for a simple grammar task.
+- [Heimersheim and Nanda (2024)](https://arxiv.org/abs/2404.15255) wrote a practical guide to the pitfalls.
+
+Nothing in the method is specific to language. It works the same on CNN channels, diffusion model blocks or the layers of an agent's policy network.
+
+## Causal abstraction: testing a whole hypothesis
+
+Patching single neurons assumes that each variable you care about lives in one neuron. Because of [superposition](#/learn/steering/superposition), it usually does not.
+
+**Causal abstraction** ([Geiger et al. 2021](https://arxiv.org/abs/2106.02997)) starts from the other end:
+
+1. Write down a simple algorithm you think the network runs. For example: "first decide whether the two digits are equal, then output yes or no".
+2. For each variable in that algorithm, such as "are they equal?", guess where in the network it is stored.
+3. Test the guess with an **interchange intervention**: take that stored value from a run on input $x_1$, put it into a run on input $x_2$, and check that the output changes exactly as your algorithm predicts.
+
+**Distributed alignment search** (DAS; [Geiger et al. 2024](https://arxiv.org/abs/2303.02536)) handles variables that are spread over many neurons. It learns a rotation $R$ of activation space, and swaps only the first $k$ coordinates after rotating:
+
+<Breakdown
+  tex="\mathbf{h}' = R^\top\big(\,[R\mathbf{h}(x_1)]_{1:k} \oplus [R\mathbf{h}(x_2)]_{k+1:d}\,\big)"
+  parts={[
+    ['R\\mathbf{h}', 'the activation, rotated into new coordinates'],
+    ['[\\,\\cdot\\,]_{1:k}', 'keep only the first k of those coordinates'],
+    ['\\oplus', 'glue two lists together: the first k coordinates from x₁, the rest from x₂'],
+    ['R^\\top', 'rotate back to the original coordinates'],
+  ]}
+/>
+
+Gradient descent adjusts $R$ until swapping those $k$ coordinates behaves like swapping the hypothesized variable. The result is a subspace that carries the variable **causally**, not merely one that correlates with it.
+
+<Callout>
+Probing finds where information **is**. Patching finds where information **matters**. A direction can be perfectly readable by a probe and still never be used by the network.
+</Callout>
+
+<Callout type="steer">
+Patching tells you **where** to steer. If copying one layer's activations brings a behavior back, that layer is a good first place to try a steering vector. Still test other layers. [Hase et al. (2023)](https://arxiv.org/abs/2301.04213) found that the layer where causal tracing locates a fact does not predict which layer is best to edit. The subspace DAS finds is the natural place to intervene, which leads to the [low-rank interventions](#/learn/frontier/representation-editing) in a later lesson.
+</Callout>
+
+## Check yourself
+
+<Question>
+The clean metric is $4$, the corrupted metric is $0$, and patching component $c$ gives $1$. What fraction is recovered?
+
+<Answer>
+$(1 - 0)/(4 - 0) = 0.25$. Component $c$ restores a quarter of the behavior on its own.
+</Answer>
+</Question>
+
+<Question>
+Why change only one aspect of the input, such as one word or one object, instead of using a completely different input?
+
+<Answer>
+So the difference between the two runs is about the one thing you are studying. With a completely different input many things change at once, and you could not tell which of them a patch effect comes from.
+</Answer>
+</Question>
+
+<Question>
+Denoising component $c$ recovers $95\%$ of the behavior, but noising it causes only $10\%$ damage. What might be going on?
+
+<Answer>
+$c$ is enough to produce the behavior but not needed for it. Another component probably carries the same information as a backup, so when $c$ is knocked out of the clean run, the backup covers for it.
+</Answer>
+</Question>
+
+<Question>
+Why does DAS learn a rotation instead of picking a set of neurons?
+
+<Answer>
+Because variables are usually spread across many neurons in superposition, not stored in any single one. A rotation can line up a direction or subspace that mixes many neurons with a small number of coordinates, which can then be swapped.
+</Answer>
+</Question>

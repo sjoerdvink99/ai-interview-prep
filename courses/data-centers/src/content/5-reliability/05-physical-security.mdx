@@ -1,0 +1,167 @@
+import { DelayViz } from '../../viz/reliability/DelayViz'
+import { DiskViz } from '../../viz/reliability/DiskViz'
+import { SitePlanViz } from '../../viz/reliability/SitePlanViz'
+
+export const meta = {
+  title: 'Physical security',
+  summary: 'A data center protects its servers with layers, from the fence to the lock on the rack. Each layer slows people down, writes down who passed and opens only for those who need it.',
+  goals: [
+    'Name the layers between the street and a server and say what each one is for',
+    'Explain why early detection matters as much as strong doors',
+    'Explain how a site limits what its own staff can reach',
+    'Describe what happens to a disk at the end of its life',
+    'Tell physical security from cybersecurity',
+  ],
+  terms: [
+    ['Physical security', 'Keeping people away from things they should not reach.', 'A fence, a guard and a locked rack'],
+    ['Defense in depth', 'Several layers, so that one failed layer is not enough.', 'A castle with a moat, a wall and a tower'],
+    ['Mantrap', 'A small room with two doors, where the second opens only after the first has closed.', 'The entrance to a bank vault'],
+    ['Biometric check', 'Proving who you are with your body.', 'A scan of an iris or a fingerprint'],
+    ['Least privilege', 'Giving people only the access that their job needs, for as long as they need it.', 'A badge that opens one room for one day'],
+    ['Insider', 'Someone who already has a right to be inside.', 'An employee, a cleaner or a repair company'],
+    ['Encryption', 'Scrambling data so that only someone with the key can read it.', 'A stolen disk that shows only noise'],
+    ['Sanitization', 'Making the data on a disk impossible to get back.', 'Overwriting, or shredding'],
+  ],
+}
+
+You can spend millions on software that keeps attackers out. It helps little if someone can walk in and carry a disk to their car. So where does the building begin to say no?
+
+## The idea in plain words
+
+Think of an airport. Anyone can enter the hall. Fewer people pass the ticket check, fewer the security gate, and only the crew reaches the cockpit. Each step asks a harder question.
+
+**Physical security** is keeping people away from things they should not reach. Data centers do it with layers, just like the airport. This is called **defense in depth**. No layer has to be perfect, because the next one is there.
+
+Google [describes six layers](https://www.google.com/about/datacenters/data-security/) for its sites. From the outside in, they are roughly these.
+
+1. Signs and a fence around the land.
+2. A second fence that is hard to climb, barriers that stop cars, heat cameras and guards who walk around.
+3. The building entrance, with ID badges and an iris scan.
+4. A control room where staff watch the site day and night.
+5. The server floor, open to few people and only after several checks.
+6. A locked room where old disks are destroyed.
+
+An iris scan is a **biometric check**. It uses your body as proof, and you cannot lend it to a friend. Many sites also have a **mantrap**, a small room with two doors. The second door opens only after the first has closed, so people enter one at a time.
+
+## Who may go where
+
+Most people who come to a site do not need to see a server. The rule is **least privilege**, a principle that [Saltzer and Schroeder (1975)](https://doi.org/10.1109/PROC.1975.9939) wrote down for computer systems. You get only the access that your job needs, and only for as long as you need it.
+
+<SitePlanViz />
+
+<Callout type="try">
+
+1. Choose the driver. One room is open, and it leads nowhere else.
+2. Choose the mechanic. This is a trusted person with a badge, and the data hall is still closed.
+3. Choose the guest. The data hall opens, but only together with a member of staff.
+4. Choose the technician. One rack lights up, and the others stay locked.
+
+</Callout>
+
+This also covers the **insider**, someone who already has a right to be inside. Most insiders are honest. The rules protect them too, because a door that writes down every visit can show who was not there.
+
+<Callout type="field">
+
+[Amazon writes](https://aws.amazon.com/compliance/data-center/controls/) that staff who need to enter a data center must ask for it with a reason. The request names the layer they need and has an end date. Access ends by itself when that time is over, or when someone leaves the company. Visitors show an ID and are escorted.
+
+</Callout>
+
+## Doors buy time
+
+No fence stops a determined person forever. A fence, a door and a lock buy minutes. Those minutes are only worth something if an alarm has gone off and somebody is on the way.
+
+<DelayViz />
+
+<Callout type="try">
+
+1. Put the first alarm at the fence and let the guards need 5 minutes. They are in time, with 5 minutes to spare.
+2. Move the first alarm to the hall door. There are 6 minutes left, so 5 is still enough.
+3. Now let the guards need 7 minutes. They are too late.
+4. Keep 7 minutes and move the alarm back to the fence. They are in time again, and no door got any stronger.
+
+</Callout>
+
+<Callout type="example">
+
+Take the invented site from the figure. The fence costs 1 minute, the front door 3, the hall door 4 and the rack 2. That adds up to 10 minutes.
+
+- With an alarm at the fence, all **10 minutes** count.
+- With an alarm at the hall door, the first 4 minutes are gone before anyone knows. Only **6 minutes** count.
+- With an alarm only on the rack, **2 minutes** count. That is about as long as brushing your teeth.
+
+A sensor on the fence adds 8 useful minutes compared with a sensor on the rack.
+
+</Callout>
+
+## The last journey of a disk
+
+Disks fail and get replaced every day. An old disk still holds data, so its end needs as much care as its life.
+
+<DiskViz />
+
+The American standards institute NIST has [a guide for this](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-88r2.pdf), renewed in September 2025. It calls the work **sanitization** and has three levels.
+
+- **Clear** overwrites the data. It protects against simple ways to get data back.
+- **Purge** goes further. Even a very good laboratory cannot get the data back, and the disk may still be used again.
+- **Destroy** ends the disk itself, for example by shredding or melting.
+
+One method for purge is to scramble all data from the start. This is **encryption**. The data can only be read with a key, so if you destroy the key, the data becomes noise.
+
+<Callout type="warn">
+
+**Protecting the building and forgetting the exit.** In 2020 a US bank regulator [fined Morgan Stanley \$60 million](https://www.occ.gov/news-issuances/news-releases/2020/nr-occ-2020-134.html). Its banks had closed two data centers in 2016 without watching the company that took the hardware away. They also had no proper list of the customer data on it. Nobody had to climb a fence.
+
+</Callout>
+
+## Two kinds of security, one goal
+
+Cybersecurity protects data against attacks that come over a network. Physical security protects against people who stand next to the machine. They need each other.
+
+| | Physical security | Cybersecurity |
+| --- | --- | --- |
+| Where the danger comes from | Someone at the site | Anywhere in the world |
+| What it uses | Fences, guards, locks, cameras | Passwords, encryption, updates |
+| How many sites one attack can hit | Usually one | Many at once |
+| Shared idea | Layers and least privilege | Layers and least privilege |
+
+The two meet at the door. Badges, cameras and cooling controls are computers as well. If someone takes over the badge system from far away, the strongest door will open politely.
+
+<Callout type="plain">
+
+A site protects its servers with layers that slow people down, raise an alarm and keep a record. People get only the access that their job needs. The care ends only when every old disk has been erased or destroyed and ticked off the list.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does a data center use several weaker layers when it could build one very strong door?
+
+<Answer>
+One door is one thing that can fail, be left open or be opened by the wrong person. With layers, a mistake at one of them is not enough, and each one gives a new chance to notice someone.
+</Answer>
+</Question>
+
+<Question>
+A cooling mechanic has worked at the site for ten years. Should the badge open the data hall?
+
+<Answer>
+No, unless a job there needs it. Least privilege is about the task, not about trust. If a pump in the hall needs work, access can be given for that day.
+</Answer>
+</Question>
+
+<Question>
+The delays on a site add up to 12 minutes, and 5 of those come before the first alarm. The guards need 8 minutes. Are they in time?
+
+<Answer>
+No. After the alarm there are 12 − 5 = 7 minutes left, and the guards need 8. An earlier alarm or a faster team would solve it.
+</Answer>
+</Question>
+
+<Question>
+A disk is broken and software can no longer reach it. How do you make sure that its data is gone?
+
+<Answer>
+Destroy it, for example in a shredder, and tick its serial number off the list. Overwriting needs a disk that still works. If the data was encrypted from the start, you are safer still, because the pieces hold only noise.
+</Answer>
+</Question>

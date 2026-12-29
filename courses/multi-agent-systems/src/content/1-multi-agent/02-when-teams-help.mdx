@@ -1,0 +1,132 @@
+import { EvidenceViz } from '../../viz/multi-agent/EvidenceViz'
+import { OverheadViz } from '../../viz/multi-agent/OverheadViz'
+
+export const meta = {
+  title: 'When teams help',
+  summary: 'Experiments compared teams of agents with one agent on the same tasks. The kind of task decides who wins.',
+  goals: [
+    'Say on which kinds of tasks a team beats one agent, and on which it loses',
+    'Explain why a strong single agent leaves little for a team to add',
+    'Name the two prices of a team and which team shape pays most for each',
+    'Run a fair comparison between a team and one agent',
+  ],
+  terms: [
+    ['Independent team', 'Agents work alone and their answers are put together at the end.', 'Three agents that never talk'],
+    ['Central team', 'One lead agent hands out work and checks what comes back.', 'An orchestrator with workers'],
+    ['Peer-to-peer team', 'Agents talk to each other directly, without a lead.', 'A debate between equals'],
+    ['Hybrid team', 'A lead agent plus direct talk between the workers.', 'A project team with a manager and a group chat'],
+    ['Baseline', 'The simple option that you compare with.', 'One agent with the same tools'],
+  ],
+}
+
+You have an agent that solves 6 out of 10 tasks. Someone suggests a team of four agents. Will the team solve more, or will it only cost more?
+
+For a long time people answered this with opinions. Now there are measurements.
+
+## The idea in plain words
+
+Four people can clean four rooms four times as fast. Four people cannot write one sentence four times as fast. The work decides, and the talent of the people matters much less.
+
+Agents follow the same rule. A team helps when the work splits into parts that do not need each other. A team hurts when every step builds on the step before it.
+
+## What the experiments show
+
+[Kim and colleagues](https://arxiv.org/abs/2512.08296) tested one agent against four [team shapes](#/learn/multi-agent/architectures) on six sets of tasks. They ran 260 combinations of model, shape and task, and gave a team and a single agent the same total number of tokens. The figure shows three of the six.
+
+<EvidenceViz />
+
+<Callout type="try">
+
+1. Start with Finance. Every shape beats one agent, and the central team wins by 80.8%.
+2. Choose Planning. The same shapes now lose between 39% and 70%.
+3. Choose Coding. All bars are small and all of them point left.
+
+</Callout>
+
+The [finance tasks](https://arxiv.org/abs/2508.00828) ask for an analysis of a company. One agent can study revenue while another studies costs. The planning tasks are [crafting puzzles from the game Minecraft](https://arxiv.org/abs/2412.21033), where each move changes what is possible next. Splitting that work only cuts the thread.
+
+## A strong agent leaves less to gain
+
+The same study found a second pattern. When one agent already solved more than about 45% of the tasks, adding agents made things worse on average.
+
+The reason is simple. A team always pays for coordination. If one agent fails often, there is a lot to win back. If it already does well, there is little left to win and the price stays the same.
+
+Treat 45% as a hint and not as a law. It is an average over these tasks and these models.
+
+## The two prices of a team
+
+<OverheadViz />
+
+<Callout type="try">
+
+1. Look at the growth of errors. Independent agents let small mistakes grow 17.2 times, because nobody checks them. This is an estimate from the logs of the runs. The share of failed tasks grew much less, by 1.1 to 1.3 times.
+2. A central team keeps this at 4.4 times. The lead agent sees a mistake before it spreads.
+3. Switch to extra tokens. This is what a team needs on top to do as well as one agent. The hybrid team uses 515% extra, so about six times as much.
+
+</Callout>
+
+Checking costs tokens, and not checking costs mistakes. The central team is often a good middle.
+
+<Callout type="example">
+
+One agent solves a task for \$0.50 and is right 40% of the time. A solved task then costs 0.50 / 0.40 = 1.25 dollars.
+
+A central team uses 285% extra tokens, so a task costs 0.50 × 3.85, or about 1.93 dollars. To reach the same 1.25 dollars per solved task, the team would have to be right 154% of the time, because 1.93 / 1.25 is 1.54. That is impossible.
+
+So this team can never be cheaper. It can still be the right choice if a solved task is worth much more to you than the tokens. The prices are invented and the 285% comes from the study.
+
+</Callout>
+
+<Callout type="research">
+
+Two companies wrote about this in June 2025 and seemed to disagree. Anthropic [built a research system](https://www.anthropic.com/engineering/multi-agent-research-system) with a lead agent and helpers, which beat one agent by 90.2% on its own test. It also used about 15 times as many tokens as a chat. Cognition wrote [Don't Build Multi-Agents](https://cognition.com/blog/dont-build-multi-agents) about coding, where agents that do not see each other's decisions make choices that clash.
+
+Both fit the pattern above. Research splits into separate searches. Writing code mostly does not. In [April 2026](https://cognition.com/blog/multi-agents-working) Cognition reported teams that do work for code. Several agents think along or review, and only one writes.
+
+</Callout>
+
+<Callout type="warn">
+
+**Comparing a team with a weak single agent.** A team of four agents uses more tokens, more tries and more thinking time. Give one agent the same budget before you call the team better. Otherwise you may only have measured that spending more helps.
+
+</Callout>
+
+<Callout type="plain">
+
+Teams win when the work splits into separate parts, and lose when each step needs the last one. A strong single agent is hard to beat. Always compare with one agent that may spend as much as the team.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+You want to compare the prices of 30 suppliers. Would a team help?
+
+<Answer>
+Probably yes. Each supplier can be looked up without knowing the others, so the work splits well. Only the final comparison needs everything together.
+</Answer>
+</Question>
+
+<Question>
+One agent solves 75% of your tasks. A colleague wants to add a planner and a critic. What does the study suggest?
+
+<Answer>
+Expect little or a loss. One agent is already far above the 45% mark, so there is less to win, and the coordination still has to be paid for.
+</Answer>
+</Question>
+
+<Question>
+Why do errors grow most in an independent team?
+
+<Answer>
+Nobody checks the work of anybody else. A mistake goes straight into the final answer, where a lead agent or a peer could have caught it.
+</Answer>
+</Question>
+
+<Question>
+Your team of three agents beats one agent by 10 points and uses 4 times the tokens. What do you test next?
+
+<Answer>
+One agent with 4 times the budget, for example with several tries and a check. If it scores the same, the extra tokens did the work and the team is not needed.
+</Answer>
+</Question>

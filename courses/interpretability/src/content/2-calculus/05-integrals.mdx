@@ -1,0 +1,144 @@
+import { IntegralViz } from '../../viz/IntegralViz'
+
+export const meta = {
+  title: 'Integrals',
+  summary: 'An integral adds up infinitely many infinitely thin pieces. You need it for continuous probability, diffusion models and integrated gradients.',
+  goals: [
+    'Read ∫ₐᵇ f(x) dx as an area and as a limit of rectangle sums',
+    'Compute a simple integral with F(b) − F(a)',
+    'Write an expectation over a continuous distribution as an integral',
+    'Write a straight path from x′ to x and say what integrating along it means',
+  ],
+  notation: [
+    ['\\int_a^b f(x)\\,dx', 'the integral from a to b of f of x, d x', 'The signed area under f between a and b'],
+    ['dx', 'd x', 'An infinitely thin slice of the x-axis; it also names the variable you integrate over'],
+    ['\\Delta x', 'delta x', 'The width of one rectangle in a Riemann sum'],
+    ['F(x)', 'capital F of x', "An antiderivative: a function whose derivative is f, F′(x) = f(x)"],
+    ['\\big[F(x)\\big]_a^b', 'F evaluated from a to b', 'Shorthand for F(b) − F(a)'],
+    ['\\mathbb{E}[f(X)] = \\int f(x)\\,p(x)\\,dx', 'the expectation of f of X', 'The average of f, weighted by the density p'],
+    ['\\gamma(\\alpha)', 'gamma of alpha', 'A path through space, with α running from 0 (start) to 1 (end)'],
+  ],
+}
+
+A [sum](#/learn/notation/sums-and-products) $\sum_i$ adds up a list of numbers. An **integral** $\int$ adds up a quantity that changes **continuously**. The symbol is a stretched-out S, for "sum".
+
+## The idea: distance from speed
+
+You drive for 2 hours at exactly 60 km/h. Distance = speed × time = 120 km. That is the area of a rectangle: height 60, width 2.
+
+Now your speed keeps changing. Chop the trip into short slices of time. In each slice the speed is roughly constant, so distance ≈ speed × slice width. Add up all the slices. The thinner the slices, the more accurate the total. In the limit of infinitely thin slices you get the **integral**: the exact area under the speed curve, which is the exact distance.
+
+## Area as a limit of rectangles
+
+Chop the interval from $a$ to $b$ into $n$ slices of width $\Delta x = (b - a)/n$. In each slice, build a rectangle whose height is the function's value at one point $x_i$ in that slice. Their total area is a **Riemann sum**:
+
+<Breakdown
+  tex="\sum_{i=1}^{n} f(x_i)\,\Delta x \;\xrightarrow{\;n\to\infty\;}\; \int_a^b f(x)\,dx"
+  parts={[
+    ['f(x_i)', 'the height of rectangle i'],
+    ['\\Delta x', 'the width of every rectangle'],
+    ['\\sum_{i=1}^{n}', 'add up all n rectangle areas'],
+    ['n \\to \\infty', 'use more and more, thinner and thinner rectangles'],
+    ['\\int_a^b f(x)\\,dx', 'the exact area under f from a to b'],
+  ]}
+/>
+
+Areas **below** the $x$-axis count as negative.
+
+<IntegralViz />
+
+<Callout type="try">
+1. Slide $n$ from $1$ up to $60$. The gap between the blue rectangle total and the exact orange value shrinks toward zero.
+2. Set $n = 8$ and switch between **left edge**, **middle** and **right edge**. The middle rule is much closer than the other two.
+3. Pick **sigmoid**. Its area from $-4$ to $4$ is exactly $4$: every bit above $0.5$ on the right is balanced by a bit below $0.5$ on the left.
+</Callout>
+
+<Callout type="plain">
+An integral is "add up many tiny pieces". The area under a curve is what you get when the pieces become infinitely thin rectangles.
+</Callout>
+
+## The shortcut: the fundamental theorem
+
+Adding up rectangles is slow. Luckily there is a shortcut. Find a function $F$ whose derivative is $f$. That is called an **antiderivative**. Then:
+
+<Breakdown
+  tex="\int_a^b f(x)\,dx = F(b) - F(a)"
+  parts={[
+    ['F', "an antiderivative of f: F′(x) = f(x)"],
+    ['F(b) - F(a)', 'its value at the end minus its value at the start'],
+  ]}
+/>
+
+Integration undoes differentiation. In the driving example, $f$ is speed and $F$ is position: total distance is end position minus start position.
+
+**Worked example.** $\int_0^2 x^2\,dx$.
+
+1. Find an antiderivative: $F(x) = \tfrac{x^3}{3}$, because its derivative is $x^2$.
+2. Evaluate at the ends: $F(2) = \tfrac{8}{3}$ and $F(0) = 0$.
+3. Subtract: the area is $\tfrac83 \approx 2.667$. Pick **square** in the figure to see the rectangles approach this value.
+
+<Callout>
+An integral **accumulates**. If $f$ is a rate of change, $\int_a^b f$ is the total change from $a$ to $b$. This is the reading you will use most in ML.
+</Callout>
+
+## Expectations are integrals
+
+For a discrete [random variable](#/learn/probability/random-variables), the average of $f(X)$ is a sum: $\mathbb{E}[f(X)] = \sum_x f(x)\,p(x)$. For a continuous one, like a [Gaussian](#/learn/probability/gaussian), the sum becomes an integral against the density $p(x)$:
+
+$$
+\mathbb{E}[f(X)] = \int_{-\infty}^{\infty} f(x)\,p(x)\,dx
+$$
+
+[Diffusion models](https://arxiv.org/abs/2006.11239), [variational autoencoders](https://arxiv.org/abs/1312.6114) and many loss functions are written this way. A few of these integrals have an exact formula. For the rest you draw many samples of $X$ and average $f$ over them.
+
+## Integrating along a path
+
+Sometimes the pieces you add up lie along a path through a high-dimensional space instead of along the $x$-axis. The simplest path is a straight line from a starting point $\mathbf{x}'$ to an end point $\mathbf{x}$:
+
+<Breakdown
+  tex="\gamma(\alpha) = \mathbf{x}' + \alpha\,(\mathbf{x} - \mathbf{x}'), \qquad 0 \le \alpha \le 1"
+  parts={[
+    ["\\mathbf{x}'", 'the starting point (α = 0)'],
+    ['\\mathbf{x}', 'the end point (α = 1)'],
+    ["\\mathbf{x} - \\mathbf{x}'", 'the arrow from start to end'],
+    ['\\alpha', 'how far along the path you are: 0.5 is halfway'],
+  ]}
+/>
+
+Walk along that path and keep track of how fast a function $F$ changes at each point. Adding up all those small changes gives the total change from start to end:
+
+$$
+F(\mathbf{x}) - F(\mathbf{x}') = \int_0^1 \nabla F(\gamma(\alpha)) \cdot (\mathbf{x} - \mathbf{x}')\,d\alpha
+$$
+
+Read the inside as "the slope of $F$ at this point of the path, in the direction of travel". The integral accumulates those slopes from start to end.
+
+<Callout type="steer">
+That last equation is the core of **integrated gradients** ([Sundararajan et al. 2017](https://arxiv.org/abs/1703.01365)), a widely used attribution method. Split the dot product into one term per input dimension, and you get how much of the total change each input is responsible for. The [attribution lesson](#/learn/beyond-language/attribution-and-feature-visualization) builds on this.
+</Callout>
+
+## Check yourself
+
+<Question>
+Compute $\int_1^3 2x\,dx$.
+
+<Answer>
+An antiderivative of $2x$ is $x^2$. So the answer is $3^2 - 1^2 = 9 - 1 = 8$. As a check: the area under the line $2x$ from $1$ to $3$ is a trapezoid with heights $2$ and $6$ and width $2$, area $\tfrac{2 + 6}{2}\cdot 2 = 8$.
+</Answer>
+</Question>
+
+<Question>
+What is $\int_{-\pi}^{\pi} \sin x\,dx$, and why, geometrically?
+
+<Answer>
+$0$. The hump above the axis from $0$ to $\pi$ has the same area as the dip below the axis from $-\pi$ to $0$, and below-axis area counts as negative.
+</Answer>
+</Question>
+
+<Question>
+On the straight path $\gamma(\alpha) = \mathbf{x}' + \alpha(\mathbf{x} - \mathbf{x}')$ with $\mathbf{x}' = (0, 0)$ and $\mathbf{x} = (4, 2)$, where are you at $\alpha = 0.25$?
+
+<Answer>
+$\gamma(0.25) = (0, 0) + 0.25 \cdot (4, 2) = (1, 0.5)$: a quarter of the way from the start to the end.
+</Answer>
+</Question>

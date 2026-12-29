@@ -1,0 +1,87 @@
+import { NestedFieldsViz } from '../../viz/NestedFieldsViz'
+
+export const meta = {
+  title: 'What AI is',
+  summary: 'AI, machine learning, deep learning and language models are not four names for one thing. Each one sits inside the one before it.',
+  goals: [
+    'Say how AI, machine learning, deep learning and language models relate',
+    'Explain the difference between writing rules and learning rules',
+    'Place a new example in the right ring',
+    'Name three things that made deep learning take off',
+  ],
+}
+
+People use "AI" for chess programs, spam filters, face unlock and chat assistants. These systems work in very different ways. This lesson gives you a map, so that you always know which kind of system you are looking at.
+
+## The idea in plain words
+
+Suppose you want a computer to recognize spam. There are two ways to do it.
+
+1. **Write the rules yourself.** "If the message contains *free money*, call it spam." This works until spammers write *fr3e m0ney*.
+2. **Let the computer find the rules.** Show it thousands of messages that people marked as spam or not spam. It works out which words are suspicious.
+
+The second way is **machine learning**. You supply examples and a way to measure mistakes. The computer supplies the rule. An early example is a checkers program that improved by playing ([Samuel, 1959](https://doi.org/10.1147/rd.33.0210)).
+
+<Callout type="plain">
+Ordinary programs follow rules that people wrote. Machine learning programs follow rules they found in examples.
+</Callout>
+
+## See it
+
+<NestedFieldsViz />
+
+<Callout type="try">
+1. Click *Route planner*. It is AI, but it learns nothing. It searches a map with a method people designed.
+2. Click *Simple spam filter*. It learns from examples, but it has no deep network.
+3. Click *Image recognition with patches*. It is a transformer, but not a language model.
+</Callout>
+
+## The rings, from outside to inside
+
+| Term | What it adds | Example |
+| --- | --- | --- |
+| Artificial intelligence | the goal of doing something that seems smart | a chess program with hand-written rules |
+| Machine learning | rules found from examples | a spam filter |
+| Deep learning | neural networks with many layers | face unlock |
+| Transformers | a network design built around attention | most large models of today |
+| Language models | the task of predicting the next piece of text | the model behind a chat assistant |
+
+The rings are not perfectly neat. The first language models were simple word counts, and you will build one in [a later lesson](#/learn/language/predicting-the-next-word). But nearly every large language model today is a transformer.
+
+## Why now?
+
+The main ideas are old. A learning neuron was built in the 1950s ([Rosenblatt, 1958](https://doi.org/10.1037/h0042519)), and the training method for deep networks became well known in 1986 ([Rumelhart et al., 1986](https://doi.org/10.1038/323533a0)). Three things changed later.
+
+- **Data.** The internet made billions of texts and images available.
+- **Compute.** Graphics chips turned out to be very good at the arithmetic that networks need ([Raina et al., 2009](https://doi.org/10.1145/1553374.1553486)).
+- **Better designs.** Small changes made very deep networks trainable. The transformer arrived in 2017 ([Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)).
+
+<Callout type="warn">
+"It uses AI" tells you almost nothing. Ask what the system learned from, and what it was trained to predict. Those two answers explain most of its strengths and mistakes.
+</Callout>
+
+## Check yourself
+
+<Question>
+A thermostat turns on the heating below 19 degrees. A second one learns your schedule from what you did last month. Which one uses machine learning?
+
+<Answer>
+The second one. It finds its rule in examples of your behavior. The first follows a rule that a person wrote.
+</Answer>
+</Question>
+
+<Question>
+Is every deep learning system a language model?
+
+<Answer>
+No. Deep learning is the bigger ring. A network that recognizes faces is deep learning, but it does not predict text.
+</Answer>
+</Question>
+
+<Question>
+You want to compute the tax on an invoice. Would you use machine learning?
+
+<Answer>
+No. The rule is known, exact and written in law, so you should program it. Learning pays off when nobody can write the rule down.
+</Answer>
+</Question>

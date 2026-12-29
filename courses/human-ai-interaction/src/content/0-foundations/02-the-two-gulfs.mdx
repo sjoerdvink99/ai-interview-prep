@@ -1,0 +1,119 @@
+import { GulfViz } from '../../viz/foundations/GulfViz'
+
+export const meta = {
+  title: "Norman's two gulfs",
+  summary: 'Every system asks two things of you. You must tell it what you want, and you must work out what it did.',
+  goals: [
+    'Explain the gulf of execution and the gulf of evaluation',
+    'Walk through the seven stages of an action with your own example',
+    'Say why direct manipulation makes both gulfs smaller',
+    'Point out which gulf grows when you talk to an AI',
+  ],
+  terms: [
+    ['Gulf of execution', 'The distance between what you want and the actions the system accepts.', 'Knowing which menu hides the crop tool'],
+    ['Gulf of evaluation', 'The distance between what the system shows and knowing whether you reached your goal.', 'Did the file really save?'],
+    ['Direct manipulation', 'Acting on visible objects, with changes you see at once and can undo.', 'Dragging a file into a folder'],
+  ],
+  papers: ['norman-1986', 'hutchins-1985'],
+}
+
+You stand in a hotel shower with one strange handle. You want warm water. You do not know which way to turn it, and after you turn it you do not know whether to wait or turn further. That small moment holds the most famous idea in interface design.
+
+## The idea in plain words
+
+There is a river between you and every machine, and you must cross it twice.
+
+The first crossing is from your head to the machine. What do I have to do to get what I want? This is the **gulf of execution**. The second crossing is back. What did the machine do, and is it what I wanted? This is the **gulf of evaluation**.
+
+Don Norman described both gulfs in the book [User Centered System Design](https://doi.org/10.1201/b15703), which he edited with Stephen Draper. A good interface builds two bridges. It shows what you can do, and it shows what happened.
+
+## Seven stages
+
+Norman cut one action into seven stages. Four lead from your goal to the system, and three lead back.
+
+<GulfViz />
+
+<Callout type="try">
+
+1. Click **Next** until stage 4. You have only now touched the program. Most of the work happened in your head.
+2. Go on to stage 7. The result is too orange, so the loop starts again. Real use is many of these loops.
+3. Think of the last time software annoyed you. Find the stage where you got stuck.
+
+</Callout>
+
+## Making the gulfs smaller
+
+[Hutchins, Hollan and Norman (1985)](https://doi.org/10.1207/s15327051hci0104_2) asked why some interfaces feel so easy. Their answer has two parts.
+
+- **Short distance.** The things you can do are close to the things you want. You want to move a file, and you move it.
+- **Direct engagement.** You feel that you act on the object itself, and not that you describe it to someone else.
+
+Interfaces like this are called **direct manipulation**. You see the objects, you act on them, the change appears at once, and you can undo it.
+
+The authors were honest about the price. Dragging is easy for one file and painful for ten thousand. A command can do what a hand cannot.
+
+## What changes with AI
+
+With an AI you no longer choose actions. You state a goal, and the system chooses the actions. This moves both gulfs.
+
+| | Ordinary software | Language model |
+| --- | --- | --- |
+| **Execution** | Which button do I need? | How do I say what I want, and what can it do at all? |
+| **Evaluation** | Did the button work? | Is this long, confident answer true and complete? |
+
+The first gulf looks small, because you can just type. It is not, because nothing shows you what is possible. The lesson on [the gulf of envisioning](#/learn/language-models/the-gulf-of-envisioning) builds on this. The second gulf grows, because the output is large and its errors do not look like errors.
+
+<Callout type="example">
+
+You ask a chatbot to "clean up this table".
+
+- **Execution.** You do not know if it will remove empty rows, fix spelling or both. Nothing on the screen tells you.
+- **Evaluation.** You get 200 clean rows back. To know what changed you would have to compare them with the old ones.
+
+One design change helps with both. Show the list of changes first, and let the person approve them.
+
+</Callout>
+
+<Callout type="warn">
+
+**Working only on the input side.** Many AI products invest in a nicer text box and in example prompts. The harder problem is often the other gulf. Ask how a person can see, within seconds, what the system did and whether it is right.
+
+</Callout>
+
+<Callout type="research">
+
+The two gulfs are a good tool for reading a system. Write down what the person must know to start, and what they must check to finish. Every feature should make one of these lists shorter. If a feature does neither, ask what it is for.
+
+</Callout>
+
+<Callout type="plain">
+
+You cross one gulf to tell a system what you want and another to understand what it did. Good design shrinks both. AI makes it easier to start and harder to check.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+You press save and nothing on the screen changes. Which gulf is this?
+
+<Answer>
+The gulf of evaluation. You acted, but you cannot tell what the system did.
+</Answer>
+</Question>
+
+<Question>
+Why does dragging a file into a folder feel easy?
+
+<Answer>
+The action is close to the goal, and you act on the thing itself. You see the result at once, so both gulfs are small.
+</Answer>
+</Question>
+
+<Question>
+A chatbot accepts any sentence. Does that remove the gulf of execution?
+
+<Answer>
+No. You can type anything, but you still have to know what the system can do and how to say what you want.
+</Answer>
+</Question>

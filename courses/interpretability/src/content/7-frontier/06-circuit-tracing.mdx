@@ -1,0 +1,176 @@
+import { AttributionGraphViz } from '../../viz/AttributionGraphViz'
+
+export const meta = {
+  title: 'Transcoders, crosscoders and attribution graphs',
+  summary: 'From features to circuits: swap a network’s unreadable parts for sparse, readable ones, then trace which features cause which on a specific input.',
+  goals: [
+    'Explain how a transcoder differs from an SAE and why that helps find circuits',
+    'Describe what a crosscoder reads and writes, and how it is used for model diffing',
+    'Compute an attribution graph edge as activation × weight, and say why the sum is exact',
+    'Explain error nodes and pruning, and why interventions are needed to check a graph',
+  ],
+  notation: [
+    ['\\widehat{\\mathrm{MLP}}(\\mathbf{x})', 'MLP hat of x', 'A transcoder’s prediction of the MLP’s output, made through sparse features'],
+    ['\\mathbf{e}_j,\\ \\mathbf{d}_i', 'e j, d i', 'Feature j’s encoder (reading) direction and feature i’s decoder (writing) direction'],
+    ['a_i', 'a i', 'How active feature i is on this input'],
+    ['w_{ij} = \\mathbf{e}_j^\\top\\mathbf{d}_i', 'w i j', 'Virtual weight: how much one unit of feature i pushes feature j'],
+    ['a_i\\, w_{ij}', 'a i times w i j', 'The edge i → j: feature i’s direct contribution to feature j'],
+    ['\\boldsymbol{\\varepsilon}^{(\\ell)}', 'epsilon at layer l', 'Error node: whatever the replacement misses at layer ℓ'],
+    ['\\Delta \\text{logit}', 'delta logit', 'How much an output score changes after an intervention'],
+  ],
+}
+
+**What you need.** This lesson builds on four earlier ones:
+
+- A [sparse autoencoder](#/learn/steering/sparse-autoencoders) rewrites one layer's activation as a few readable features.
+- An [MLP](/courses/ai-foundations/#/learn/neural-networks/mlps) layer is a nonlinear block inside every transformer layer.
+- The [dot product](#/learn/linear-algebra/dot-product) measures how much one direction lines up with another.
+- [Activation patching](#/learn/frontier/activation-patching) tests a claim by changing an activation and watching the output.
+
+## Why this matters
+
+An SAE tells you **which** features are active. To understand **how** a network produces its answer, you also need to know **which features cause which**. That chain of causes is called a **circuit**. This lesson covers the tools researchers built from 2024 onward to find circuits in large models.
+
+## The idea in one picture
+
+Think of a city's water pipes. An SAE is a set of labelled water meters at one point in the system: you can see where water is flowing right now. A circuit is the pipe map: which meter feeds which.
+
+To draw that map you need two things:
+
+1. Readable "meters" on both sides of each complicated junction.
+2. A way to measure how much flow goes along each pipe.
+
+Transcoders give you the first. Attribution graphs give you the second.
+
+## The problem with SAEs for circuits
+
+An SAE reconstructs the activation at **one point** in the network. Between two layers sits an MLP whose neurons are [polysemantic](#/learn/steering/superposition): each one responds to many unrelated things. Even with readable features on both sides, the path between them runs through a junction you cannot read.
+
+## Transcoders: replace the unreadable junction
+
+A **transcoder** ([Dunefsky et al. 2024](https://arxiv.org/abs/2406.11944)) is trained to imitate an MLP through a sparse bottleneck. An SAE maps an activation to itself ($\mathbf{x} \to \mathbf{x}$). A transcoder maps the MLP's **input** to the MLP's **output**:
+
+<Breakdown
+  tex="\mathbf{f} = \mathrm{ReLU}(W_{\text{enc}}\mathbf{x} + \mathbf{b}_{\text{enc}}), \qquad \widehat{\mathrm{MLP}}(\mathbf{x}) = W_{\text{dec}}\mathbf{f} + \mathbf{b}_{\text{dec}}"
+  parts={[
+    ['\\mathbf{x}', 'what flows into the MLP'],
+    ['\\mathbf{f}', 'a few active, readable features'],
+    ['W_{\\text{dec}}\\mathbf{f}', 'each active feature writes its own direction into the output'],
+    ['\\widehat{\\mathrm{MLP}}(\\mathbf{x})', 'the transcoder’s prediction of what the real MLP would output'],
+  ]}
+/>
+
+Swap every MLP for its transcoder, and the nonlinear part of each layer becomes a small set of labelled features.
+
+How strongly does feature $i$ in one layer drive feature $j$ in a later layer? Feature $i$ **writes** along its decoder direction $\mathbf{d}_i$, and feature $j$ **reads** along its encoder direction $\mathbf{e}_j$. Their dot product is the **virtual weight**:
+
+$$
+w_{ij} = \mathbf{e}_j^\top \mathbf{d}_i
+$$
+
+**Cross-layer transcoders** go one step further. A feature reads the input of one MLP and writes into the output of that MLP and of *every* later one, with a separate decoder direction for each. This captures computation that is spread over many layers.
+
+## Crosscoders: one dictionary for many places
+
+A **crosscoder** ([Lindsey et al. 2024](https://transformer-circuits.pub/2024/crosscoders/index.html)) reads from several layers, or even from several **models**, at once, and learns one shared dictionary of features. Run it on a base model and its fine-tuned version together and you get **model diffing**: most features are shared, and the few that exist in only one model show what fine-tuning changed. In Claude 3 Sonnet, this turned up a feature for refusing dangerous requests that only the fine-tuned model had.
+
+## Attribution graphs
+
+[Ameisen et al. (2025)](https://transformer-circuits.pub/2025/attribution-graphs/methods.html) and [Lindsey et al. (2025)](https://transformer-circuits.pub/2025/attribution-graphs/biology.html) build a **replacement model** for one specific input, in three steps:
+
+1. Replace every MLP with the cross-layer transcoder.
+2. **Freeze** the attention patterns and normalization scales at the values they had on this input.
+3. Add an **error node** $\boldsymbol{\varepsilon}^{(\ell)}$ at each layer for whatever the transcoder fails to reconstruct, so the replacement still reproduces the original output exactly.
+
+With attention and normalization frozen, everything between features is **linear**. For features at different token positions, the weight $w_{ij}$ also includes the frozen attention heads that carry the signal between them. A feature's input is then exactly a sum of contributions from earlier features:
+
+<Breakdown
+  tex="p_j = \sum_{i \in \text{parents}(j)} a_i\, w_{ij} \;+\; \text{error and bias terms}"
+  parts={[
+    ['p_j', 'the total input to feature j'],
+    ['\\text{parents}(j)', 'the earlier features that connect to j'],
+    ['a_i', 'how active parent i is on this input'],
+    ['w_{ij}', 'how strongly one unit of i pushes j (the virtual weight)'],
+    ['a_i\\,w_{ij}', 'one edge of the graph: i’s exact contribution to j'],
+  ]}
+/>
+
+**Worked example.** In the figure, the feature *say Austin* has three parents: *Texas* (activation $1.2$, weight $1$), *say a capital* ($0.9$, weight $0.4$) and an error node ($1$, weight $0.15$). Its input is
+
+$$
+1.2 \cdot 1 + 0.9 \cdot 0.4 + 1 \cdot 0.15 = 1.2 + 0.36 + 0.15 = 1.71
+$$
+
+The edge from *Texas* contributes $1.2$ of that $1.71$, by far the largest share.
+
+A full graph has far too many edges to read, so it is **pruned**: only the nodes and edges that carry most of the influence on the output are kept.
+
+<AttributionGraphViz />
+
+The figure is a hand-built toy of a two-step example studied by Lindsey et al. (2025). To answer "the capital of the state containing Dallas is …", the model must first get from *Dallas* to *Texas*, then from *Texas* to *Austin*.
+
+<Callout type="try">
+1. Set the pruning slider to $0.30$. Five of the 19 edges disappear, but the output keeps 86% of its score, because those edges are weak. At $0.40$ only 8 edges are left and the output keeps 43%, so pruning too hard breaks the graph.
+2. Reset the slider, then click **Texas** to switch it off. *Austin*'s score drops from about $2.5$ to about $1.1$, though it still narrowly wins.
+3. Click **Reset interventions**, then turn on **Swap Texas → California**. *Sacramento* now scores about $2.2$ and beats *Austin*. Changing the middle step changes the answer, which is evidence that the two-step path is real.
+</Callout>
+
+<Callout type="plain">
+An attribution graph is a map of which features push which on one input. Each arrow's strength is "how active the sender is" times "how strongly it connects". Because everything between features has been made linear, those strengths add up exactly to each feature's input.
+</Callout>
+
+<Callout>
+An attribution graph is a **hypothesis** about one input, read off a simplified replacement model. It becomes evidence about the real network only when interventions on the original model, such as switching off or swapping features, change the output the way the graph predicts.
+</Callout>
+
+<Callout type="warn">
+Open problems:
+
+- **Large error nodes.** Sometimes the replacement does not explain part of the computation.
+- **Frozen attention.** The graph does not explain *why* the model attended where it did.
+- **One input at a time.** Generalizing needs many graphs and a lot of human effort.
+
+Making circuit discovery cheaper and more complete is one of the field's central goals.
+</Callout>
+
+## Beyond language models
+
+Circuit analysis started in vision. The Circuits thread ([Olah et al. 2020](https://doi.org/10.23915/distill.00024.001)) traced curve detectors in the image classifier [InceptionV1](https://arxiv.org/abs/1409.4842) by reading the convolution weights between neurons identified by hand. Transcoders and attribution graphs do not depend on language: any network built from layers can have its blocks swapped for sparse replacements and its edges traced. That includes vision transformers, diffusion models and the policy networks of game-playing agents.
+
+<Callout type="steer">
+Circuits tell you **where** to steer. If a graph shows a behavior running through two or three features, you can switch off or boost exactly those, instead of adding a broad direction that also touches unrelated computation. The Texas → California swap is itself a steering intervention, made with surgical precision.
+</Callout>
+
+## Check yourself
+
+<Question>
+Feature $i$ has activation $a_i = 2$ and virtual weight $w_{ij} = -0.3$ to feature $j$. What is the edge's attribution, and what does its sign mean?
+
+<Answer>
+$2 \cdot (-0.3) = -0.6$. The negative sign means feature $i$ pushes feature $j$ **down** on this input, by $0.6$.
+</Answer>
+</Question>
+
+<Question>
+An SAE and a transcoder are both trained at layer $\ell$. What does each one try to reconstruct?
+
+<Answer>
+The SAE reconstructs its own input activation $\mathbf{x}$. The transcoder reads the MLP's input and predicts the MLP's **output**, so it replaces the MLP's computation instead of describing one point in the network.
+</Answer>
+</Question>
+
+<Question>
+Why are attention patterns frozen when building an attribution graph?
+
+<Answer>
+Attention weights depend on the input through a softmax, which is nonlinear. Freezing them at their values on this input makes the replacement model linear in the feature activations, so each edge $a_i w_{ij}$ is an exact contribution.
+</Answer>
+</Question>
+
+<Question>
+A graph shows a strong edge from feature A to the output. How would you check that A really matters in the original model?
+
+<Answer>
+Intervene: switch off or clamp A in the original network and measure the change in the output score. If the output moves the way the graph predicts, the edge is supported. If not, the graph may rely on error nodes, or the replacement may not match the real network.
+</Answer>
+</Question>

@@ -1,0 +1,153 @@
+import { SteerViz } from '../../viz/SteerViz'
+
+export const meta = {
+  title: 'Linear representations & probes',
+  summary: 'The working hypothesis behind steering: a concept lives along a direction in activation space, and a dot product reads it out.',
+  goals: [
+    'State the linear representation hypothesis in one sentence',
+    'Compute a difference-of-means direction from two small sets of activations',
+    'Explain what a linear probe computes and how it decides',
+    'Explain why high probe accuracy does not prove the model uses that direction',
+  ],
+  notation: [
+    ['\\mathbf{h}^{(\\ell)} \\in \\mathbb{R}^{d}', 'h at layer ell', 'The activation vector at layer ℓ: a list of d numbers'],
+    ['\\mathcal{D}_{+},\\ \\mathcal{D}_{-}', 'D plus, D minus', 'Two sets of inputs that differ in one concept (e.g. positive vs negative)'],
+    ['\\boldsymbol{\\mu}_{+},\\ \\boldsymbol{\\mu}_{-}', 'mu plus, mu minus', 'The average activation of each set'],
+    ['\\mathbf{w}', 'w', 'A probe direction (weight vector)'],
+    ['\\hat{\\mathbf{w}} = \\mathbf{w}/\\|\\mathbf{w}\\|', 'w hat', 'The unit-length version of w'],
+    ['\\mathbf{h}\\cdot\\hat{\\mathbf{w}}', 'h dot w hat', 'The score: how far h goes along the direction'],
+    ['c', 'c', 'The cut-off: scores above c are labelled positive'],
+    ['\\sigma(\\mathbf{w}^\\top\\mathbf{h} + b)', 'sigma of w transpose h plus b', 'A logistic-regression probe: probability that the concept is present'],
+  ],
+}
+
+The logit lens read activations through the model's own output words. This lesson asks a broader question. **Where inside those activation vectors does a concept live?** Think of concepts like "positive sentiment", "this image contains a dog" or "I am winning this game".
+
+## The idea in one picture
+
+Imagine running 100 happy reviews and 100 sad reviews through a model and recording the activation vector at one layer for each. Plot them, and you often see two clouds that sit on opposite sides of some line. Somewhere in the space there is a **direction** that points from "sad" toward "happy".
+
+<Callout type="plain">
+A concept is an arrow inside the network. How much of that concept an input has is how far its activation reaches along the arrow.
+</Callout>
+
+That is the **linear representation hypothesis** ([Park et al., 2023](https://arxiv.org/abs/2311.03658)): many high-level concepts are encoded as directions in activation space. To read a concept you need one operation from linear algebra, the [scalar projection](#/learn/linear-algebra/projection). It is a [dot product](#/learn/linear-algebra/dot-product) with a unit vector, which tells you how far one vector reaches along another.
+
+<Breakdown
+  tex="\text{score}(\mathbf{h}) = \mathbf{h}\cdot\hat{\mathbf{w}}"
+  parts={[
+    ['\\mathbf{h}', 'the activation vector for one input, at some layer'],
+    ['\\hat{\\mathbf{w}}', 'the concept direction, scaled to length 1'],
+    ['\\cdot', 'the dot product: multiply matching entries and add them up'],
+    ['\\text{score}', 'one number: large means "lots of this concept", negative means "the opposite"'],
+  ]}
+/>
+
+<Callout type="note">
+It is a *hypothesis*, not a theorem. It holds remarkably often ([sentiment](https://arxiv.org/abs/2310.15154), [truthfulness](https://arxiv.org/abs/2310.06824), [refusal](https://arxiv.org/abs/2406.11717), language, many objects in images, [board states](https://arxiv.org/abs/2309.00941) in game-playing networks). But some features are known to be curved, for example days of the week arranged on a circle ([Engels et al., 2024](https://arxiv.org/abs/2405.14860)). Treat linearity as a strong default, not a law.
+</Callout>
+
+## Probing: finding the direction
+
+Collect two sets of inputs that differ in one concept, $\mathcal{D}_+$ and $\mathcal{D}_-$. For example:
+
+- happy vs sad reviews for a language model,
+- images with vs without a dog for a vision model,
+- game positions where the agent is winning vs losing for a chess network.
+
+Run them through the model and record the activation $\mathbf{h}^{(\ell)}$ at one layer for each input. Now you have two point clouds. A **linear probe** ([Alain & Bengio, 2016](https://arxiv.org/abs/1610.01644)) is a direction $\mathbf{w}$ plus a cut-off $c$: inputs whose score is above $c$ are labelled positive, the rest negative.
+
+<SteerViz mode="probe" />
+
+<Callout type="try">
+1. The figure starts with a poor direction. In the strip underneath, the blue and orange dots are mixed together, and accuracy is near 50%: the probe is guessing.
+2. Drag the tip of $\mathbf{w}$ around in a circle. Watch the strip: at some angles the colors pull apart and accuracy climbs.
+3. Press **Use difference of means**. The probe snaps to the direction from the orange cloud's center to the blue cloud's center, and the two colors separate cleanly.
+4. Turn on **Show class means** to see the two centers $\boldsymbol{\mu}_-$ and $\boldsymbol{\mu}_+$ and the arrow between them.
+</Callout>
+
+## Two ways to get the direction
+
+### Difference of means
+
+The simplest option, and often the best one for steering, is to subtract the average of one cloud from the average of the other:
+
+<Breakdown
+  tex="\mathbf{w} = \boldsymbol{\mu}_+ - \boldsymbol{\mu}_-, \qquad \boldsymbol{\mu}_+ = \frac{1}{|\mathcal{D}_+|}\sum_{x\in\mathcal{D}_+}\mathbf{h}^{(\ell)}(x)"
+  parts={[
+    ['\\boldsymbol{\\mu}_+', 'the average activation over all positive inputs (μ₋ is the same for the negative ones)'],
+    ['|\\mathcal{D}_+|', 'how many positive inputs there are'],
+    ['\\sum_{x\\in\\mathcal{D}_+}', 'add up over every input x in the positive set'],
+    ['\\mathbf{h}^{(\\ell)}(x)', 'the activation that input x produces at layer ℓ'],
+    ['\\mathbf{w}', 'the arrow from the negative center to the positive center'],
+  ]}
+/>
+
+**Worked example.** Suppose you have two positive activations, $(3, 1)$ and $(1, 1)$, and two negative ones, $(-1, 0)$ and $(-1, 2)$.
+
+$$
+\boldsymbol{\mu}_+ = \tfrac{1}{2}\big((3,1) + (1,1)\big) = (2, 1), \qquad \boldsymbol{\mu}_- = \tfrac{1}{2}\big((-1,0) + (-1,2)\big) = (-1, 1)
+$$
+
+$$
+\mathbf{w} = (2, 1) - (-1, 1) = (3, 0), \qquad \hat{\mathbf{w}} = (1, 0)
+$$
+
+So in this toy, the concept lives entirely along the first coordinate. A new activation $\mathbf{h} = (2, 5)$ scores $\mathbf{h}\cdot\hat{\mathbf{w}} = 2$, closer to the positive side.
+
+### Logistic regression
+
+The other common choice trains $\mathbf{w}$ and a bias $b$ to classify the two sets, by minimizing [cross-entropy](#/learn/probability/entropy-and-kl):
+
+<Breakdown
+  tex="P(\text{concept}\mid\mathbf{h}) = \sigma(\mathbf{w}^\top\mathbf{h} + b)"
+  parts={[
+    ['\\mathbf{w}^\\top\\mathbf{h}', 'the dot product w · h, written as a row times a column'],
+    ['b', 'a learned offset that shifts the cut-off'],
+    ['\\sigma', 'the sigmoid, which squashes any number into a probability between 0 and 1'],
+  ]}
+/>
+
+Logistic regression is optimized for *classification*. It can latch onto any direction that happens to separate the data, including ones the model never uses. The difference of means tends to follow the direction along which the activations actually vary between the two sets. That is why it is usually the better *steering* vector.
+
+<Callout type="warn">
+**A probe reading a concept does not mean the model uses it** ([Belinkov, 2021](https://arxiv.org/abs/2102.12452)). Activations have thousands of dimensions, so almost any two sets of inputs can be separated by *some* direction. To show the model *uses* a direction, you have to intervene: push along it and watch the behavior change. That is what the next two lessons do.
+</Callout>
+
+<Callout type="steer">
+In practice, researchers sweep probes over every layer and plot accuracy per layer. The layers where a concept first becomes linearly readable are good candidates for steering. The probe direction itself, usually the difference of means, becomes the steering vector in the next lesson.
+</Callout>
+
+## Check yourself
+
+<Question>
+Your two clusters have means $\boldsymbol{\mu}_+ = (2, 1)$ and $\boldsymbol{\mu}_- = (-1, 0)$. What is the difference-of-means direction, and what is its unit vector?
+
+<Answer>
+$\mathbf{w} = (2-(-1),\ 1-0) = (3, 1)$. Its length is $\|\mathbf{w}\| = \sqrt{3^2 + 1^2} = \sqrt{10} \approx 3.16$, so $\hat{\mathbf{w}} = (3, 1)/\sqrt{10} \approx (0.95, 0.32)$.
+</Answer>
+</Question>
+
+<Question>
+With $\hat{\mathbf{w}} = (0.6, 0.8)$, which activation expresses the concept more: $\mathbf{h}_1 = (1, 1)$ or $\mathbf{h}_2 = (2, -1)$?
+
+<Answer>
+$\mathbf{h}_1\cdot\hat{\mathbf{w}} = 0.6 + 0.8 = 1.4$ and $\mathbf{h}_2\cdot\hat{\mathbf{w}} = 1.2 - 0.8 = 0.4$. So $\mathbf{h}_1$ does, even though $\mathbf{h}_2$ is the longer vector. Only the part along the direction counts.
+</Answer>
+</Question>
+
+<Question>
+A probe gets 99% accuracy at detecting "this image contains a dog" at layer 12 of a vision model. Can you conclude the model uses that direction to recognize dogs?
+
+<Answer>
+No. Accuracy shows the information is *linearly decodable*, not that the model *reads* it. You need a causal test: add or remove the direction and check whether the output changes the way you predicted.
+</Answer>
+</Question>
+
+<Question>
+Why is $\mathbf{h}\cdot\hat{\mathbf{w}}$ a better "concept strength" than $\mathbf{h}\cdot\mathbf{w}$?
+
+<Answer>
+Using the unit vector removes the arbitrary length of $\mathbf{w}$. If you doubled $\mathbf{w}$, $\mathbf{h}\cdot\mathbf{w}$ would double too, even though the concept direction is the same. With $\hat{\mathbf{w}}$, the score is in the same units as $\mathbf{h}$ and can be compared across probes and layers.
+</Answer>
+</Question>

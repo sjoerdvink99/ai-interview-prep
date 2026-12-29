@@ -1,0 +1,130 @@
+import { CoachViz } from '../../viz/learning/CoachViz'
+import { CreditViz } from '../../viz/learning/CreditViz'
+
+export const meta = {
+  title: 'Team rewards',
+  summary: 'The team gets one score. To learn from it, each agent has to know what its own part was.',
+  goals: [
+    'Explain why one team score is a weak signal for a single agent',
+    'Compute how much one agent changed the team score',
+    'Describe training with a coach and running without one',
+    'Say when the credit for a single agent is misleading',
+  ],
+  notation: [
+    ['G', 'G', 'The score of the team'],
+    ['G_{-i}', 'G without i', 'The score the team would have had if agent i had done nothing'],
+    ['D_i = G - G_{-i}', 'D i equals G minus G without i', 'The own effect of agent i'],
+  ],
+  terms: [
+    ['Credit assignment', 'Finding out who caused a result.', 'Which player won the match?'],
+    ['Free rider', 'An agent that does nothing and still gets the reward.', 'A silent member of a group project'],
+    ['Own effect', 'The team score minus the score without this agent. Also called the difference reward.', '9 points'],
+    ['Central training', 'Agents learn with information about everyone, and later act on their own view.', 'A coach at practice'],
+  ],
+}
+
+Your team wins 5 to 0. You sat on the bench. Did you play well?
+
+The score says yes to everyone, and also to you. An agent that learns from this score learns that sitting on the bench wins matches.
+
+## The idea in plain words
+
+In a group project everyone gets the same grade. One student did the work and one did nothing. The grade tells neither of them what to do differently.
+
+Finding out who caused a result is called **credit assignment** ([Minsky, 1961](https://doi.org/10.1109/JRPROC.1961.287775)). A team score is a shared grade, so it is a weak signal.
+
+<CreditViz />
+
+<Callout type="try">
+
+1. Two robots push and the team scores 8. All four robots see +8, and the two resting ones learn that resting is great.
+2. Switch to own effect. The two that push see +9, and the resting ones see 0.
+3. Click robot 3 so that three push. All three now see −1, because the box would also move without any one of them.
+4. Let only one robot push. It sees −1 and learns that pushing alone is useless.
+
+</Callout>
+
+## Ask what would have happened
+
+The second signal compares two worlds. One is the real one. In the other, this agent did nothing and everyone else did the same as before. The difference is the **own effect** of the agent. [Wolpert and Tumer (2001)](https://doi.org/10.1142/S0219525901000188) proposed rewards of this kind.
+
+$$
+D_i = G - G_{-i}
+$$
+
+<Callout type="example">
+
+Robots 1 and 2 push. The box moves, which gives 10 points, and each push costs 1 point. The team score is $G = 10 - 2 = 8$.
+
+Without robot 1 the box stays, and robot 2 still spends 1 point. So $G_{-1} = -1$. The own effect of robot 1 is $8 - (-1) = 9$.
+
+Without robot 3 nothing changes, so its own effect is $8 - 8 = 0$.
+
+</Callout>
+
+This is the last step of the [Shapley value](#/learn/group-decisions/sharing-the-reward), in which one agent joins a team that is already there. It is cheaper to compute, and it has the same blind spot. In step 3 of the figure every robot sees −1, but if all three stop, the box stays.
+
+## A coach during practice
+
+Sometimes you cannot compute the other world. Then you can learn to estimate it.
+
+During practice, a coach stands next to the field and sees everybody. In the match, the players are on their own. Many methods for training agents work like this. It is called **central training with separate running**. [MADDPG](https://arxiv.org/abs/1706.02275) and [COMA](https://arxiv.org/abs/1705.08926) are two early examples from 2017.
+
+<CoachViz />
+
+The coach is itself a model. It learns to predict the team score from what all agents see and do. One well-known way is to split that prediction into one part per agent.
+
+- In [value decomposition networks](https://arxiv.org/abs/1706.05296) (2017), the parts simply add up to the team value.
+- In [QMIX](https://arxiv.org/abs/1803.11485) (2018), the parts may be combined in richer ways. If one part goes up, the team value never goes down.
+
+That last rule matters after training. Each agent can pick the action that is best for its own part, and together these are the best joint action in the eyes of the coach. Nobody has to ask it. If the coach predicts badly, the joint action can still be a poor one.
+
+<Callout type="research">
+
+The authors of value decomposition networks describe a **lazy agent**. One agent learns something useful first. The second one is then discouraged from trying, because its clumsy tries disturb the first and lower the team score. So it learns to do nothing.
+
+</Callout>
+
+## The same question for language models
+
+You rarely train a team of language models with rewards, but you do ask who caused a result. A report is wrong. Was it the search, the summary or the writer?
+
+The method is the same. Keep everything fixed, change one agent, and run it again. The lesson on [testing a team](#/learn/production/evaluating-agents) shows how.
+
+<Callout type="warn">
+
+**Paying agents for activity.** If you reward the number of messages or edits, you get messages and edits. Reward what the agent changed in the final result.
+
+</Callout>
+
+<Callout type="plain">
+
+One team score tells an agent little about its own part. Compare the result with a world in which the agent did nothing. During training a coach may see everything, as long as each agent can later act alone.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A team scores 40. Without agent A it would have scored 25. What is the own effect of A?
+
+<Answer>
+15 points, because $40 - 25 = 15$.
+</Answer>
+</Question>
+
+<Question>
+Three robots push a box that needs two. Each has an own effect of −1. Should all three stop?
+
+<Answer>
+No. Exactly one should stop. The own effect assumes that the others keep doing what they do, so it is only right for one change at a time.
+</Answer>
+</Question>
+
+<Question>
+Why may the coach see everything in training, when the agents cannot use the coach later?
+
+<Answer>
+The coach only shapes what the agents learn. What an agent finally uses is its own view, so it can act without the coach.
+</Answer>
+</Question>

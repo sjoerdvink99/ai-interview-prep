@@ -1,0 +1,167 @@
+import { SharedCauseViz } from '../../viz/reliability/SharedCauseViz'
+import { SwitchesViz } from '../../viz/reliability/SwitchesViz'
+import { YearStripViz } from '../../viz/reliability/YearStripViz'
+
+export const meta = {
+  title: 'Counting the nines',
+  summary: 'Availability is the share of time a service works. A chain of parts is weaker than its weakest part, and a spare helps only when it does not fail together with the first one.',
+  goals: [
+    'Turn a percentage such as 99.9% into hours of downtime per year',
+    'Work out how often a chain of parts works, and how often a pair of parts works',
+    'Explain why two spares that share one weakness are barely better than one part',
+    'Read an uptime promise and say what it leaves out',
+  ],
+  terms: [
+    ['Availability', 'The share of time that something works.', '99.9% of a year'],
+    ['Downtime', 'The time that it does not work.', '8.8 hours per year at 99.9%'],
+    ['Nines', 'A short way to say how high availability is, by counting the nines in the percentage.', 'Three nines is 99.9%'],
+    ['In series', 'Parts in a row, where every part must work.', 'The links of a chain'],
+    ['In parallel', 'Parts side by side, where one working part is enough.', 'Two engines on a plane'],
+    ['Independent failures', 'One part breaking does not make it more likely that the other breaks.', 'Two generators with their own tanks in their own rooms'],
+    ['Shared cause', 'One event that breaks several parts at once.', 'A flood in the room where both generators stand'],
+    ['Service-level agreement (SLA)', 'A contract that promises an availability and says what you get back if it is missed.', 'A 10% refund below 99.99%'],
+  ],
+  notation: [
+    ['A', 'A', 'Availability of one part, a number between 0 and 1'],
+    ['A_{\\text{row}} = A_1 \\times A_2', 'A row equals A one times A two', 'Two parts in a row, both must work'],
+    ['A_{\\text{pair}} = 1 - (1 - A)^2', 'A pair equals one minus, one minus A, squared', 'Two equal parts side by side, one is enough'],
+  ],
+}
+
+A provider promises that your service works 99.9% of the time. That sounds close to perfect. It also allows the service to be gone for a whole working day every year.
+
+## The idea in plain words
+
+Think of a shop that is meant to be open all day and all night. **Availability** is the share of time that the door is really open. **Downtime** is the time that it is shut.
+
+People in this field count the **nines** in the percentage. Two nines is 99%. Three nines is 99.9%. Each extra nine cuts the downtime to a tenth.
+
+<YearStripViz />
+
+<Callout type="try">
+
+1. Start at 99%. The rose block covers 3.7 days.
+2. Go to 99.9%. The block shrinks to 8.8 hours, about a third of one square.
+3. Go to 99.99%. The year looks perfect, but the bar for one hour is almost full. That is 53 minutes.
+4. Go to 99.999%. About 5 minutes are left for the whole year. A person cannot even drive to the site in that time, so repairs must happen by themselves.
+
+</Callout>
+
+## Parts in a row, parts side by side
+
+Power passes through many parts before it reaches a server. How the parts are joined matters as much as how good they are.
+
+Parts are **in series** when they stand in a row and every one must work. A chain is like that. If one link breaks, the chain is broken.
+
+Parts are **in parallel** when they stand side by side and one is enough. A plane with two engines is like that.
+
+<SwitchesViz />
+
+<Callout type="try">
+
+1. Three parts in a row, each working 99% of the time, work together only 97.03% of the time. That is 10.8 days of downtime per year.
+2. Click any part to break it. The server goes off.
+3. Repair it and switch to side by side. Downtime falls to about 31.5 seconds per year.
+4. Break two of the three. The server stays on.
+
+</Callout>
+
+For a row, you multiply the availabilities. The result is always lower than the weakest part. For a pair side by side, you ask how often both are broken at the same moment:
+
+$$
+A_{\text{pair}} = 1 - (1 - A)^2
+$$
+
+Here $A$ is the availability of one part and $1 - A$ is the share of time it is broken. A part that works 99% of the time is broken 1% of the time. Two of them are broken together 1% of 1% of the time, which is 0.01%.
+
+<Callout type="example">
+
+A power path has three parts in a row. The numbers are invented for the example.
+
+- A transformer that works 99.99% of the time.
+- A battery system that works 99.9%.
+- A distribution cabinet that works 99.99%.
+
+Multiplied, the path works 99.88% of the time. That is **10.5 hours** of downtime per year.
+
+Now put a second battery system next to the first. The pair works 99.9999% of the time. The whole path comes to 99.98%, or **1.8 hours** per year.
+
+One spare in the right place removed more than 80% of the downtime. A spare transformer would have saved less than one hour.
+
+</Callout>
+
+## The catch is in the word "independent"
+
+The sum for a pair assumes **independent failures**. That means one part breaking tells you nothing about the other.
+
+Real parts often share something. Both generators drink from one fuel tank. Both cables run through one trench. Both machines have the same software bug. An event that breaks both at once is a **shared cause**.
+
+<SharedCauseViz />
+
+<Callout type="try">
+
+1. Set the slider to 0%. Both generators are down together for 52.6 minutes per year, only by bad luck.
+2. Set it to 5%. The total jumps to 5.2 hours.
+3. Set it to 10%. The total is 9.5 hours, and almost all of it is rose. Buying a third generator for the same tank would hardly help.
+
+</Callout>
+
+So the useful question about a spare is what it shares with the first one. The [next lesson](#/learn/reliability/redundancy-and-tiers) shows how buildings pull the two apart.
+
+## What a promise of nines means
+
+A **service-level agreement** (SLA) is a contract. It names an availability and says what you get back if the provider misses it. You usually get credit on your next bill, and it does not cover the business you lost.
+
+<Callout type="field">
+
+[Amazon's agreement for its cloud servers](https://aws.amazon.com/compute/sla/), read in December 2026, promises 99.5% per month for one server. It promises 99.99% when you run servers in two or more separate zones. The higher number needs a spare that shares little with the first.
+
+One bad day is enough to miss it. In March 2025 a Google Cloud zone in Ohio lost grid power, and the batteries that should have filled the gap failed. [Google's report](https://status.cloud.google.com/incidents/N3Dw7nbJ7rk7qwrtwh7X) counts 6 hours and 10 minutes of trouble. Even with a perfect rest of the year, that is 99.93%.
+
+</Callout>
+
+<Callout type="warn">
+
+**Reading the percentage and stopping there.** One outage of 8.8 hours and 526 outages of one minute both give 99.9%. For a video site the short ones are harmless. For a training job that must restart each time, they are far worse. Always ask how long and how often. The [lesson on failures at scale](#/learn/datacenters/failures-at-scale) shows what restarts cost.
+
+</Callout>
+
+<Callout type="plain">
+
+Each extra nine cuts downtime to a tenth. Parts in a row make a system weaker, and parts side by side make it stronger. A spare only counts if the same event cannot break both.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A service has an availability of 99.95%. How many hours per year may it be down?
+
+<Answer>
+About 4.4 hours. It is down 0.05% of the time, and 0.0005 × 8,760 hours ≈ 4.4.
+</Answer>
+</Question>
+
+<Question>
+Five parts stand in a row and each works 99.9% of the time. What is the availability of the row?
+
+<Answer>
+About 99.5%. Multiply 0.999 by itself five times. The downtime is close to five times that of one part, or about 44 hours per year.
+</Answer>
+</Question>
+
+<Question>
+A site has two network cables from two companies. Both run under the same road. Are they independent?
+
+<Answer>
+No. One digger can cut both. The road is a shared cause. A second cable that enters from the other side of the building would be a real spare.
+</Answer>
+</Question>
+
+<Question>
+Two generators each work 99% of the time, and nothing is shared. How often do both fail together?
+
+<Answer>
+0.01% of the time, because 1% of 1% is 0.01%. That is about 53 minutes per year.
+</Answer>
+</Question>

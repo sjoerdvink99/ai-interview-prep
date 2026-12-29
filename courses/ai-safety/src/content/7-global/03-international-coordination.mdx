@@ -1,0 +1,108 @@
+import { RaceGameViz } from '../../viz/global/RaceGameViz'
+
+export const meta = {
+  title: 'International coordination',
+  summary:
+    'How countries try to govern AI together: shared principles (OECD, G7), the first binding treaty (Council of Europe), the summit series from Bletchley to New Delhi and its shift in emphasis, the network of AI safety and security institutes, the UN’s new scientific panel and dialogue, and the International AI Safety Report. Why coordination is hard, shown as a race game where verification changes the outcome.',
+  goals: [
+    'Distinguish soft-law principles, a binding treaty and summit commitments, with one example of each',
+    'Trace the summit series from Bletchley (2023) to New Delhi (2026) and explain its shift in emphasis',
+    'Describe the institutions created since 2023: the institute network, the International AI Safety Report and the UN panel and dialogue',
+    'Use a simple race game to explain why coordination is hard and how verification helps',
+  ],
+  terms: [
+    ['Soft law', 'Non-binding principles, declarations and codes that states or companies sign up to without legal penalties', 'The OECD AI Principles (2019)'],
+    ['Framework convention', 'A treaty that sets general obligations, leaving details to national law or later agreements', 'The Council of Europe AI convention (2024)'],
+    ['Frontier AI Safety Commitments', 'Voluntary pledges by 16 companies at the 2024 Seoul summit to publish safety frameworks with risk thresholds', 'A developer’s published if-then policy'],
+    ['Race to the bottom', 'Competitors cutting safety effort because each fears falling behind, leaving all worse off', 'Shipping before evaluations finish because a rival might'],
+    ['Nash equilibrium', 'A choice for each player where no one gains by changing only their own choice', 'Both race, although both would prefer that neither did'],
+    ['Verification', 'Ways to check that others keep an agreement, without having to trust them', 'Inspections, compute monitoring, chip tracking'],
+  ],
+}
+
+AI is built in a handful of countries and used in all of them. Some of the risks in this course, such as biological misuse, cyberattacks or loss of control, would not stop at borders, and a country that regulates alone may simply move development elsewhere. So governments have tried to coordinate. As of late 2026 there is a **thick layer of shared principles, a growing set of joint institutions, and very little binding law**.
+
+## The idea in plain words
+
+Picture several fishing fleets on one lake. Each fleet does best by catching as much as it can, but if all do, the lake is emptied. They can agree on limits, but only if each can check that the others keep them. International AI governance faces both halves of that problem: the **incentive to race** and the difficulty of **verifying** what others are doing. Most of what exists today builds trust and shared understanding first, because binding limits need both.
+
+## Principles and a treaty
+
+- [**OECD AI Principles (2019, updated 2024).**](https://legalinstruments.oecd.org/en/instruments/OECD-LEGAL-0449) The first intergovernmental AI principles: human rights, transparency, robustness, accountability. Their definition of an AI system shaped the [EU AI Act’s](#/learn/eu/how-the-act-works).
+- **G7 Hiroshima Process (2023).** Guiding principles and a voluntary [**code of conduct**](https://www.soumu.go.jp/hiroshimaaiprocess/pdf/document05_en.pdf) for organisations developing advanced AI, with an OECD-run [reporting framework](https://oecd.ai/en/transparency/overview) since 2025 where companies describe how they follow it.
+- [**Council of Europe Framework Convention on AI (opened for signature September 2024).**](https://www.coe.int/en/web/artificial-intelligence/the-framework-convention-on-artificial-intelligence) The first **binding** international treaty on AI, covering human rights, democracy and the rule of law across the AI lifecycle. Signatories include the US, the UK and the EU. It sets broad obligations that each state implements in its own law, mostly for public authorities, and it binds a state only once that state ratifies it and the treaty is in force. By December 2026 the EU, Bosnia and Herzegovina and Albania had ratified, short of the five ratifications it needs.
+
+## The summit series
+
+| summit | date | main outcome |
+| --- | --- | --- |
+| **Bletchley Park**, UK | Nov 2023 | 28 countries and the EU, including the US and China, sign [a declaration](https://www.gov.uk/government/publications/ai-safety-summit-2023-the-bletchley-declaration/the-bletchley-declaration-by-countries-attending-the-ai-safety-summit-1-2-november-2023) on frontier AI risks; the UK and US announce AI safety institutes; a shared scientific report is commissioned |
+| **Seoul**, South Korea (with the UK) | May 2024 | [**Frontier AI Safety Commitments**](https://www.gov.uk/government/publications/frontier-ai-safety-commitments-ai-seoul-summit-2024/frontier-ai-safety-commitments-ai-seoul-summit-2024): 16 companies pledge to publish [safety frameworks](#/learn/frameworks/frontier-safety-frameworks) with thresholds for intolerable risk; agreement to build a network of safety institutes |
+| **Paris** AI Action Summit, France (with India) | Feb 2025 | [a declaration on inclusive and sustainable AI](https://www.elysee.fr/en/emmanuel-macron/2025/02/11/statement-on-inclusive-and-sustainable-artificial-intelligence-for-people-and-the-planet) focused on adoption, public-interest AI and energy; the US and UK do not sign it |
+| **New Delhi** AI Impact Summit, India | Feb 2026 | [a non-binding declaration](https://www.mea.gov.in/bilateral-documents.htm?dtl/40809) on inclusive AI and development, endorsed by 92 countries and organisations, including the US and China |
+
+The **emphasis shifted** from frontier safety towards adoption, investment and inclusion. Several reasons are usually given. Hosts set the agenda, and France and India prioritised access, development and the economic benefits of AI for more countries. Participation widened, bringing in governments for whom present-day access matters more than frontier risk. The US government changed its approach in 2025 and argued at Paris that excessive regulation could hold back the technology. And technical safety work moved partly into the institutes and the scientific report, which continue between summits.
+
+Supporters of the shift say it made the series relevant to most of the world and kept the US and China at the table in New Delhi. Critics say the commitments became vaguer just as models became more capable. Both readings fit the record.
+
+## Institutions that persist between summits
+
+- **The institute network.** Launched in November 2024 to connect government AI safety institutes, it was [renamed in December 2025](https://www.gov.uk/government/news/efforts-to-share-best-practices-on-ai-measurement-and-evaluations-driven-forward-through-the-international-network-for-advanced-ai-measurement-evalua) the **International Network for Advanced AI Measurement, Evaluation and Science**, with the UK AI Security Institute as coordinator. Members run joint testing exercises and work on shared evaluation methods.
+- **The International AI Safety Report.** Commissioned at Bletchley and chaired by Yoshua Bengio, written by around 100 experts and backed by about 30 countries and international organisations: [first full report](https://arxiv.org/abs/2501.17805) January 2025, [second](https://arxiv.org/abs/2602.21012) February 2026. Like the IPCC for climate, it summarises evidence without making policy recommendations.
+- **The UN track.** In August 2025 the UN General Assembly [created](https://www.un.org/pga/wp-content/uploads/sites/110/2025/12/A_RES_79_325-EN.pdf) an **Independent International Scientific Panel on AI** (40 members, appointed February 2026) and a **Global Dialogue on AI Governance**, whose first session met in Geneva in July 2026; the next is planned for New York in May 2027. These give every UN member a seat, at the cost of slower, consensus-based outputs.
+- **Bilateral steps.** In November 2024 the US and Chinese presidents [agreed](https://bidenwhitehouse.archives.gov/briefing-room/statements-releases/2024/11/16/readout-of-president-joe-bidens-meeting-with-president-xi-jinping-of-the-peoples-republic-of-china-3) that humans, not AI, should keep control over decisions to use nuclear weapons: narrow, but one of few concrete US–China statements on AI risk.
+
+Proposals for something stronger, such as an **“IAEA for AI”** that would inspect and license the largest training runs, were made by [lab leaders](https://openai.com/index/governance-of-superintelligence/) and by the [UN Secretary-General](https://www.un.org/sg/en/content/sg/speeches/2023-07-18/secretary-generals-remarks-the-security-council-artificial-intelligence) in 2023. None has been negotiated. The model shows what would be needed: something measurable to inspect (for nuclear, fissile material; for AI, perhaps [compute](#/learn/global/compute-and-export-controls)), and states willing to accept inspection.
+
+## See it
+
+<RaceGameViz />
+
+<Callout type="try">
+1. With the defaults ($g = 3$, $r = 1.5$, $v = 0$) both sides race and end up at $-3$ each, though both careful would give $0$. This is a prisoner’s dilemma: individually rational, jointly worse. [Armstrong, Bostrom and Shulman (2016)](https://doi.org/10.1007/s00146-015-0590-y) study a richer model of such a race.
+2. Raise the shared risk $r$ above $g$. Now racing does not pay even alone. Shared understanding of risk, which the International AI Safety Report aims to build, can change the game by itself.
+3. Return to $r = 1.5$ and raise verification $v$. Past $v = 0.5$ the equilibrium flips to both careful. Verification works by taking away the gain from cheating, not by trusting the other side.
+4. Set $r = 0$. Only perfect verification stops the race. If nobody believes racing is risky, monitoring has to do all the work.
+</Callout>
+
+<Callout type="plain">
+Countries coordinate on AI mostly through non-binding principles (OECD, G7), one human-rights treaty (Council of Europe), and summits that began with frontier safety at Bletchley and moved towards adoption and inclusion by Paris and New Delhi. Lasting institutions include a network of government testing institutes, an international scientific report and new UN bodies. Binding limits are hard because each side gains from racing, and agreements need ways to check that others keep them.
+</Callout>
+
+<Callout type="debate">
+Should frontier AI have an international agency with inspection powers? **For:** the worst risks are global, national rules can be dodged by moving elsewhere, and nuclear arms control shows inspection can work between rivals. **Against:** AI is dual-use and spread across ordinary products, so it is much harder to inspect than fissile material; leading countries see it as central to their economy and security and will not accept limits; and an agency could lock in today’s leaders. A middle position: build the pieces now (shared evaluations, compute reporting, scientific consensus) so an agreement is possible if the evidence calls for one.
+</Callout>
+
+## Check yourself
+
+<Question>
+Which of these can become binding on the states that ratify it: the OECD AI Principles, the Bletchley Declaration, the Council of Europe Framework Convention, the Seoul Frontier AI Safety Commitments?
+
+<Answer>
+Only the Council of Europe Framework Convention, which is a treaty. The OECD Principles and the Bletchley Declaration are political statements, and the Seoul commitments are voluntary pledges by companies.
+</Answer>
+</Question>
+
+<Question>
+In the race game, show that racing is a dominant strategy when $g(1-v) > r$.
+
+<Answer>
+If the other side is careful: racing gives $g(1-v) - r$, being careful gives $0$, so race if $g(1-v) > r$. If the other side races: racing gives $-2r$, being careful gives $-g(1-v) - r$, so race if $g(1-v) > r$. The same condition holds either way, so racing is dominant, and both end at $-2r$, worse than $0$.
+</Answer>
+</Question>
+
+<Question>
+Give two explanations for why the summit series moved from frontier safety towards adoption and inclusion.
+
+<Answer>
+Any two of: hosts set the agenda, and France and India prioritised access and development; wider participation brought countries for whom present-day benefits matter more than frontier risk; the US government’s 2025 change of approach towards innovation and against heavy regulation; and technical safety work moved into standing institutions (the institute network, the International AI Safety Report) that continue between summits.
+</Answer>
+</Question>
+
+<Question>
+Why is verification harder for AI than for nuclear weapons, and what might be verified instead?
+
+<Answer>
+A model is software: it can be copied, run anywhere and used for both beneficial and harmful purposes, and capabilities cannot be read off from the outside. Nuclear weapons need rare, physically detectable material. The closest AI equivalent is large-scale compute: data centres and advanced chips are visible, countable and made by few suppliers, so proposals focus on reporting and tracking training runs and chips.
+</Answer>
+</Question>

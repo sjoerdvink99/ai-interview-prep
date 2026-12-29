@@ -1,0 +1,110 @@
+import { StrategyViz } from '../../viz/research/StrategyViz'
+
+export const meta = {
+  title: 'Evaluating a system you built',
+  summary: 'A user study is one way to show that a system is worth something, and often not the best one.',
+  goals: [
+    'Explain why a usability test can be the wrong tool',
+    'Name four ways to evaluate a system',
+    'Match the evaluation to the claim',
+    'Say why a good model alone may be a poor partner',
+  ],
+  terms: [
+    ['Usability test', 'You watch people do tasks to find problems.', 'Five people try to book a ticket'],
+    ['Demonstration', 'Showing what can be made with the system.', 'A gallery of ten examples'],
+    ['Heuristics', 'A list of accepted principles to check against.', '"Can you undo it?"'],
+    ['Baseline', 'What you compare with.', 'The tool people use now'],
+  ],
+  papers: ['greenberg-2008', 'olsen-2007', 'ledo-2018', 'lee-halie'],
+}
+
+Imagine a usability test of the first car. "Users found the crank hard to turn. Three of five preferred the horse." Everything in the report is true. And it misses the point.
+
+## The idea in plain words
+
+An early version of a new idea is always clumsy. If you compare it with something that has been polished for thirty years, it loses. A test can tell you that the crank is hard to turn. It cannot tell you that cars will change the world.
+
+[Greenberg and Buxton (2008)](https://doi.org/10.1145/1357054.1357074) say this in a paper with the title "Usability evaluation considered harmful (some of the time)". A test at the wrong moment can kill a good idea, or give a weak idea a nice number.
+
+## Why complex systems are special
+
+[Olsen (2007)](https://doi.org/10.1145/1294211.1294256) adds a practical problem. A usual test needs people who can use the thing, a task that everyone does in the same way, and a small amount of time. A new kind of system breaks all three. Nobody is an expert in it yet. People use it in different ways. The value may show only after weeks.
+
+He suggests other questions. Is it a problem that matters? For whom? Can people now do something they could not do before? How much effort does it save? Can parts be combined?
+
+## Four ways
+
+[Ledo et al. (2018)](https://doi.org/10.1145/3173574.3173610) read 68 papers on toolkits, which are systems for building other things. They found four ways in which authors showed the value.
+
+<StrategyViz />
+
+<Callout type="try">
+
+1. Start with the claim on the left, and only then read the method. This is the right order for a paper as well.
+2. Look at the weak point of each one. No strategy covers everything, so strong papers often combine two.
+3. Take a system you know. What does it claim, and does its evaluation fit?
+
+</Callout>
+
+## Systems with AI in them
+
+With AI you have one more trap. You can test the *model* and think that you tested the *system*.
+
+[Lee et al. (2023)](https://arxiv.org/abs/2212.09746) compared four language models in five tasks, from dialogue to writing. They measured the models alone and with people. The order was not always the same. In some cases a model that did worse alone was the better one to work with. People need fluent help at the right moment, and a benchmark does not measure that.
+
+So keep three things apart. Does the model work? Can people use the system? Do the two together get a better result?
+
+<Callout type="example">
+
+You built a tool in which researchers and an AI write a plan together.
+
+- **Demonstration.** Three plans from different fields, with every step shown.
+- **Usage.** Six researchers use it on their own project for two weeks. You collect what they changed and what they ignored.
+- **Benchmark.** How often the AI writes a valid plan, in 200 tries.
+- **Not needed.** A test of whether they click faster than in a text editor. You never claimed that.
+
+</Callout>
+
+<Callout type="warn">
+
+**Adding a study with 12 people because reviewers expect one.** If it asks whether they liked the tool, they will say yes, since you built it and you are in the room. It costs a month and supports nothing. Choose the evidence that fits your claim, and explain why.
+
+</Callout>
+
+<Callout type="research">
+
+For systems built around a [shared representation](#/learn/language-models/shared-representations), a good set is a gallery that shows what the language can express, a benchmark of how often the AI writes valid descriptions, and a study of whether people notice wrong ones.
+
+</Callout>
+
+<Callout type="plain">
+
+Write down what you claim, and then choose the evidence. Show, let people use it, measure, or check against principles. Do not test clicks when the claim is about new possibilities.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can a usability test harm a new idea?
+
+<Answer>
+Early versions are rough and unfamiliar. The test shows these problems and does not show what the idea could become.
+</Answer>
+</Question>
+
+<Question>
+You claim that your tool lets beginners make things that were impossible for them. What evidence fits?
+
+<Answer>
+Beginners making such things with it. A set of examples made by you shows the range, but not that beginners can do it.
+</Answer>
+</Question>
+
+<Question>
+Model A beats model B on a benchmark. Can you assume that it makes the better assistant?
+
+<Answer>
+No. Studies found cases in which the order changed when people worked with the models. Test it with people.
+</Answer>
+</Question>

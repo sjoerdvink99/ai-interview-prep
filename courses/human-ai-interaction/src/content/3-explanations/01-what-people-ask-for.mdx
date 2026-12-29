@@ -1,0 +1,121 @@
+import { ContrastViz } from '../../viz/explanations/ContrastViz'
+
+export const meta = {
+  title: 'What people want when they ask why',
+  summary: 'People do not want all the causes. They want to know why this happened and not the thing they expected.',
+  goals: [
+    'Explain what a contrastive explanation is',
+    'Name four things Miller learned from the social sciences',
+    'Turn a user question into a type of explanation',
+    'Say why a complete explanation is often a bad one',
+  ],
+  terms: [
+    ['Contrastive explanation', 'An answer to "why this and not that?"', 'It is a fly and not a bee, because it has two wings'],
+    ['Foil', 'The thing you expected and did not get.', 'The bee'],
+    ['Selected', 'Only the few causes that matter to this person.', '"The train was late" and not the history of trains'],
+  ],
+  papers: ['miller-2019', 'liao-2020', 'lim-2009'],
+}
+
+A child asks why the sky is dark. You could explain the rotation of the earth. But it is four in the afternoon, and the child has never seen a storm. The real question is why the sky is dark *now* and not blue as usual.
+
+## The idea in plain words
+
+When people ask "why?", there is almost always a second half that they do not say. Why this, *and not what I expected*? The expected thing is called the **foil**. A good explanation talks about the difference between the two and leaves out the rest.
+
+[Miller (2019)](https://arxiv.org/abs/1706.07269) read more than 250 papers from philosophy and psychology about how people explain things to each other. He then compared this with what AI researchers were building. The two had little to do with each other. Many AI explanations were made by experts for experts, based on what they themselves found good.
+
+## See it
+
+<ContrastViz />
+
+<Callout type="try">
+
+1. The system says fly, and you expected a bee. Two features explain the difference. The other three do not matter to you.
+2. Change the expected animal to **beetle**. The system and the picture are the same, and now the explanation is one feature long.
+3. Set both to the same animal. There is nothing to explain, because you are not surprised.
+
+</Callout>
+
+The answer of the system never changed in step 2. Only your question did. So there is no single best explanation of an answer.
+
+## Four findings
+
+Miller sums up the research in four points.
+
+- **Explanations are contrastive.** People ask why this and not that.
+- **They are selected.** People want one or two causes, chosen for them, and not the full list.
+- **Probabilities matter less than causes.** "Most insects with these features are flies" is less satisfying than "it has two wings".
+- **They are social.** An explanation is part of a conversation. What you say depends on what the other person already knows.
+
+## The questions people really ask
+
+[Liao, Gruen and Miller (2020)](https://arxiv.org/abs/2001.02478) made a list of questions that people might ask about an AI, based on earlier research. They discussed it with 20 designers who work on AI products and added what was missing. The result is a **question bank**. Some of its groups are in this table.
+
+| Question | What helps |
+| --- | --- |
+| How does it work in general? | The main rules |
+| Why this answer? | The few features that mattered most |
+| Why not that answer? | The difference from the expected answer |
+| What should change to get another answer? | The smallest change that is enough |
+| How good is it? | Accuracy, and where it fails |
+| What was it trained on? | A description of the data |
+
+You can use the bank as a tool. Ask users what they would like to know, find the group, and only then choose a technique.
+
+[Lim, Dey and Avrahami (2009)](https://doi.org/10.1145/1518701.1519023) tested some of these. More than 200 people used a system that explained itself in different ways. Explaining *why* led to better understanding and more trust than explaining *why not*.
+
+<Callout type="example">
+
+A streaming service suggests a horror film to someone who never watches horror.
+
+- **Complete.** "Based on 214 signals, including time of day, device and similar users."
+- **Contrastive.** "You usually get comedies. This is here because your profile was used to watch two horror films last night."
+
+The second one is shorter, answers the real question, and shows what to do. Make a second profile.
+
+</Callout>
+
+<Callout type="warn">
+
+**Giving more detail to be more honest.** Fifty features on a screen are honest, and nobody reads them. Give the two that matter for this question and let people ask for more.
+
+</Callout>
+
+<Callout type="research">
+
+If you study explanations, write down the question that each one answers. Papers often compare explanations that answer different questions and conclude that one is better. Also check what people expected, because without a surprise there may be no question at all.
+
+</Callout>
+
+<Callout type="plain">
+
+People ask why this and not that. They want a few causes chosen for them, in a conversation. Find out what they expected before you explain.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+"Why did you give me a B?" What is the likely foil?
+
+<Answer>
+An A, or the grade the student expected. A good answer says what was missing for the A.
+</Answer>
+</Question>
+
+<Question>
+Why can the same AI answer need two different explanations?
+
+<Answer>
+Two people can expect different things. The explanation covers the difference from what each one expected.
+</Answer>
+</Question>
+
+<Question>
+A tool shows the weights of 40 features after each decision. Which of Miller's findings does it ignore?
+
+<Answer>
+That explanations are selected. People want the few causes that matter, and they cannot pick them out of 40.
+</Answer>
+</Question>

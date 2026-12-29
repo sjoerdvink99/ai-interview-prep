@@ -1,0 +1,113 @@
+import { OverlapViz } from '../../viz/tasks/OverlapViz'
+
+export const meta = {
+  title: 'Writing your own training data',
+  summary: 'From 175 examples written by people, a model made 52,000 new ones. The filter that removes copies matters as much as the writing.',
+  goals: [
+    'Describe the four steps of Self-Instruct',
+    'Explain why near copies must be removed',
+    'Explain how SPIN learns from its own weak answers',
+    'Say what limits both methods',
+  ],
+  terms: [
+    ['Seed', 'An example written by people that starts the process.', '175 instructions'],
+    ['Synthetic data', 'Data made by a model.', '52,000 instructions from GPT-3'],
+    ['ROUGE-L', 'A number for how much two texts overlap, from the longest series of words they share in order.', '1 means the same text'],
+  ],
+  papers: ['wang-2022', 'chen-2024'],
+}
+
+The loops in the last module needed a pile of problems. People wrote those problems, and at some point the pile is used up. Who writes the next one?
+
+## The idea in plain words
+
+Ask a class of children for ideas for games, and you get "tag", "tag in the water" and "tag with a ball". To get real variety, you need two things. Show them very different examples first, and throw out ideas that are too close to one you already have.
+
+A model that invents its own exercises needs the same two things. The examples from people are called **seeds**, and what the model makes from them is **synthetic data**.
+
+## Self-Instruct
+
+[Wang et al. (2022)](https://arxiv.org/abs/2212.10560) started with 175 seeds. Their loop has four steps.
+
+1. Show the model eight tasks from the pool and ask for new ones.
+2. Let the model write an example with an input and an answer for each.
+3. Remove bad ones and near copies.
+4. Add the rest to the pool, and start again.
+
+In the end, they had 52,000 instructions. GPT-3 trained on them did 33 points better on a set of new tasks. It came within 5 points of the version that OpenAI had trained with data from people.
+
+Near copies are found with a simple measure called **ROUGE-L**. It looks for the longest series of words that two texts share in the same order. A new task is dropped when it reaches 0.7 with any task in the pool.
+
+<OverlapViz />
+
+<Callout type="try">
+
+1. With the limit at 0.70, three proposals stay. The poem about the moon is dropped, although it is a different poem.
+2. Raise the limit to 1.00. Now everything stays, and the pool fills with poems.
+3. Lower it to 0.15. Everything is dropped. A strict filter also throws out good ideas.
+
+</Callout>
+
+<Callout type="example">
+
+Compare "Write a poem about the sea" with "Write a short poem about the sea" from the pool.
+
+- They share the six words *write a poem about the sea* in the same order.
+- The new one has 6 words, all shared, which is $6/6 = 1$. The old one has 7, of which 6 are shared, which is $6/7 = 0.86$.
+- The usual average of the two is $\frac{2 \times 1 \times 0.86}{1 + 0.86} = 0.92$.
+
+This is above 0.7, so the proposal is dropped.
+
+</Callout>
+
+## Learning from your own weak answers
+
+[Chen et al. (2024)](https://arxiv.org/abs/2401.01335) had a small set of good answers from people and wanted more from it. In their method SPIN, the model answers the same questions. Then it learns to prefer the human answer over its own. The better version answers again, and so on.
+
+It is a game against an earlier self. The older version provides the bad examples. It ends when the model can no longer tell its own answers from the human ones.
+
+That is also its limit. SPIN can reach the level of the human examples, and it cannot go beyond them.
+
+<Callout type="warn">
+
+**Counting instead of looking.** 52,000 examples sounds like a lot. If a third of them are variations of one idea, you have fewer. The authors checked 200 of their examples and found problems in 46% of them. Always read a sample of the data a model makes.
+
+</Callout>
+
+<Callout type="research">
+
+Word overlap is a crude measure. "Add 3 and 5" and "What is the sum of 8 and 2" share few words and are the same task. A better filter would compare what a task asks for. That needs a description of tasks with parts such as the skill, the topic and the form of the answer.
+
+</Callout>
+
+<Callout type="plain">
+
+A model can turn a few examples into many. Start with varied seeds, remove near copies and check a sample by hand. Copying human answers has a limit, and that limit is the humans.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does Self-Instruct mix different examples from the pool into each prompt?
+
+<Answer>
+The model writes tasks that look like the ones it sees. Different examples lead to different new tasks.
+</Answer>
+</Question>
+
+<Question>
+When does SPIN stop getting better?
+
+<Answer>
+When the model writes answers that it cannot tell from the human ones. Then there is no difference left to learn from.
+</Answer>
+</Question>
+
+<Question>
+"Name three rivers in Peru" and "List 3 Peruvian rivers" have a low ROUGE-L score. What does that show?
+
+<Answer>
+The filter compares words, not meaning. These are the same task, and both would stay in the pool.
+</Answer>
+</Question>

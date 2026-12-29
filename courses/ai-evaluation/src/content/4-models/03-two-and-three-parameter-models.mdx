@@ -1,0 +1,151 @@
+import { ItemCurvesViz } from '../../viz/models/ItemCurvesViz'
+
+export const meta = {
+  title: 'Two and three parameter models',
+  summary:
+    'Some questions separate strong from weak better than others, and some can be guessed. Two extra numbers per question capture that.',
+  goals: [
+    'Read discrimination and guessing from a curve',
+    'Compute a chance with the 2PL and the 3PL model',
+    'Explain why right answers no longer count equally',
+    'Choose between Rasch, 2PL and 3PL',
+  ],
+  terms: [
+    [
+      'Discrimination',
+      'How sharply a question separates models just above its difficulty from models just below.',
+      'A value of 3 is sharp and 0.3 is nearly useless',
+    ],
+    ['Guessing', 'The chance of a right answer for a model with no skill at all.', 'About 0.25 with four options'],
+    ['2PL', 'The two-parameter logistic model, with difficulty and discrimination.', 'Rasch is a 2PL with every discrimination set to 1'],
+    ['3PL', 'The three-parameter logistic model, which adds guessing.', 'Useful for multiple choice'],
+  ],
+}
+
+The Rasch model treats every question as equally good. Yet you have seen questions that anyone can guess, and questions so vague that even a strong model gets them wrong half of the time.
+
+## The idea in plain words
+
+Think of a question as a door that should let strong models through and stop weak ones.
+
+- A good door checks carefully. Slightly too weak and you stay outside. This question has high **discrimination**.
+- A sloppy door lets people through almost at random. This question has low discrimination.
+- Some doors have a hole in the wall. A few people get in without passing the check at all. That is **guessing**.
+
+The Rasch model knows only how strict the door is. The next two models also describe how well it checks, and how big the hole is. They go back to the statistician [Allan Birnbaum](https://doi.org/10.1016/0022-2496%2869%2990005-4).
+
+## See it
+
+<ItemCurvesViz />
+
+<Callout type="try">
+
+1. Start with discrimination 1 and guessing 0. The weak model has a 12% chance and the strong model 88%.
+2. Raise discrimination to 3. The chances become 0% and 100%. One answer almost tells you which model you have.
+3. Lower discrimination to 0.3. The chances are 35% and 65%. An answer now tells you little.
+4. Set discrimination back to 1 and guessing to 0.25. The weak model rises from 12% to 34%. The strong model barely moves, from 88% to 91%.
+
+</Callout>
+
+## Two parameters
+
+<Breakdown
+  tex="P(Y_{ij} = 1) = \sigma\big(a_j(\theta_i - \beta_j)\big)"
+  parts={[
+    ['\\theta_i', 'the ability of model i'],
+    ['\\beta_j', 'the difficulty of question j, still the ability with a 50% chance'],
+    ['a_j', 'the discrimination of question j, a positive number that makes the curve steeper'],
+  ]}
+/>
+
+If every $a_j$ is 1, you are back at the Rasch model. The textbook writes $\beta_{j1}$ for difficulty and $\beta_{j2}$ for discrimination. We use two letters because that is easier to read.
+
+This small change has a large effect. Under Rasch, all right answers count the same. Under the 2PL, **a right answer on a sharp question counts more**. Two models with the same number of right answers can get different abilities.
+
+## Three parameters
+
+<Breakdown
+  tex="P(Y_{ij} = 1) = c_j + (1 - c_j)\,\sigma\big(a_j(\theta_i - \beta_j)\big)"
+  parts={[
+    ['c_j', 'the guessing level, which is the lowest chance any model can have'],
+    ['1 - c_j', 'the part of the chance that is left for skill to explain'],
+    ['\\sigma(\\dots)', 'the same curve as in the two-parameter model'],
+  ]}
+/>
+
+[Lord (1968)](https://doi.org/10.1177/001316446802800401) used this model to analyze a verbal SAT test. With four options and blind guessing, $c_j$ is about 0.25. Note that the difficulty no longer marks a 50% chance. At $\theta = \beta$ the chance is $0.25 + 0.75 \times 0.5 = 62.5\%$.
+
+<Callout type="example">
+
+These parameters are invented. A model has ability 1. The question has difficulty 0.
+
+| Model of the question                | Calculation                | Chance |
+| ------------------------------------ | -------------------------- | ------ |
+| Rasch                                | $\sigma(1)$                | 73%    |
+| 2PL, discrimination 2                | $\sigma(2 \times 1)$       | 88%    |
+| 2PL, discrimination 0.5              | $\sigma(0.5 \times 1)$     | 62%    |
+| 3PL, discrimination 1, guessing 0.25 | $0.25 + 0.75 \times 0.731$ | 80%    |
+
+The ability and difficulty are the same in every row. The quality of the question changes the chance from 62% to 88%.
+
+</Callout>
+
+## Which one should you use?
+
+| Model | Numbers per question | Assumes                    | Use it when                                               |
+| ----- | -------------------- | -------------------------- | --------------------------------------------------------- |
+| Rasch | 1                    | Equal quality, no guessing | You have few models, or you want simple counts to be fair |
+| 2PL   | 2                    | No guessing                | Questions differ in quality and answers are open          |
+| 3PL   | 3                    | One skill, like the others | Questions are multiple choice and you have many models    |
+
+More numbers need more data. Each question's numbers are learned from the models that answered it. With 10 models you have 10 results per question, which is too few to learn three numbers well. Guessing is hardest, because only very weak models show it.
+
+All three models still assume a single skill. [Factor models](#/learn/models/factor-models) drop that assumption.
+
+[Read chapter 3 of the textbook](https://aimsbook.org/src/chap3.html)
+
+<Callout type="warn">
+
+**Deleting questions until Rasch fits.** You could throw out every question whose discrimination differs from the rest. The simple model would then fit. But the sharpest questions may be among the ones you throw out, and the skill you measure may quietly become narrower. Use a richer model, or remove a question only after you have read it and found a fault.
+
+</Callout>
+
+<Callout type="research">
+
+**Use discrimination to find bad questions.** Fit a 2PL and sort the questions by discrimination. Read the lowest ones. A value near zero means strong and weak models do equally well. If your software allows negative values, one means that weak models do better. That often points to a wrong answer key.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A question has discrimination close to zero. What does an answer to it tell you about the model?
+
+<Answer>
+Almost nothing. Strong and weak models have nearly the same chance of a right answer.
+</Answer>
+</Question>
+
+<Question>
+What is the chance of a right answer for a model with no skill, on a question with guessing level 0.25?
+
+<Answer>
+About 25%. The curve never falls below the guessing level.
+</Answer>
+</Question>
+
+<Question>
+Two models both have 14 of 20 right. The 2PL gives them different abilities. How is that possible?
+
+<Answer>
+The 2PL weighs right answers by discrimination. The model that got the sharper questions right receives the higher ability.
+</Answer>
+</Question>
+
+<Question>
+You have results for 8 models on 500 multiple-choice questions. Why is a 3PL a risky choice?
+
+<Answer>
+Each question has three numbers to learn from only 8 results. The estimates would mostly be noise. Start with Rasch, or collect results from more models.
+</Answer>
+</Question>

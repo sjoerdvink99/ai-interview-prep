@@ -1,0 +1,145 @@
+import { ChipPackageViz } from '../../viz/resources/ChipPackageViz'
+import { SupplyChainViz } from '../../viz/resources/SupplyChainViz'
+
+export const meta = {
+  title: 'Chips and materials',
+  summary: 'An AI chip passes through a chain of companies in several countries before it reaches a rack. Some links have only one supplier, and the scarcest link sets the pace for everyone.',
+  goals: [
+    'Name the main parts of an AI chip and who makes them',
+    'Follow a chip from raw material to a running rack',
+    'Tell a link with one supplier from a link that is scarce',
+    'Estimate the wafers and memory for a site of one gigawatt',
+    'Explain what changes when hardware is replaced sooner',
+  ],
+  terms: [
+    ['Wafer', 'A thin round slice of silicon on which many chips are made at once.', '300 mm wide, like a large pizza'],
+    ['Die', 'One piece cut from a wafer, full of circuits.', 'A B200 GPU has two large ones'],
+    ['High-bandwidth memory (HBM)', 'Memory chips stacked in a tower right next to the GPU, so data moves fast.', '180 GB on a B200'],
+    ['Interposer', 'A thin slab with very fine wires that connects dies and memory.', 'A tiny circuit board made of silicon'],
+    ['Advanced packaging', 'Joining dies and memory into one chip on an interposer.', 'CoWoS, the version made by TSMC'],
+    ['Foundry', 'A factory that makes chips designed by other companies.', 'TSMC makes chips for NVIDIA'],
+    ['EUV', 'Extreme ultraviolet light. Machines use it to print the smallest patterns on chips.', 'Light with a wavelength of 13.5 nm'],
+    ['Depreciation', 'Spreading the price of something over the years it is used.', 'A $50,000 truck used for 5 years costs $10,000 a year'],
+    ['E-waste', 'Electronic equipment that is thrown away.', 'Old servers, phones and cables'],
+  ],
+}
+
+A company can have the money, the land and the power for a data center, and still have no chips. From 2023 to 2025, one narrow step was packaging. In 2023 its largest maker, TSMC, [could meet only about 80% of demand](https://www.theregister.com/2023/09/08/tsmc_ai_chip_crunch/). In October 2025 it was [still trying to close the gap](https://www.fool.com/earnings/call-transcripts/2025/10/17/tsmc-tsm-q3-2025-earnings-call-transcript). This lesson follows a chip through that chain.
+
+## The idea in plain words
+
+Think of a funnel. It does not matter how wide the top is. The narrowest part sets how fast it drains.
+
+An AI chip is made of parts from different companies. If one part is late, the finished chip is late. Money cannot fix that quickly, because a new factory takes years to build.
+
+## What is inside an AI chip
+
+Chips start as a **wafer**, a thin round slice of silicon. A factory prints many copies of a design on it and cuts them apart. Each piece is a **die**. An AI chip joins large dies with towers of memory, called **high-bandwidth memory** (HBM). They sit together on an **interposer**, a slab with very fine wires. Click through to build one.
+
+<ChipPackageViz />
+
+Joining the parts is called **advanced packaging**. TSMC, the largest maker, calls its version CoWoS, short for chip on wafer on substrate.
+
+## The chain
+
+Most companies that design AI chips do not own a factory. NVIDIA, AMD, Google and Amazon send their designs to a **foundry**, a factory that makes chips for others. The finest patterns are printed with **EUV**, extreme ultraviolet light. [ASML](https://www.asml.com/en/products/euv-lithography-systems) is the only company that makes the machines for it.
+
+<SupplyChainViz />
+
+<Callout type="try">
+
+1. Click packaging, then memory. Both were short in recent years. SK hynix had [sold all its 2025 memory for AI chips](https://www.trendforce.com/news/2025/08/13/news-hbm-battle-heats-up-micron-reportedly-hints-2026-sell-out-sk-hynix-yet-to-confirm) by mid-2024.
+2. Click the EUV machines. There is only one supplier, but this link was not the scarce one. In 2024 some chip makers even [delayed new factories](https://www.sec.gov/Archives/edgar/data/937966/000093796624000022/pressreleasequarterlyresul.htm), and with them the machines.
+3. Click power gear and data center. Here you wait for years, longer than it takes to bring out a new GPU.
+
+</Callout>
+
+A few facts about the links.
+
+- **Materials.** China made [99% of the world's raw gallium](https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-gallium.pdf) in 2025, and it began to control the export in August 2023.
+- **Foundry.** One wafer of advanced chips takes [14 to 20 weeks](https://www.semiconductors.org/wp-content/uploads/2021/05/BCG-x-SIA-Strengthening-the-Global-Semiconductor-Value-Chain-April-2021_1.pdf) and hundreds of steps. A new factory costs tens of billions of dollars.
+- **Packaging.** The capacity of TSMC could reach [120,000 to 140,000 wafers a month](https://www.trendforce.com/news/2026/06/15/news-tsmc-cowos-supply-demand-gap-reportedly-seen-narrowing-from-20-to-10-by-end-2026-as-capacity-expands/) in 2026. In June 2026 supply was about 20% short of demand, and investors expected that gap to shrink to 10% by the end of the year.
+- **Memory.** Only SK hynix, Samsung and Micron make HBM. The [IEA wrote in 2026](https://www.iea.org/reports/key-questions-on-energy-and-ai/executive-summary) that a shortage may last until at least the end of 2027.
+- **Power.** For many builders, power is now harder to get than chips. [The grid lesson](#/learn/resources/the-grid) shows why.
+
+<Callout type="warn">
+
+**Treating "one supplier" and "scarce" as the same risk.** A link with one supplier can deliver enough for years and then stop in one day. A scarce link has too little today, even with several suppliers. EUV machines are an example of the first, and memory is an example of the second.
+
+</Callout>
+
+## What one gigawatt needs
+
+<Callout type="example">
+
+Assume 2 kW per GPU, with its share of the server and the cooling. One gigawatt is a million kW, so it holds 1,000,000 / 2 = **500,000 GPUs**. The wafer numbers are rough assumptions for this example.
+
+| Part | Assumption | For 500,000 GPUs |
+| --- | --- | --- |
+| Dies | 2 per GPU and 30 good ones per wafer | 1,000,000 / 30 ≈ 33,000 wafers |
+| Packaging | 15 finished chips per wafer | 500,000 / 15 ≈ 33,000 wafers |
+| Memory | [180 GB per GPU](https://images.nvidia.com/aem-dam/Solutions/documents/HGX-B200-PCF-Summary.pdf), as on a B200 | 90 million GB |
+
+The packaging alone takes about a quarter of what TSMC can make in a month. That sounds fine for one site. But every company draws on the same few factories, and all parts must arrive together.
+
+</Callout>
+
+## How long the hardware lasts
+
+A company buys a server once and spreads the price over the years of use. This is called **depreciation**, and [the next lesson](#/learn/resources/capital-and-the-gpu-hour) works it out. Large cloud companies count on about five to six years.
+
+A GPU that still works can be too expensive to keep. A new generation does more work for the same power, and power is limited. So the owner replaces the old one early. That has three effects.
+
+- Every hour of use costs more money.
+- Every hour of use carries more [embodied carbon](#/learn/resources/carbon).
+- There is more **e-waste**, electronics that are thrown away.
+
+Reuse helps. An older GPU can still answer simple questions after it is too slow for training.
+
+<Callout type="field">
+
+A [2024 study in *Nature Computational Science*](https://doi.org/10.1038/s43588-024-00712-6) estimated that AI language models could add [1.2 to 5 million metric tons of e-waste](https://spectrum.ieee.org/e-waste-2669544726) in total by 2030. For comparison, the world threw away [62 million tons of electronics](https://www.itu.int/en/ITU-D/Environment/Pages/Publications/The-Global-E-waste-Monitor-2024.aspx) in 2022 alone.
+
+Politics shapes the chain as well. Since 2022 the US has limited the export of advanced AI chips and of the machines to make them, and it has changed the rules several times.
+
+</Callout>
+
+<Callout type="plain">
+
+An AI chip joins dies from one dominant factory with memory from three makers. The scarcest link sets how many chips the world gets. Lately, the building and its power connection are often scarcer than the chips.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can a shortage of memory stop the delivery of GPUs, even when there are enough dies?
+
+<Answer>
+Dies and memory are joined into one chip in packaging. Without memory there is nothing to join, so the dies wait. A shortage of either part, or of packaging itself, stops the finished chip.
+</Answer>
+</Question>
+
+<Question>
+A site draws 300 MW. Assume 2 kW and 180 GB of memory per GPU. How many GPUs is that, and how much memory?
+
+<Answer>
+300,000 kW / 2 = 150,000 GPUs. Times 180 GB gives 27 million GB of memory.
+</Answer>
+</Question>
+
+<Question>
+Packaging and memory were the scarce links from 2023 to 2025, not EUV machines. Why do governments still care so much about them?
+
+<Answer>
+There is only one supplier. If it stops, or may not sell to a country, nobody else can step in. Whoever controls these machines has a say in who can make the most advanced chips.
+</Answer>
+</Question>
+
+<Question>
+A company replaces its GPUs after 3 years instead of 5. Name three effects.
+
+<Answer>
+Every GPU-hour costs more, because the price is spread over fewer hours. Every hour also carries more embodied carbon. And there is more e-waste, unless someone reuses the old GPUs. In return, the new GPUs do more work for the same power.
+</Answer>
+</Question>

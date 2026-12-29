@@ -1,0 +1,158 @@
+import { SparesViz } from '../../viz/reliability/SparesViz'
+import { TierViz } from '../../viz/reliability/TierViz'
+import { ZonesViz } from '../../viz/reliability/ZonesViz'
+
+export const meta = {
+  title: 'Redundancy and tiers',
+  summary: 'A building survives broken parts by owning more than it needs. The four Tiers say what a site can lose, and software can spread the same idea over several buildings.',
+  goals: [
+    'Tell N, N+1 and 2N apart by what each one survives',
+    'Explain what Tiers I to IV promise during planned work and during a sudden failure',
+    'Say why a Tier is not a number of nines',
+    'Explain how copies in separate buildings protect a service, and how that can go wrong',
+  ],
+  terms: [
+    ['Redundancy', 'Having more than you need, so that something can break.', 'A spare wheel in the car'],
+    ['N, N+1, 2N', 'Exactly enough, one extra, and two complete sets.', 'Four, five and eight battery modules for a load that needs four'],
+    ['Uninterruptible power supply (UPS)', 'A battery system that carries the load until the generators start.', 'A row of battery cabinets next to the data hall'],
+    ['Single point of failure', 'One part that takes everything down when it breaks.', 'The only switchboard in the building'],
+    ['Tier', 'One of four levels, set by the Uptime Institute, that say what a site can lose and still run.', 'Tier III'],
+    ['Concurrently maintainable', 'Every part can be taken out for planned work while the servers run. This is Tier III.', 'Replacing a valve on a weekday'],
+    ['Fault tolerant', 'Any single part can fail without warning while the servers run. This is Tier IV.', 'A switchboard burns out and nobody notices'],
+    ['Availability zone', 'One or more data centers with their own power, cooling and network, apart from the other zones.', 'Three zones around one city'],
+    ['Majority', 'More than half of the copies. Many databases only answer when a majority agrees.', 'Two of three copies'],
+  ],
+}
+
+A technician has to replace a leaking valve. In one building this is a Tuesday job with coffee after. In another it means switching off every server for a night. The parts may be the same. The difference is what stands next to them.
+
+## The idea in plain words
+
+You keep a spare wheel in your car. You paid for it, you carry it around, and you hope to never use it. **Redundancy** is that idea for a building. You own more than you need, so that something can break.
+
+The tour of [power delivery](#/learn/datacenters/power-delivery) gave you the three common amounts. N is exactly enough. N+1 is one extra. 2N is two complete sets, called side A and side B.
+
+Here the part that has a spare is the **uninterruptible power supply** (UPS). That is a battery system that carries the load until the generators start. You can read more in [UPS and batteries](#/learn/power/ups-and-batteries).
+
+<SparesViz />
+
+<Callout type="try">
+
+1. Start at N+1 with nothing broken. Five modules each work at 80%.
+2. Break one module. The other four go to 100% and the servers stay on. Break a second one and they go off.
+3. Set broken modules back to 0 and let the first switchboard fail. All five modules are healthy, but the servers go off.
+4. Choose 2N with the same broken switchboard. Side B takes the whole load at 100%.
+
+</Callout>
+
+Step 3 shows a **single point of failure**. That is one part that takes everything down when it breaks. N+1 protects you against a broken module. It does not help with a part that all modules share.
+
+<Callout type="example">
+
+Take an invented hall that needs 10 megawatts, about as much as 5,000 kettles. One generator gives 2.5 megawatts.
+
+- **N** needs 10 / 2.5 = **4** generators.
+- **N+1** needs **5**. That is 25% more machines for one spare.
+- **2N** needs **8**. That is 100% more machines, and on a normal day none of them runs above half load.
+
+The step from N to N+1 is cheap. The step to 2N is where the money goes.
+
+</Callout>
+
+## Four Tiers
+
+Counting spares does not tell you whether the whole site survives. For that, the Uptime Institute made four levels called **Tiers**. [Its definitions](https://uptimeinstitute.com/tiers) ask what you can take away while the servers keep running.
+
+- **Tier I** has the basics. There is a UPS, a generator and cooling that runs day and night. There are no spares.
+- **Tier II** adds spare machines, such as an extra UPS and an extra pump. There is still one path to the servers.
+- **Tier III** adds a second path. Any part can be taken out for planned work. This is called **concurrently maintainable**.
+- **Tier IV** keeps the two paths apart in separate rooms and lets both work at once. Any single part can fail without warning. This is called **fault tolerant**.
+
+Each Tier includes everything from the one before. A lost power grid is an expected event in all four, because every Tier has generators.
+
+<TierViz />
+
+<Callout type="try">
+
+1. Choose Tier I and take out the UPS. The servers go off, even for planned work.
+2. Choose Tier II. Now the UPS can be serviced. Take out path A and the servers go off.
+3. Choose Tier III. Click every part with planned work. The servers always stay on.
+4. Switch Tier III to sudden failure. The servers may go off, because the second path may not take over in time.
+5. Do the same on Tier IV. The servers stay on whatever you pick.
+
+</Callout>
+
+The step from III to IV is the difference between planned and sudden. An [Uptime presentation](https://nex75.iea-ebc.org/Data/Sites/4/media/events/2020-10/presentations/1.4b--traver--uptime-institute.pdf) puts it as a question. Can you afford downtime that you did not plan? If you can, choose Tier III. If you cannot, choose Tier IV.
+
+<Callout type="warn">
+
+**Turning a Tier into nines.** Many websites say that Tier III means 99.982% availability. The Uptime Institute [removed all expected downtime from its standard in 2009](https://journal.uptimeinstitute.com/explaining-uptime-institutes-tier-classification-system/). Its reason is that the way people run a site can matter more than the design. A higher Tier is also not always better. It fits a business that loses a lot when it stops.
+
+</Callout>
+
+## Let the software do it
+
+There is another way to survive a broken building. Keep copies of the service in several buildings, and let the software move the work when one disappears.
+
+Cloud companies sell this as **availability zones**. Each zone has one or more data centers with their own power, cooling and network. The zones must be close enough to talk fast and far enough apart to not share a flood.
+
+Many databases keep three copies and answer only when a **majority** agrees, so two of three. The idea goes back to [Thomas (1979)](https://doi.org/10.1145/320071.320076). That rule stops two halves from giving different answers. It also means that the place of each copy matters.
+
+<ZonesViz />
+
+<Callout type="try">
+
+1. Choose "3 in one" and lose building 1. All copies are gone.
+2. Choose "2 and 1" and lose building 1. One healthy copy is left, but the service is down.
+3. Choose "1 each" and lose any one building. The service works.
+4. Now lose a second building. No layout with three copies survives every pair of lost buildings.
+
+</Callout>
+
+<Callout type="field">
+
+Amazon keeps its zones [up to 60 miles, or about 100 km, apart](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/availability-zones.html), so that one storm, fire or power failure does not hit two. Microsoft says its zones are [usually several kilometers apart](https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview) and aims for less than about 2 milliseconds for a message to go there and back. A blink of an eye takes about 100 milliseconds, or 50 times longer.
+
+</Callout>
+
+Software copies do not make the building unimportant. A training job for an AI model uses thousands of chips in one place and cannot jump to another city. The [Uptime Institute reported in May 2026](https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2026.AnnualOutageAnalysis.pdf) that some large AI training sites were built fast with little redundancy, and that newer ones move toward Tier III.
+
+<Callout type="plain">
+
+N is enough, N+1 survives one broken machine, and 2N survives a whole broken side. Tier III lets you repair anything without stopping, and Tier IV also survives a surprise. Copies in separate buildings do the same job in software, if you put them in the right places.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A hall needs 6 cooling units. How many do you buy for N, N+1 and 2N?
+
+<Answer>
+6, 7 and 12.
+</Answer>
+</Question>
+
+<Question>
+A site has two generators, two UPS systems and one switchboard that feeds all servers. Which Tier can it be at most?
+
+<Answer>
+Tier II. It has spare machines, but the switchboard is on the only path. Nobody can service it without switching off the servers, so the site is not concurrently maintainable.
+</Answer>
+</Question>
+
+<Question>
+In a Tier III building, one path is out for planned work. At that moment the other path fails. Is this a broken promise?
+
+<Answer>
+No. Tier III promises that planned work does not stop the servers. It does not promise to survive a surprise, and certainly not one during planned work.
+</Answer>
+</Question>
+
+<Question>
+A company keeps five copies of a database and needs a majority of three. Two buildings hold two copies each, and one building holds one. Which single buildings can it lose?
+
+<Answer>
+Any one of them. Losing a building with two copies leaves three, which is still a majority.
+</Answer>
+</Question>

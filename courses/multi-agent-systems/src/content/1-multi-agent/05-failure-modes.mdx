@@ -1,0 +1,122 @@
+import { FailureViz } from '../../viz/multi-agent/FailureViz'
+
+export const meta = {
+  title: 'Failure modes',
+  summary: 'Many multi-agent failures are not model mistakes but system mistakes, such as vague specs, lost context between agents, and checks that do not check.',
+  goals: [
+    'Name the three families of multi-agent failure and give two examples of each',
+    'Explain how an error cascades through a multi-agent run and why late detection is expensive',
+    'Match each failure to the guard that catches it earliest',
+    'Bound the cost of loops and runaway runs with budgets',
+  ],
+  notation: [
+    ['e', 'e', 'Probability that one step introduces an error'],
+    ['d', 'd', 'Probability that a check detects an error that is present'],
+    ['e(1-d)', 'e times one minus d', 'Probability that a step’s error gets past its check'],
+    ['B', 'B', 'A hard budget, maximum steps, tokens or dollars for one run'],
+  ],
+}
+
+Researchers studied more than 1,600 runs of seven popular multi-agent frameworks and sorted what went wrong into 14 kinds of failure. The result is called [MAST](https://arxiv.org/abs/2503.13657) (2025). Many of these are failures of the _system_, and the authors expect that better models alone will not fix them all. They concern how the work was specified, how agents talked to each other, and how the result was checked. A collection of agents that are each reasonable can still produce an unreasonable whole.
+
+## Three families
+
+The shares below add up the numbers per kind of failure in the paper.
+
+**1. Specification and system design (44%).** The run was set up to fail. The most common failure of all is here, repeating a step that was already done (16%).
+
+- An agent does not follow the task. A vague description of the task or the roles is one cause.
+- An agent ignores its role and does another agent's job (role drift), causing duplicate or conflicting work.
+- Steps repeat without progress, loops, for example two agents bouncing a task back and forth.
+- No clear stopping condition, so the run ends arbitrarily or never.
+
+**2. Inter-agent misalignment (32%).** The agents did not work as a team.
+
+- Information one agent has never reaches the agent that needs it ([handoffs](#/learn/multi-agent/communication-and-handoffs)).
+- An agent proceeds on a wrong assumption instead of asking for clarification.
+- An agent's actions do not match its own reasoning.
+- The conversation is derailed or reset, and earlier decisions are forgotten.
+
+**3. Task verification (24%).** Nobody checked properly.
+
+- The run stops before the task is done (premature termination).
+- A verifier exists but rubber-stamps. It checks that output looks plausible rather than that it is correct.
+- Verification checks the last summary rather than the original requirements.
+
+## Cascades
+
+An error that is not caught where it happens becomes the input to everything after it. A wrong assumption in the plan becomes three workers' wrong code, a wrong merge, and a confident final report. The repair cost grows with every stage it passes through, because all of that downstream work has to be redone.
+
+If each of $n$ steps introduces an error with probability $e$ and a check after each step detects it with probability $d$, the chance an error slips through a step is $e(1-d)$, and a run is clean with probability roughly $(1 - e(1-d))^n$. With $e = 5\%$, $n = 10$: no checks gives $0.95^{10} \approx 0.60$; checks with $d = 0.8$ give $0.99^{10} \approx 0.90$. Checks only help if they are **independent** of what they check. A verifier that sees the same misleading summary as the worker will agree with it.
+
+## See it
+
+<FailureViz />
+
+<Callout type="try">
+  1. Pick **Vague spec** with no guards. The rose line runs from plan to ship, a wrong answer, delivered confidently. 2. Turn on the independent verifier. The
+  failure is caught, but at the verify stage, so the cost includes reworking everything after the plan. 3. Now turn on acceptance criteria. The same failure is
+  caught at the plan stage, much more cheaply. The verifier still costs its overhead on every run. 4. Pick **Loop** with no guards. The run burns roughly 10×
+  its normal budget. Only a budget stops it. 5. Pick **Rubber stamp**. A verifier does not help, by definition; only an executable check (tests, schema
+  validation, a query against ground truth) does.
+</Callout>
+
+## Guards, earliest first
+
+| failure                    | cheapest guard                                       | where it acts   |
+| -------------------------- | ---------------------------------------------------- | --------------- |
+| vague task or role         | explicit acceptance criteria and output format       | before any work |
+| role drift, duplicate work | narrow roles, and tools scoped to each role          | at dispatch     |
+| loops, runaway runs        | hard budgets on steps, tokens, time and money        | always          |
+| lost information           | structured handoffs with required fields             | at each handoff |
+| premature termination      | done criteria checked by someone other than the doer | before shipping |
+| rubber-stamp verification  | executable checks against ground truth               | before shipping |
+
+Two principles run through the table. **Shift left.** A guard that acts at the plan costs far less than one at the end. **Prefer executable checks.** Tests, type checkers and validators do not share the model's blind spots, unless the same model wrote the tests.
+
+<Callout type="warn">
+  Budgets must be enforced outside the agents. An agent asked to "stop after 20 steps" can lose count or decide the task justifies more. The loop controller,
+  not the model, should count steps and tokens and kill the run.
+</Callout>
+
+<Callout type="plain">
+  Multi-agent systems often fail like organizations do, through unclear assignments, things lost between teams, and reviews that do not really review. Fix the process,
+  catch errors where they start, and check results with something that cannot be talked into agreeing.
+</Callout>
+
+<Callout type="interview">
+  "Your multi-agent pipeline produces confident wrong answers 15% of the time. How do you debug it?" Collect failing traces, label where each error first
+  appeared and where it was (not) caught, and bucket them into specification, misalignment and verification. Then fix the biggest bucket with the earliest
+  guard: tighter specs and done criteria, structured handoffs, an independent or executable verifier, and budgets. Rerun the eval to confirm.
+</Callout>
+
+<Callout type="prod">
+  In production, traces are the main debugging tool. Every agent's inputs, tool calls, outputs and handoffs, stitched into one timeline per run. The MAST
+  authors changed the prompts or the workflow of an existing system and kept the model. On their programming tasks, success rose from 25% to 41% at best.
+</Callout>
+
+## Check yourself
+
+<Question>
+A run has 8 steps. Each introduces an error with probability 4%. Without checks, what is the chance the run is clean? With a check after every step that catches 75% of errors?
+
+<Answer>
+Without checks: $0.96^8 \approx 0.72$. With checks, each step lets an error through with $0.04 \times 0.25 = 0.01$, so $0.99^8 \approx 0.92$.
+</Answer>
+</Question>
+
+<Question>
+Why is "add a verifier agent" often less effective than expected?
+
+<Answer>
+A verifier that is the same model, sees the same summary, and is asked whether the output looks right tends to share the worker's blind spots and to accept plausible text. It is not independent. Verification works best when it checks against the original requirements, uses information the worker did not, or is executable (tests, validators, ground-truth queries).
+</Answer>
+</Question>
+
+<Question>
+Two agents keep handing a task back to each other, each saying the other should handle it. Which family is this, and what are two fixes?
+
+<Answer>
+Specification and system design. The roles overlap or the boundary between them is undefined. Fix the role definitions so exactly one agent owns that kind of task, and enforce a step budget in the controller so any remaining loop terminates.
+</Answer>
+</Question>

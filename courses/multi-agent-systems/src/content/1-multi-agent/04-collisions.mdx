@@ -1,0 +1,145 @@
+import { CollisionViz } from '../../viz/multi-agent/CollisionViz'
+
+export const meta = {
+  title: 'Collisions',
+  summary:
+    'Two agents edit the same file and one of them silently loses its work. The oldest problem in concurrent programming, with much longer transactions.',
+  goals: [
+    'Explain a lost update and why agents make it more likely than threads do',
+    'Estimate the chance that n agents touch a shared file with the birthday formula',
+    'Compare no coordination, locks, optimistic concurrency and isolated workspaces on correctness, waiting and wasted work',
+    'Choose a strategy for a given level of contention, and say why partitioning the work beats all four',
+  ],
+  notation: [
+    ['n', 'n', 'Number of agents working at the same time'],
+    ['k', 'k', 'Number of files (or records, or resources) they can write to'],
+    ['P_{\\text{share}}', 'P share', 'Probability that at least two agents pick the same file'],
+    ['\\prod_{i=0}^{n-1}\\left(1 - \\tfrac{i}{k}\\right)', 'product over i of one minus i over k', 'Probability that n agents all pick different files'],
+    ['d', 'd', 'How long one agent holds a file between reading it and writing it back'],
+    ['T', 'T', 'The window of time in which the agents start their tasks'],
+    ['v', 'v', 'A version number stored next to a resource, bumped on every write'],
+  ],
+}
+
+You split a refactor across three coding agents. Each reads `config.ts`, spends four minutes thinking, and writes its version back. The last one to finish wins. The other two edits are gone, no error is raised, and every agent reports success. This is a [**lost update**](https://arxiv.org/abs/cs/0701157), and it is the default outcome when agents share state without coordination.
+
+## Why agents collide more than threads
+
+Databases and operating systems solved this decades ago, but agents stress the solutions in new ways:
+
+- **Long transactions.** A thread may hold a lock for microseconds. An agent reads a file, calls a model several times, runs tests, and writes back minutes later. The window in which someone else can interfere is millions of times wider.
+- **Stale reads are invisible.** An agent works from the copy in its context window. Unless the edit tool checks for this, nothing tells it that the file on disk has changed since it read it.
+- **Whole-file writes.** Some tools write a complete file rather than a small patch. Then any concurrent edit to the same file is overwritten, even if it touched a different function.
+- **No shared awareness.** Unless you build it, an agent does not know that other agents exist.
+
+## How likely is a collision?
+
+Suppose $n$ agents each pick one of $k$ files uniformly at random. This is the birthday problem. The chance that they all pick different files is
+
+<Breakdown
+  tex="P_{\text{share}} = 1 - \prod_{i=0}^{n-1}\left(1 - \frac{i}{k}\right)"
+  parts={[
+    ['1 - i/k', 'agent i must avoid the i files already taken'],
+    ['\\prod', 'all n agents must succeed for there to be no overlap'],
+    ['1 - \\prod', 'the chance that at least two agents share a file'],
+  ]}
+/>
+
+With 4 agents and 20 files: $\tfrac{19}{20}\cdot\tfrac{18}{20}\cdot\tfrac{17}{20} \approx 0.73$, so there is a **27%** chance of a shared file in a single round. A quick estimate is the expected number of colliding pairs, $\binom{n}{2}/k = 6/20 = 0.3$.
+
+Real codebases are much worse than uniform. Every feature touches the same few hot files, a router, a schema, a dependency manifest, a lockfile, a test fixture. If half of all edits go to three hot files, the chance for the same 4 agents rises from 27% to 46%.
+
+Sharing a file only matters if the edits overlap in time. If each agent holds a file for $d$ minutes and starts at a random point in a window of $T$ minutes, two edits overlap with probability about $2d/T$. Long agent turns make $d$ large, and agents that all start at once make $T$ small, so overlaps become common.
+
+## Four strategies
+
+1. **None (last writer wins).** Fast and wrong. Lost updates happen whenever two edits to the same file overlap.
+2. **Locks (pessimistic).** Before editing, an agent takes a lock on the file; others wait. Correct, but waiting adds up, and a crashed agent holds its lock forever unless locks are [**leases**](https://doi.org/10.1145/74850.74870) that expire. Two agents that each hold one file and want the other's [deadlock](https://doi.org/10.1145/356586.356588), so take locks in a fixed order or all at once.
+3. **Optimistic concurrency** ([Kung and Robinson, 1981](https://doi.org/10.1145/319566.319567)). Each resource carries a version $v$. An agent remembers $v$ when it reads and writes only if $v$ is unchanged (compare-and-swap). If someone else committed first, the write is rejected and the agent must re-read and redo its work. No waiting, but wasted work grows with contention.
+4. **Isolation and merge.** Each agent works in its own copy, for example a [git worktree](https://git-scm.com/docs/git-worktree) or branch, and the results are merged at the end. Agents never block each other, and conflicts surface at merge time where they can be resolved deliberately, by a person, a dedicated merge agent, or a rerun.
+
+## See it
+
+<CollisionViz />
+
+<Callout type="try">
+  1. With **None**, 3 agents and 3 files, look for rose bars. Each is an edit that was overwritten. Note that wall-clock time is the shortest of all four: the
+  speed is fake. 2. Switch to **Locks**. The rose bars disappear, grey waiting appears, and the run gets longer. 3. Switch to **Optimistic**. There is no
+  waiting, but some edits are redone (dashed rose). Compare the total with the waiting under locks. 4. Switch to **Worktrees**. All agents run at full speed,
+  then an amber merge lane appears, one conflict for each extra agent that touched a file. Because every worktree diverges from the start, two edits to the same
+  file can conflict even if they happened far apart in time. Merging more often shrinks this. The figure counts every shared file as a conflict. Git itself only
+  reports one when the edits touch the same or neighboring lines. 5. Set files to 1. Locks put almost everything in a queue and optimistic redoes edit after edit.
+  Worktrees hold up better, with one file to merge. Set files to 8 and most of the waiting and redoing disappears.
+</Callout>
+
+## Choosing
+
+| strategy                   | correct?         | cost under low contention | cost under high contention | good for                                    |
+| -------------------------- | ---------------- | ------------------------- | -------------------------- | ------------------------------------------- |
+| none                       | no               | none                      | lost work                  | read-only work, append-only logs            |
+| locks / leases             | yes              | small waits               | serialization              | short critical sections, external resources |
+| optimistic (version check) | yes              | almost none               | repeated redo              | databases, APIs with [ETags](https://www.rfc-editor.org/rfc/rfc9110), rare conflicts  |
+| isolation + merge          | yes, after merge | merge step                | many conflicts to resolve  | code, documents, long tasks                 |
+
+The strongest move is upstream of all four, **partition the work** so that collisions cannot happen. An orchestrator that assigns each worker a disjoint set of files, modules or records removes contention instead of managing it. Leave hot shared files to a single owner, or to a final integration step.
+
+<Callout type="warn">
+  A clean textual merge is not a correct merge. Agent 1 renames a function in `api.ts`; agent 2 adds a new call to the old name in `ui.ts`. The files never
+  overlap, git merges without complaint, and the build breaks. After any merge, build and run the tests. Git cannot see semantic conflicts.
+</Callout>
+
+## Side effects are collisions too
+
+Files can be merged; emails cannot be unsent. When agents act on the outside world (charging a card, opening a ticket, sending a message), two agents or two retries of one agent can perform the same action twice. The fix is an **idempotency key**, a unique id per intended action, checked by the receiving service so that a duplicate request has no effect. See [reliability engineering](#/learn/production/reliability-engineering).
+
+<Callout type="plain">
+  If two agents can write the same thing at the same time, one of them will eventually erase the other. Either stop them from overlapping (partition or lock),
+  detect it when they do (version check), or let them work apart and merge carefully.
+</Callout>
+
+<Callout type="interview">
+  "You run five coding agents in parallel on one repo. How do you stop them clobbering each other?" A strong answer: give each agent its own worktree or branch,
+  have the orchestrator assign disjoint files or modules, keep hot files (manifests, lockfiles, schemas) with one owner or a final integration step, merge
+  sequentially with the test suite as the gate, and use version checks or leases for shared external state. Mention that collisions grow roughly with $n^2/k$
+  and with task length.
+</Callout>
+
+<Callout type="prod">
+  Coding tools offer worktrees for exactly this. [Claude Code](https://code.claude.com/docs/en/worktrees) and
+  [Codex](https://developers.openai.com/codex/app/worktrees) can give each parallel session its own git worktree. For agents that do share one checkout, the
+  [Claude Code docs](https://code.claude.com/docs/en/agent-teams) advise giving each agent its own set of files, because two that edit the same file overwrite each other.
+</Callout>
+
+## Check yourself
+
+<Question>
+Five agents each edit one of 10 files, chosen uniformly at random. What is the chance that at least two edit the same file?
+
+<Answer>
+$P(\text{all different}) = 1 \cdot 0.9 \cdot 0.8 \cdot 0.7 \cdot 0.6 \approx 0.30$, so $P_{\text{share}} \approx 0.70$. A shared file is more likely than not. The pair estimate gives $\binom{5}{2}/10 = 1$ expected colliding pair.
+</Answer>
+</Question>
+
+<Question>
+Agent A reads `schema.sql` at version 7 and starts a ten-minute migration. Agent B commits a change, making it version 8. What happens to A under optimistic concurrency, and what did it cost?
+
+<Answer>
+When A tries to write, it presents version 7, the store holds version 8, and the write is rejected. A must re-read version 8 and redo the migration on top of it. The cost is the ten minutes of wasted work, plus the tokens spent on it. Nothing is lost, but under high contention this can repeat several times.
+</Answer>
+</Question>
+
+<Question>
+An agent takes a lock on a file and its process crashes. What goes wrong, and what is the standard fix?
+
+<Answer>
+The lock is never released, so every other agent waiting for that file blocks forever. Use a lease, a lock with an expiry time that the holder must renew while alive. If it crashes, the lease runs out and another agent can proceed. Pair it with a version check so a slow holder that wakes up after expiry cannot overwrite newer work.
+</Answer>
+</Question>
+
+<Question>
+Why does partitioning the work beat every coordination strategy in the figure?
+
+<Answer>
+All four strategies only manage contention. They turn collisions into lost work, waiting, redone work or merge effort. Assigning disjoint resources makes $P_{\text{share}} = 0$, so there is nothing to manage. The agents run at full parallel speed and the merge is trivial.
+</Answer>
+</Question>

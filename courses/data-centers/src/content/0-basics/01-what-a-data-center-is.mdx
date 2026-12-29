@@ -1,0 +1,142 @@
+import { BuildingViz } from '../../viz/basics/BuildingViz'
+import { ClosetViz } from '../../viz/basics/ClosetViz'
+import { TripViz } from '../../viz/basics/TripViz'
+
+export const meta = {
+  title: 'What a data center is',
+  summary: 'A data center is a building that keeps computers powered, cool, connected and safe. This lesson follows one message into the building and back.',
+  goals: [
+    'Say in one sentence what a data center does',
+    'Follow a message from a phone to a server and back',
+    'Name the four systems of the building and what happens when each one stops',
+    'Explain why a company does not keep many computers in an office closet',
+  ],
+  terms: [
+    ['Data center', 'A building, or part of one, made to keep many computers running.', 'The building that answers your search'],
+    ['Server', 'A computer without a screen that works for other computers.', 'The machine that stores your email'],
+    ['Rack', 'A steel cabinet that holds servers above each other.', 'About as tall as a door'],
+    ['Fiber', 'A thin glass thread that carries data as flashes of light.', 'The internet cable under your street'],
+    ['Cooling', 'Everything that carries the heat of the computers out of the building.', 'Pipes inside and fans on the roof'],
+    ['Network', 'The machines and cables that connect computers to each other.', 'The WiFi box at home is a tiny one'],
+  ],
+}
+
+You type a question to a chatbot and press send. A moment later the answer appears. Your phone did almost none of the work. So where did it happen, and what does that place look like?
+
+## The idea in plain words
+
+It happened in a **data center**. That is a building made to keep many computers running, day and night.
+
+Think of a hotel for computers. A hotel gives its guests light, a pleasant temperature, a phone line and a lock on the door. A data center gives its computers the same four things. They get power, cooling, a connection and safety.
+
+The guests are called **servers**. A server is a computer without a screen or keyboard. It works for other computers, such as your phone. Servers sit above each other in a steel cabinet called a **rack**. A rack is about as tall as a door.
+
+## Follow one message
+
+Click through the trip of your question.
+
+<TripViz />
+
+Most of the trip goes through **fiber**, a glass thread about as thin as a hair. Data travels through it as flashes of light. Light in glass covers about 200 kilometers in a thousandth of a second. So even a building in another country feels close.
+
+A search or a chat message is only one kind of work. Data centers also store photos, send videos, run bank payments and train AI models. The building does the same job for all of them.
+
+## The four systems of the building
+
+The computers do the work people pay for. Everything else in the building exists to serve them. There are four systems.
+
+- **Power** comes from the grid. Batteries and engines stand ready for when the grid fails.
+- **Cooling** carries heat out of the building. Almost all electricity that a computer uses turns into heat.
+- The **network** connects the servers to each other and to the outside world.
+- **Safety** keeps out intruders, smoke and fire.
+
+<BuildingViz />
+
+<Callout type="try">
+
+1. Pick power. Follow the amber line from the pole outside, past the batteries, to the racks.
+2. Pick cooling. Pipes run between the racks and the fans on the roof, where the heat leaves.
+3. Pick network and read what happens when it stops. The computers still run, but nobody can reach them.
+
+</Callout>
+
+This gives you the story of the whole course. **Power comes in, computing happens, heat goes out.** Every later lesson is about one part of that line.
+
+## Why not keep them in the office?
+
+One server under a desk is fine. Trouble starts when there are more. Servers never stop, so their heat never stops either. A small closed room fills with that heat very fast.
+
+<ClosetViz />
+
+<Callout type="try">
+
+1. Keep 10 servers and move the time to 72 seconds. The air goes from 20 to 30 °C.
+2. Set 20 servers. Now the air reaches 30 °C after about 36 seconds.
+3. Set 1 server and 300 seconds. The air is only at 24 °C. One server is easy. Many servers need a building.
+
+</Callout>
+
+<Callout type="example">
+
+A closet has 10 servers. Each uses 500 watts, a measure of how fast electricity is used. The [electricity lesson](#/learn/basics/electricity-from-scratch) explains it.
+
+- Together they use 10 × 500 = **5,000 watts**. That is as much as 2.5 kettles that boil all day and all night.
+- All of it becomes heat. In a closed closet with 30 cubic meters of air, the air warms by 10 °C in about **72 seconds**.
+
+The number of servers and the closet are invented. In a real closet the walls soak up some heat, so it takes longer. It still gets too hot.
+
+</Callout>
+
+Heat is only the first problem. An office also has one power line, one internet line and a door that many people can open. A data center can have spares for each of these. It shares the cost over thousands of servers.
+
+<Callout type="warn">
+
+**Thinking that the cloud is somewhere in the air.** "The cloud" means computers in someone else's data center. Your photos are on real disks, in a real building, in a real town, and that building needs power and cooling every second.
+
+</Callout>
+
+<Callout type="field">
+
+On July 19, 2022, it was extremely hot in London. At a Google data center several cooling systems failed at the same time. About three and a half hours later engineers [switched off the servers](https://status.cloud.google.com/incidents/fmEL9i2fArADKawkZAa2) on purpose, to protect the machines. The cooling was repaired after about four more hours. The cloud services were all restored by about 12:30 the next day, except for a few servers. Without cooling, the computers could not run.
+
+</Callout>
+
+<Callout type="plain">
+
+A data center is a building that keeps computers powered, cool, connected and safe. Your message travels to it through glass threads, a server works out the answer, and the answer travels back. Power comes in, computing happens, heat goes out.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What are the four things a data center gives its computers?
+
+<Answer>
+Power, cooling, a network connection and safety.
+</Answer>
+</Question>
+
+<Question>
+The network of a data center fails, but power and cooling still work. What do the servers do, and what do users see?
+
+<Answer>
+The servers keep running. Users see nothing at all, because their messages cannot get in and the answers cannot get out.
+</Answer>
+</Question>
+
+<Question>
+Why does a closet with ten servers heat up so fast?
+
+<Answer>
+Almost all the electricity that the servers use turns into heat, and it cannot leave a closed room. Air is also light, so a little heat is enough to warm it a lot.
+</Answer>
+</Question>
+
+<Question>
+A friend says that files in the cloud are not stored anywhere. What do you answer?
+
+<Answer>
+They are stored on disks in servers, and those servers stand in a data center. The cloud is a name for using someone else's computers.
+</Answer>
+</Question>

@@ -1,0 +1,140 @@
+import { Flow } from '@core/viz/Flow'
+import { TimelineViz } from '../../viz/building/TimelineViz'
+import { C } from '@core/viz/Plane'
+
+export const meta = {
+  title: 'From idea to opening',
+  summary: 'The walls go up in a year or so. The opening date is set by something else, often a machine nobody ordered in time.',
+  goals: [
+    'Put the main steps of a data center project in order',
+    'Say who does what, from the developer to the operator',
+    'Find the critical path in a plan and explain why it sets the opening date',
+    'Explain how early orders and ready-made modules save time, and when they do not',
+  ],
+  terms: [
+    ['Developer', 'The company that finds the land, the money and the permits, and has the building made.', 'A real estate firm that builds for a cloud company'],
+    ['Critical path', 'The chain of jobs that sets the opening date. A delay in one of them delays everything.', 'Design, then transformers, then fit-out, then tests'],
+    ['Slack', 'How long a job can slip before it delays the opening.', 'The building can be 11 months late in the first plan here'],
+    ['Long-lead equipment', 'Machines that take many months or years to arrive after you order them.', 'A large transformer'],
+    ['Modular construction', 'Building large pieces in a factory and putting them together on site.', 'A complete power room that arrives on a truck'],
+    ['Fit-out', 'Filling the empty building with power, cooling, cables and racks.', 'Installing the UPS and the pipes'],
+  ],
+}
+
+A company announces a data center. A year later the building stands there, white and finished. Then nothing happens for another year. Inside there is no power, because one machine has not arrived.
+
+## The idea in plain words
+
+Think of cooking a dinner for guests. The potatoes take an hour, the fish takes ten minutes, and the salad takes five. The potatoes decide when you eat. Making the salad faster changes nothing.
+
+A building project has potatoes too. They are the chain of jobs that takes the longest from start to end, called the **critical path**. [Kelley and Walker (1959)](https://doi.org/10.1145/1460299.1460318) introduced it as a planning method. A delay on that chain moves the opening. Any other job has some spare time, called **slack**.
+
+## Who does what
+
+A data center needs many parties, and each one waits for another. Click through them in the order they usually appear.
+
+<Flow
+  nodes={[
+    { name: 'Developer', value: 'land, money', detail: 'Picks the site, buys the land, asks for permits and finds the customer who will rent or use the building.', color: C.violet },
+    { name: 'Power company', value: 'connection', detail: 'Studies if the grid can take the load, then builds the line and the substation. This often takes years.', color: C.amber },
+    { name: 'Town', value: 'permits', detail: 'Decides if the land may be used this way, and sets rules for height, noise and water.', color: C.orange },
+    { name: 'Engineers', value: 'design', detail: 'Decide how much power, how much cooling and how many spares. They also choose the machines to order.', color: C.blue },
+    { name: 'Builder', value: 'construction', detail: 'Puts up the building and hires dozens of smaller companies for steel, pipes and cables.', color: C.rose },
+    { name: 'Test team', value: 'commissioning', detail: 'Works separately from the builder and proves that everything works, up to cutting the power.', color: C.aqua },
+    { name: 'Operator', value: 'day one', detail: 'Takes over the keys and the manuals, and runs the building for the next 15 to 20 years.', color: C.violet },
+  ]}
+  caption="Seven parties in one project. Large cloud companies often play several of these roles themselves."
+/>
+
+It takes a crowd to build one. In Virginia, builders told the state that [about 1,500 people](https://jlarc.virginia.gov/pdfs/reports/Rpt598.pdf) are on site at the busiest moment. That is a large secondary school in hard hats.
+
+## What sets the date
+
+The same study says that one building takes 12 to 18 months to construct. The machines can take longer. In 2025 a large power transformer took [128 weeks on average](https://powermag.com/transformers-in-2026-shortage-scramble-or-self-inflicted-crisis/) to arrive, or about two and a half years. Switchgear, the big switches next to it, took 44 weeks. This is **long-lead equipment**. The tour gives [the range for grid connections](#/learn/datacenters/building-one), which can take longer still.
+
+So the plan has three long bars that run side by side. The transformers, the grid connection and the building each have to be ready. After that come the **fit-out**, when the machines go in, and the [tests](#/learn/operations/testing-before-opening).
+
+<TimelineViz />
+
+<Callout type="try">
+
+1. The building is selected. Give it 6 months of delay. The opening stays at 48 months, because the building had 11 months of slack.
+2. Now give it 12 months. The slack is used up and the opening moves to 49. The orange path has jumped to the building.
+3. Select the transformers with 6 months of delay. The opening moves by the full 6 months, to 54.
+4. Now switch on "order transformers on day one". You open at 46 months. The delay no longer matters, because the grid connection has become the critical path.
+
+</Callout>
+
+Step 4 shows the main lesson. When you shorten the critical path, another chain takes over. You then have to work on that one.
+
+## Two ways to win time
+
+**Order before the design is done.** Many developers order transformers before they know exactly which building they are for. They risk ordering the wrong size. They win months.
+
+**Build in a factory.** With **modular construction**, a power room or a cooling plant arrives as finished blocks. Workers make them indoors while others still pour concrete outside. The blocks are also tested before they ship.
+
+Switch on the modules in the figure, without any delay. The building takes 6 months less, but you open only 2 months earlier. The grid connection does not care how fast your walls go up.
+
+<Callout type="example">
+
+Follow the first plan from the start, with the invented lengths in the figure.
+
+- Design 8 + transformers 30 + fit-out 6 + tests 4 = **48 months**
+- Permits 12 + grid connection 30 + tests 4 = **46 months**
+- Permits 12 + building 15 + fit-out 6 + tests 4 = **37 months**
+
+The longest chain wins, so the site opens after 48 months. The grid chain is only 2 months behind. That is why ordering the transformers early wins 2 months and no more.
+
+</Callout>
+
+<Callout type="warn">
+
+**Asking how far the building is.** Walls are easy to photograph, so they end up in the newsletter. Ask when the transformers arrive and when the grid connection is ready. Those two dates say more about the opening.
+
+</Callout>
+
+<Callout type="field">
+
+The city of El Paso, Texas, [signed an agreement](https://www.texastribune.org/2026/01/26/texas-el-paso-meta-data-center-natural-gas-power-plant/) with a company owned by Meta in December 2023. The [ground was broken](https://about.fb.com/news/2025/10/metas-new-ai-optimized-data-center-el-paso/) in October 2025, almost two years later. Nearly half of a typical project had passed before the public saw a digger. You will take this project apart in [a later lesson](#/learn/building/reading-an-announcement).
+
+</Callout>
+
+<Callout type="plain">
+
+The longest chain of jobs sets the opening date. For a data center that chain usually runs through a transformer or the grid, and rarely through the walls. Order the slow things first, and check which chain is longest after every change.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A job has 5 months of slack and runs 3 months late. What happens to the opening?
+
+<Answer>
+Nothing. The delay fits in the slack, and 2 months of slack are left.
+</Answer>
+</Question>
+
+<Question>
+Why can the critical path change during a project?
+
+<Answer>
+It is simply the longest chain. When one chain gets shorter or another gets delayed, a different one can become the longest.
+</Answer>
+</Question>
+
+<Question>
+A builder offers to finish the walls 4 months faster for extra money. When is that a bad deal?
+
+<Answer>
+When the building is not on the critical path. You would pay for a finished building that waits for its transformer.
+</Answer>
+</Question>
+
+<Question>
+What is the risk of ordering a transformer before the design is finished?
+
+<Answer>
+The design may change, and then the size or the voltage is wrong. Many developers accept that risk, because the wait for a new one is so long.
+</Answer>
+</Question>

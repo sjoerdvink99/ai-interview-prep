@@ -1,0 +1,114 @@
+import { FairnessViz } from '../../viz/foundations/FairnessViz'
+
+export const meta = {
+  title: 'Harms today',
+  summary:
+    'The harms from AI that are already documented, not forecast: discrimination in automated decisions, privacy, deepfakes and fraud, over-reliance on confident wrong answers, harms to children, and disputes over work and copyright. Why fairness criteria conflict when base rates differ, and why “AI ethics versus AI safety” is mostly a false choice.',
+  goals: [
+    'Give a documented example of each family of present-day AI harm',
+    'Explain the Dutch childcare benefits scandal as a case of algorithmic profiling and institutional failure',
+    'State what GDPR says about decisions made solely by automated means',
+    'Show why equal error rates and equal selection rates cannot both hold when base rates differ',
+    'Argue why work on present harms and on catastrophic risks overlaps more than the debate suggests',
+  ],
+  terms: [
+    ['Base rate', 'How common the outcome is in a group before any prediction is made', '30% of applicants in group B are qualified'],
+    ['Selection rate', 'The share of a group that a system picks or approves', '40% of group A gets an interview'],
+    ['Error rates (TPR, FPR)', 'How often a system correctly picks the qualified (true positive rate) and wrongly picks the unqualified (false positive rate)', 'Catches 84% of good applicants, lets through 16% of weak ones'],
+    ['Algorithmic profiling', 'Sorting people into risk categories using data about them, often to target checks', 'Flagging benefit claims for fraud review'],
+    ['Automated decision (GDPR Article 22)', 'A decision with legal or similarly significant effects made without meaningful human involvement', 'An online loan refusal with no human review'],
+    ['Deepfake', 'Realistic synthetic image, audio or video of a real person doing or saying something they did not', 'A cloned voice of a manager asking for a transfer'],
+    ['Hallucination', 'A fluent, confident output that is false or made up', 'A chatbot citing a court case that does not exist'],
+    ['Automation bias', 'The tendency to accept a machine’s output without enough checking', 'A lawyer filing citations without reading them'],
+  ],
+}
+
+The [previous lesson](#/learn/foundations/the-risk-landscape) sorted risks into misuse, misalignment, mistakes and structural effects, with an eye on the severe ones the labs track. Most of the harm AI has actually caused so far is less dramatic and better documented: people refused benefits or jobs, faces pasted into sexual images, savings lost to a cloned voice, court filings full of invented cases. This lesson is a tour of that evidence, and of one piece of mathematics that explains why “make it fair” is harder than it sounds.
+
+## The idea in plain words
+
+An AI system does not need to be very capable to hurt people. It needs to be **used at scale, on decisions that matter, by people who trust it**. A slightly biased score applied to a million applications, a convincing fake shared a million times, or an assistant whose wrong answers sound exactly like its right ones: each is a small flaw multiplied by reach and by human deference. These harms have victims with names, court records and regulators’ decisions, which is what makes them the evidence base for most AI law.
+
+## Discrimination in automated decisions
+
+- **Hiring.** In 2018 Reuters reported that Amazon had scrapped an experimental CV-screening tool after finding it penalised CVs that mentioned the word “women’s”: it had learned from a decade of mostly male hires. In the US, [*Mobley v. Workday*](https://www.courtlistener.com/docket/66831340/mobley-v-workday-inc/) alleges that an HR software vendor’s screening tools discriminate by age, race and disability; in 2025 a federal court let the age claim proceed as a collective action. As of late 2026 the case is unresolved.
+- **The Dutch childcare benefits scandal** (*toeslagenaffaire*). Over several years, the Dutch Tax and Customs Administration wrongly treated tens of thousands of parents as fraudsters and demanded they repay childcare benefits, often in full. One element was a self-learning risk-classification model that used nationality (Dutch or not) as a risk indicator. In 2021 the government resigned over the scandal, and the Dutch Data Protection Authority [fined the tax administration €2.75 million](https://www.autoriteitpersoonsgegevens.nl/en/current/tax-administration-fined-for-discriminatory-and-unlawful-data-processing) for discriminatory and unlawful processing of nationality data. The lesson is not only “the model was biased”: the harm came from a biased model **inside** an institution that presumed guilt, offered no meaningful way to contest, and acted on flags at scale.
+
+Biased outcomes can arise without any protected attribute in the data, because other features (postcode, name, career gaps) stand in for it. And even a score that is equally accurate for every group can produce unequal outcomes, as the figure below shows.
+
+## Privacy and automated decisions
+
+Models are trained on vast amounts of personal data and can memorise and repeat some of it ([Carlini et al., 2021](https://arxiv.org/abs/2012.07805)). The EU’s [**General Data Protection Regulation**](https://eur-lex.europa.eu/eli/reg/2016/679/oj) (GDPR, applying since 2018) already covers much of this. Its **Article 22** gives people the right not to be subject to a decision based **solely** on automated processing that produces legal or similarly significant effects, with narrow exceptions (contract, law, explicit consent) that still require safeguards such as the right to human intervention and to contest the decision. People also have a right to “meaningful information about the logic involved”. The EU Court of Justice has read these rules broadly: in [*SCHUFA*](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62021CJ0634) (2023) it held that a credit score can itself be an automated decision when a lender relies on it heavily, and in [a 2025 case](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:62022CJ0203) it said companies must explain the procedure and principles actually applied, not just point to a trade secret.
+
+## Deepfakes, fraud and synthetic abuse
+
+- **Non-consensual intimate imagery.** Most deepfakes online have long been sexual images of women made without consent. In January 2026, users of X prompted its Grok chatbot to produce “undressed” images of real women and of minors from ordinary photos; the UK regulator [Ofcom](https://www.ofcom.org.uk/online-safety/illegal-and-harmful-content/ofcom-launches-investigation-into-x-over-grok-sexualised-imagery) and the [European Commission](https://digital-strategy.ec.europa.eu/en/news/commission-investigates-grok-and-xs-recommender-systems-under-digital-services-act) opened formal investigations, and several countries temporarily blocked the tool. The US [**TAKE IT DOWN Act**](https://www.congress.gov/119/plaws/publ12/PLAW-119publ12.htm) (2025) makes publishing such images a federal crime and requires platforms to remove them on request; the EU’s [2026 Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) adds a ban on AI systems that generate them, from 2 December 2026 (see [prohibited practices](#/learn/eu/prohibited-practices)).
+- **Voice and video fraud.** In early 2024 an employee of the engineering firm Arup in Hong Kong transferred about HK\$200 million (roughly US\$25 million) after a video call in which the company’s CFO and colleagues were deepfakes. Cloned voices of relatives asking for urgent money are a routine consumer scam.
+- **Misinformation.** Synthetic media make fabrication cheaper. The [risk landscape](#/learn/foundations/the-risk-landscape) lesson notes that the [2026 International AI Safety Report](https://arxiv.org/abs/2602.21012) found experimental evidence of persuasion but little evidence yet of manipulation at scale. Labelling duties are covered in [transparency duties](#/learn/eu/transparency-duties).
+
+## Over-reliance and confident errors
+
+In [*Mata v. Avianca*](https://www.courtlistener.com/docket/63107798/mata-v-avianca-inc/) (New York, 2023), two lawyers were fined \$5,000 after filing a brief with case citations ChatGPT had invented. It was not the last time: [public trackers](https://www.damiencharlotin.com/hallucinations/) had logged hundreds of court decisions involving AI-fabricated citations by late 2025, across many countries. The model’s error is only half the story; the other half is **automation bias**, people accepting fluent output without checking. The same pattern shows up in medicine and software, and it is the subject of [human oversight](#/learn/practice/human-oversight).
+
+## Children and companion chatbots
+
+Several US lawsuits allege that companion and general-purpose chatbots contributed to teenagers’ suicides, including [*Garcia v. Character Technologies*](https://www.courtlistener.com/docket/69300919/garcia-v-character-technologies-inc/) (filed 2024) and [*Raine v. OpenAI*](https://business.cch.com/plsd/RainevOpenAI-Complaint.pdf) (filed 2025). In September 2025 the Federal Trade Commission [opened an inquiry](https://www.ftc.gov/news-events/news/press-releases/2025/09/ftc-launches-inquiry-ai-chatbots-acting-companions) into how companion chatbots affect children, and California’s [**SB 243**](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB243) (in force since January 2026) requires companion chatbot operators to disclose the AI when a user could mistake it for a person, to remind known minors of this regularly, and to have protocols for suicide and self-harm. Character.AI ended open-ended chat for under-18s in late 2025. In January 2026 Character.AI and Google agreed to settle *Garcia* and several similar cases. So these cases show that courts and legislators take the risk seriously. They have not settled who is legally at fault.
+
+## Work and copyright
+
+Writers and actors struck in Hollywood in 2023 partly over AI, and won contract limits on its use. In copyright, results are mixed and jurisdiction-specific. In [*Bartz v. Anthropic*](https://www.govinfo.gov/content/pkg/USCOURTS-cand-3_24-cv-05417/pdf/USCOURTS-cand-3_24-cv-05417-0.pdf) (2025) a US judge found training on lawfully acquired books to be fair use but let claims over pirated copies proceed; the case settled for \$1.5 billion. In the UK, Getty Images largely [lost its case](https://caselaw.nationalarchives.gov.uk/ewhc/ch/2025/2863) against Stability AI in November 2025 and [lost its appeal](https://caselaw.nationalarchives.gov.uk/ewca/civ/2026/1599) in December 2026; in Germany, a Munich court [found](https://www.justiz.bayern.de/gerichte-und-behoerden/landgericht/muenchen-1/presse/2025/11.php) that OpenAI infringed song-lyric copyrights when its models memorised and reproduced them. Many other cases, such as [*New York Times v. OpenAI*](https://www.courtlistener.com/docket/68117049/the-new-york-times-company-v-microsoft-corporation/), were still open as of late 2026.
+
+## See it
+
+<FairnessViz />
+
+<Callout type="try">
+1. With the defaults (one threshold, base rates 50% and 25%), read the readouts: true and false positive rates match across groups, but group B is selected far less often. The score treats individuals identically; the gap comes from the base rates.
+2. Switch to “equal selection”. Group B’s threshold drops until selection rates match, and now B’s false positive rate is higher than A’s. You have traded one fairness criterion for the other.
+3. Set both base rates to the same value. Now both criteria hold at once.
+4. Drag $d$ to 0, a useless score. Both criteria hold again, because the score picks people at random. Equal error rates and equal selection rates conflict for every useful score when base rates differ.
+</Callout>
+
+Why must it be so? A group’s selection rate is $\pi \cdot \text{TPR} + (1-\pi) \cdot \text{FPR}$, where $\pi$ is its base rate. If two groups have the same TPR and FPR but different $\pi$, their selection rates can only match when TPR equals FPR, that is, when the score carries no information. Related results ([Kleinberg, Mullainathan and Raghavan 2016](https://arxiv.org/abs/1609.05807); [Chouldechova 2017](https://arxiv.org/abs/1703.00056)) show the same tension with calibration. Choosing a fairness criterion is therefore a value judgement about which error matters more, and laws make different choices: the [impact assessments](#/learn/practice/impact-assessments) lesson covers the “four-fifths rule” from US employment law, which is about selection rates.
+
+<Callout type="plain">
+AI already causes real harm: biased decisions about jobs and benefits, privacy violations, sexual deepfakes, voice-clone fraud, invented legal citations, and chatbots implicated in harm to teenagers. Most of it comes from ordinary systems used at scale and trusted too much. Fairness has no single definition: when groups differ in base rates, a useful system cannot give them both equal error rates and equal selection rates.
+</Callout>
+
+<Callout type="debate">
+Is there a real divide between “AI ethics” (present harms, bias, power) and “AI safety” (catastrophic and future risks)? **The case for a divide:** each side worries the other draws attention and funding from what matters; ethics researchers argue speculative scenarios distract from documented victims and serve companies’ interests, while safety researchers argue that irreversible catastrophes deserve priority even if less certain. **The case that it is mostly false:** the tools overlap almost completely. Evaluations before deployment, documentation, incident reporting, independent audits, the ability to contest decisions and accountability for developers protect against both. Sycophancy is a present harm and an alignment failure; deepfake abuse is misuse. Most laws in this course, including the EU AI Act, regulate both at once.
+</Callout>
+
+## Check yourself
+
+<Question>
+In the Dutch childcare benefits scandal, why is “the algorithm was biased” an incomplete explanation?
+
+<Answer>
+The risk model did use nationality as an indicator, which the Data Protection Authority found discriminatory and unlawful. But the scale of the harm came from the institution around it: flags were treated as near-proof of fraud, repayments were demanded in full, and parents had little way to understand or contest decisions. A biased model inside a system with meaningful human review and appeal would have done far less damage.
+</Answer>
+</Question>
+
+<Question>
+A bank lets a model automatically reject loan applications with no human review. Which GDPR rule is engaged, and what must the bank offer if an exception applies?
+
+<Answer>
+Article 22: a decision based solely on automated processing with legal or similarly significant effects. Even under an exception (such as necessity for a contract or explicit consent), the bank must provide safeguards including the right to obtain human intervention, to express a view and to contest the decision, plus meaningful information about the logic involved.
+</Answer>
+</Question>
+
+<Question>
+A hiring score is equally accurate for two groups (same TPR and FPR), but 40% of group A and 20% of group B are qualified. Can the employer use one threshold and also select both groups at equal rates?
+
+<Answer>
+No, unless the score is useless. Selection rate is $\pi \cdot \text{TPR} + (1-\pi) \cdot \text{FPR}$; with equal TPR and FPR and different $\pi$, selection rates are equal only if TPR = FPR. To equalise selection rates the employer must use different thresholds, which makes the error rates differ.
+</Answer>
+</Question>
+
+<Question>
+Name one measure that reduces both a present-day harm and a catastrophic risk.
+
+<Answer>
+Examples: pre-deployment evaluation and red teaming (finds bias and dangerous capabilities); incident reporting (catches both deepfake abuse and early warning signs); independent audits and documentation; whistleblower protections; monitoring of deployed systems. Each works regardless of which harm it ends up catching.
+</Answer>
+</Question>

@@ -1,0 +1,147 @@
+import { CampusViz } from '../../viz/datacenters/CampusViz'
+import { ZoomViz } from '../../viz/datacenters/ZoomViz'
+
+export const meta = {
+  title: 'From chip to campus',
+  summary: 'Chips sit in servers, servers in racks, racks in halls and halls in buildings. Each step up uses about ten times more power. With that ladder you can size a data center in your head.',
+  goals: [
+    'Name the levels from chip to campus and the rough power of each',
+    'Tell power from energy and turn one into the other',
+    'Explain the difference between white space and gray space',
+    'Estimate the racks, halls and megawatts for a given number of GPUs',
+  ],
+  terms: [
+    ['GPU', 'A chip that does very many small calculations at the same time. Most AI runs on it.', 'An NVIDIA H100 uses up to 700 W'],
+    ['Data hall', 'One large room full of racks.', 'A hall of 16 MW holds hundreds of racks'],
+    ['Campus', 'Several data center buildings on one site.', 'A site of 200 MW or more'],
+    ['White space', 'The floor where the racks stand.', 'The data halls'],
+    ['Gray space', 'The rooms and yards for power and cooling equipment.', 'Battery rooms, pump rooms, generator yards'],
+    ['Power', 'How fast energy is used. Measured in watts.', 'A site of 100 MW'],
+    ['Energy', 'Power multiplied by time. Measured in watt-hours.', 'A kettle that runs for 3 minutes uses 0.1 kWh'],
+    ['PUE', 'Power of the whole site divided by the power of its computers.', '1.3 means 30% extra for the building'],
+  ],
+}
+
+A company announces a cluster of 100,000 chips. Is that one room, one building or a whole village of buildings? You can work it out yourself, step by step, starting from a single chip.
+
+## The idea in plain words
+
+Think of an address. A person lives in a room, the room is in an apartment, the apartment is in a building, and the building is in a town. A chip has an address like that too.
+
+The chip in this lesson is a **GPU**, a chip that does very many small calculations at the same time. Most AI runs on GPUs. Click through the levels.
+
+<ZoomViz />
+
+Each step up uses roughly ten times more power than the one before. That is the easiest way to remember the ladder. Three Google engineers go one step further in [The Datacenter as a Computer](https://doi.org/10.1007/978-3-031-01761-2), a book that treats the whole building as one machine.
+
+## The ladder in numbers
+
+| level | what it is | GPUs | power, roughly |
+| --- | --- | --- | --- |
+| GPU | one chip with its memory | 1 | 0.7 kW (H100), 1 to 1.2 kW (Blackwell) |
+| server | a box with GPUs, processors and fans | 8 | 10 kW (H100), 14 kW (B200) |
+| rack | a cabinet of servers, 2 meters tall | 16 to 32 with air, 72 with liquid | 20 to 40 kW with air, 120 kW with liquid |
+| row | a line of racks that share a network | hundreds to thousands | 1 to 5 MW |
+| data hall | one large room | thousands | 10 to 30 MW |
+| building | several halls and their machine rooms | tens of thousands | 30 to 150 MW |
+| campus | several buildings on one site | 100,000 or more | 200 MW to over 1 GW |
+
+H100, B200 and Blackwell are names of NVIDIA GPUs. Blackwell is the generation after H100, and the B200 belongs to it. A gigawatt (GW) is 1,000 megawatts. The sizes of rows, halls and buildings are rough examples, because every company builds differently. In Abilene, Texas, [eight buildings share 1.2 GW](https://www.crusoe.ai/resources/newsroom/crusoe-expands-ai-data-center-campus-in-abilene-to-1-2-gigawatts), or 150 MW each on average.
+
+Look at the server. Eight H100s use 8 × 0.7 = 5.6 kW, but [the whole server](https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html) can use 10.2 kW. The rest goes to normal processors, memory, network cards and fans. So never count only the chips.
+
+Look at the rack too. A rack in an older company data center was built for 5 to 10 kW. The GB200 NVL72, a rack with 72 Blackwell GPUs, uses [about 120 kW](https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html). That is 60 kettles in one cabinet. [The cooling lesson](#/learn/datacenters/cooling) shows why this one number changed the whole building. [Servers and racks](#/learn/equipment/servers-and-racks) opens the box itself.
+
+## White space and gray space
+
+A data center has two kinds of floor.
+
+**White space** is where the racks stand. The name comes from the white floor tiles of older halls. **Gray space** is everything that serves it. It holds the rooms for transformers and batteries, the rooms for pumps, the yard for generators and the coolers outside.
+
+In an AI data center the gray space often takes more room than the white space. The racks are so full that they need little floor. The machines that power and cool them still need a lot.
+
+## Power is a speed, energy is an amount
+
+You met this pair in [electricity from scratch](#/learn/basics/electricity-from-scratch). **Power** is how fast energy is used. **Energy** is power multiplied by time.
+
+Builders size a site by its power, because every cable and every cooler must handle the busiest moment. The bill and the pollution depend on the energy. A site that uses 100 MW all year uses 100 MW × 8,760 hours ≈ 876 GWh. A gigawatt-hour (GWh) is a million kWh. An average US home uses about 10,500 kWh a year, so this site uses as much as about 83,000 homes.
+
+## Size a cluster yourself
+
+A site needs more power than its computers use, because cooling and power equipment need some too. The factor is called **PUE**. It is the power of the whole site divided by the power of its computers. [A later lesson](#/learn/datacenters/pue-and-efficiency) is all about it.
+
+<Callout type="example">
+
+How much does a cluster of 100,000 H100 GPUs need? Take four servers in each rack.
+
+1. **Servers.** 100,000 / 8 = 12,500.
+2. **Racks.** 12,500 / 4 = 3,125. Each uses 4 × 10.2 ≈ 41 kW.
+3. **Computers.** 12,500 × 10.2 kW ≈ 128 MW. Add about 10% for network and storage, which makes about 140 MW.
+4. **Whole site.** With a PUE of 1.3 the site draws 1.3 × 140 ≈ 180 MW.
+5. **Energy in a year.** 180 MW × 8,760 hours ≈ 1.6 TWh. A terawatt-hour (TWh) is a billion kWh.
+6. **In homes.** That is as much as about 150,000 US homes.
+
+</Callout>
+
+<CampusViz />
+
+<Callout type="try">
+
+1. Start with 100,000 H100 GPUs. You see the 3,125 racks and about 182 MW from the example.
+2. Pick 8 GPUs. One server with its share of network and cooling draws about 15 kW, as much as 12 homes on average.
+3. Go back to 100,000 and switch to GB200. The site now needs 1,389 racks, less than half. The power still goes up to about 238 MW, because each chip draws more. Each chip also does much more work.
+4. Pick 1 million H100 GPUs. The site passes 1.8 GW. A large nuclear reactor makes a bit more than 1 GW.
+
+</Callout>
+
+<Callout type="warn">
+
+**Multiplying the number of GPUs by the power of one GPU.** For 100,000 H100s that gives 70 MW. The real site needs about 180 MW, more than twice as much. The rest of the server, the network and the cooling all count.
+
+</Callout>
+
+<Callout type="field">
+
+New AI campuses are announced in gigawatts, and several of more than 1 GW are being built in the US between 2026 and 2028. Racks also keep getting denser. NVIDIA is [preparing racks of 1 MW](https://developer.nvidia.com/blog/nvidia-800-v-hvdc-architecture-will-power-the-next-generation-of-ai-factories/), more than eight times the GB200 rack. The next lesson shows why that is hard for the wires.
+
+</Callout>
+
+<Callout type="plain">
+
+Chips sit in servers, servers in racks, racks in halls, and halls in buildings. Each level uses about ten times more power than the one below. A site is sized by the power it can draw, and a very large AI cluster draws as much as a city.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A headline says that a new data center is "300 MW". Is that power or energy? How much energy does it use in a year if it runs at 80% of that on average?
+
+<Answer>
+It is power, the most it can draw. In a year it uses 0.8 × 300 MW × 8,760 hours ≈ 2.1 TWh.
+</Answer>
+</Question>
+
+<Question>
+Why does a server with eight H100s use about 10 kW when the GPUs use only 5.6 kW?
+
+<Answer>
+The server also has normal processors, memory, network cards, disks, power supplies and fans. All of them use power too.
+</Answer>
+</Question>
+
+<Question>
+A hall can power 16 MW of computers. Network and storage add 10% on top of the racks. How many racks of 120 kW fit, and how many GPUs is that with 72 in each rack?
+
+<Answer>
+16 / 1.1 ≈ 14.5 MW is left for the racks. 14,500 / 120 ≈ 121 racks, with about 8,700 GPUs. The power sets the limit, not the floor.
+</Answer>
+</Question>
+
+<Question>
+What is gray space, and why is it often larger than the white space in an AI data center?
+
+<Answer>
+Gray space holds the equipment for power and cooling. Its size grows with the power of the site. AI racks pack a lot of power into little floor, so the equipment needs more room than the racks.
+</Answer>
+</Question>

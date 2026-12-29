@@ -1,0 +1,145 @@
+import { PlannerViz } from '../../viz/distributed/PlannerViz'
+
+export const meta = {
+  title: 'Planning a parallel training run',
+  summary:
+    'Real runs combine tensor, pipeline, data and sometimes context and expert parallelism. Choosing the degrees is a short sequence of memory and bandwidth checks you can do by hand.',
+  goals: [
+    'Lay out a training job as TP × PP × DP over a cluster of nodes',
+    'Check memory per GPU for a given layout, including optimizer sharding and activation checkpointing',
+    'Apply the placement rules: TP inside a node, PP across nodes, DP for the rest',
+    'Compute model FLOPs utilization (MFU) from a measured step time',
+    'Say when context parallelism and expert parallelism join the layout',
+  ],
+  notation: [
+    ['t,\\ p,\\ d', 't, p, d', 'Tensor-, pipeline- and data-parallel degrees'],
+    [
+      'N_{\\text{GPU}} = t \\cdot p \\cdot d',
+      'N GPU equals t times p times d',
+      'Every GPU belongs to exactly one TP group, one pipeline stage and one DP replica',
+    ],
+    ['C = 6\\Psi D', 'C equals 6 psi D', 'Training FLOPs for Ψ parameters and D tokens'],
+    ['\\text{MFU}', 'M F U', 'Model FLOPs utilization: useful FLOPs per second over the cluster’s peak'],
+    ['34\\,sbd', '34 s b d', 'Approximate activation bytes per transformer layer (sequence s, micro-batch b, width d), without recomputation and with FlashAttention'],
+  ],
+}
+
+Each parallelism in this module solves a different problem. [Data parallelism](#/learn/distributed/data-parallelism) adds throughput. [ZeRO](#/learn/distributed/zero-and-fsdp) removes redundant optimizer state. [Tensor parallelism](#/learn/distributed/tensor-parallelism) splits each layer but needs NVLink. [Pipeline parallelism](#/learn/distributed/pipeline-parallelism) splits the depth and tolerates slow links, but has a bubble. A real run uses several at once, often called **3D parallelism** ([Narayanan et al., 2021](https://arxiv.org/abs/2104.04473)), and planning one is a favourite interview exercise.
+
+## The setup
+
+Train the 70B model on 64 H100s in 8 nodes of 8. Each step processes 256 sequences of 4,096 tokens, about 1M tokens. The model state is $16\Psi \approx 1{,}130$ GB, so it must be split at least 15 ways before activations.
+
+Every GPU gets three coordinates: which TP group, which pipeline stage, which DP replica, with $t \cdot p \cdot d = 64$.
+
+## Memory per GPU
+
+TP and PP both divide the weights, so each GPU holds $1/(tp)$ of the model:
+
+- weights and gradients: $2\Psi/(tp)$ each
+- optimizer state: $12\Psi/(tp)$, divided again by $d$ if it is sharded over the replicas (ZeRO-1, which Megatron calls the distributed optimizer)
+- activations: about $34\,sbd$ bytes per layer per micro-batch without recomputation ([Korthikanti et al., 2022](https://arxiv.org/abs/2205.05198)), divided by $t$ with sequence parallelism. This assumes [FlashAttention](#/learn/kernels/flash-attention). Storing the attention scores as well would add $5hs^2b$ bytes for $h$ heads, almost five times as much for this model. With **activation checkpointing** you keep only each layer's $2sbd$-byte input and recompute the rest during backward.
+
+Under 1F1B the first stage holds $p$ micro-batches of its $L/p$ layers, so the activation memory comes to about $L$ layers' worth whatever $p$ is. For the 70B model ($s = 4{,}096$, $b = 1$, $d = 8{,}192$) that is 91 GB$/t$ without checkpointing. With checkpointing it is 6.5 GB$/t$, which is 5.4 GB of layer inputs plus 1.1 GB for the one layer being recomputed.
+
+Now try $t = 8$, $p = 4$, so $d = 2$, with ZeRO-1 and checkpointing:
+
+|                       | per GPU     |
+| --------------------- | ----------- |
+| weights $2\Psi/32$    | 4.4 GB      |
+| gradients $2\Psi/32$  | 4.4 GB      |
+| optimizer $12\Psi/64$ | 13.2 GB     |
+| activations $6.5/8$   | 0.8 GB      |
+| **total**             | **22.9 GB** |
+
+Comfortable. Removing ZeRO and pipelining instead ($t = 8$, $p = 1$, $d = 8$, no optimizer sharding) gives $17.6 + 17.6 + 105.9 + 0.8 = 142$ GB: does not fit.
+
+## Communication and the bubble
+
+- **TP** all-reduces activations four times per layer per micro-batch. For $t = 8$ that totals about 1.2 TB per GPU per step, roughly 2.7 s on NVLink. On InfiniBand ($t = 16$ spans two nodes) it would be over 50 s.
+- **PP** has a bubble of $(p-1)/(m+p-1)$, where $m = 256/d$ micro-batches per pipeline. With $p = 4$, $d = 2$: $m = 128$, bubble 2.3%.
+- **DP** all-reduces each replica's gradient shard once per step, overlapped with backward: 4.4 GB over InfiniBand, about 0.09 s.
+
+The ideal compute time is $6 \times 70.6 \times 10^9 \times 1.05 \times 10^6 / (64 \times 989 \times 10^{12}) \approx 7.0$ s per step.
+
+<PlannerViz />
+
+<Callout type="try">
+  1. Start at TP 8, PP 4. Memory is 23 GB, the bubble is small and the TP outlines stay violet inside each node. 2. Turn off ZeRO-1. The optimizer bar jumps
+  from 13 to 26 GB: it was only sharded over $d = 2$, so the saving was only half. 3. Set TP 1, PP 1: pure data parallelism. Even with ZeRO-1, the weights and
+  gradients alone are 282 GB per GPU. 4. Set TP 16. The outlines turn rose (TP crosses nodes) and TP communication explodes past the compute time. 5. Set TP 1,
+  PP 16. Memory fits without any TP, but the bubble climbs to 19%. Then try TP 2, PP 8 and TP 4, PP 4 to find the balance.
+</Callout>
+
+## The placement rules
+
+1. **TP inside a node**, as large as needed but at most the NVLink domain (8 on HGX H100). Use more TP for larger $d$ and for long sequences.
+2. **PP across nodes** until the model state fits, keeping $m \ge 4p$ to hold the bubble down.
+3. **DP for everything left**, with ZeRO-1 or FSDP to shard optimizer state, and overlap with backward.
+4. Turn on **activation checkpointing** (selective first, full if needed). Full recomputation repeats the forward pass, about a third more compute, in exchange for most of the activation memory.
+5. Then measure, and adjust.
+
+## Two more dimensions
+
+- **Context parallelism** splits a long sequence across GPUs. Attention needs every token's keys and values, so they are passed round a ring ([ring attention](https://arxiv.org/abs/2310.01889)) while each GPU computes its block. It helps most with very long sequences, where activations dominate. Meta [used it for the stage of Llama 3 405B](https://arxiv.org/abs/2407.21783) with sequences of 131,072 tokens.
+- **Expert parallelism** places the experts of a [mixture-of-experts](#/learn/compression/mixture-of-experts) model on different GPUs, with an all-to-all to send each token to its expert and back.
+
+## Did it work? MFU
+
+The single number that summarizes a training layout is **model FLOPs utilization**, a measure introduced with [PaLM](https://arxiv.org/abs/2204.02311):
+
+$$
+\text{MFU} = \frac{6\Psi \times \text{tokens per second}}{N_{\text{GPU}} \times \pi}
+$$
+
+If our step of 1.05M tokens takes 15 s, MFU $= 7.0 / 15 \approx 47\%$. That is on the high side. In BF16 on H100s, Meta reports 38 to 43% for Llama 3 405B, and NVIDIA [reports 41 to 48%](https://github.com/NVIDIA/Megatron-LM/tree/core_r0.12.0) for Megatron-LM benchmarks. Runs in FP8 do more FLOPs per second, so compare them with the FP8 peak. MFU counts only the $6\Psi$ model FLOPs, so recomputation from checkpointing lowers it even though the GPU is busy.
+
+<Callout type="plain">
+  Split each layer across the GPUs that share fast links, split the stack of layers across nodes until it fits, and use every remaining GPU as another copy that
+  works on different data.
+</Callout>
+
+<Callout type="interview">
+  "Plan training of a 70B model on 64 H100s." Walk the steps out loud: state is 16 bytes per parameter, 1.1 TB; TP 8 in each node; PP to fit (2 to 4); DP with
+  ZeRO-1 on what is left; checkpointing for activations; check the bubble with $m = $ global batch $/ (d \cdot b)$; estimate the ideal step time from $6\Psi D$
+  and state the MFU you would expect. Show every check. That matters more than the exact layout.
+</Callout>
+
+<Callout type="prod">
+  Megatron-LM, NeMo, [TorchTitan](https://arxiv.org/abs/2410.06511) and DeepSpeed all expose these degrees as configuration. It is worth sweeping a handful of layouts with short runs and picking
+  the fastest, which is what the Auto Configurator in NeMo does, because overlap, kernel efficiency and network topology make real numbers differ from the napkin math by tens of percent.
+</Callout>
+
+## Check yourself
+
+<Question>
+For 70B on 64 GPUs with TP 4, PP 4, ZeRO-1 and checkpointing, what is the memory per GPU?
+
+<Answer>
+$d = 64/16 = 4$. Weights $141/16 = 8.8$ GB, gradients 8.8 GB, optimizer $847/64 = 13.2$ GB, activations $6.5/4 = 1.6$ GB. Total about 32.5 GB.
+</Answer>
+</Question>
+
+<Question>
+Why is the optimizer state 13.2 GB in every ZeRO-1 layout of this run?
+
+<Answer>
+It is divided by $t \cdot p$ (each GPU's slice of the model) and then by $d$ (sharded over replicas). Since $t \cdot p \cdot d = 64$ always, it is always $12\Psi/64 \approx 13.2$ GB.
+</Answer>
+</Question>
+
+<Question>
+A run of a 7B model on 32 H100s processes 1.2M tokens per second. What is its MFU?
+
+<Answer>
+$6 \times 7 \times 10^9 \times 1.2 \times 10^6 = 5.04 \times 10^{16}$ FLOP/s useful. Peak is $32 \times 989 \times 10^{12} = 3.16 \times 10^{16}$. That would be an MFU of 1.59, which is impossible: at 100% the cluster tops out at $3.16 \times 10^{16} / (6 \times 7 \times 10^9) \approx 750$K tokens/s. The claim is wrong. Sanity checks like this are exactly what MFU is for.
+</Answer>
+</Question>
+
+<Question>
+Does TP 8, PP 2 with ZeRO-1 fit *without* activation checkpointing? Should you turn checkpointing on anyway?
+
+<Answer>
+$d = 4$. Weights and gradients $141/16 = 8.8$ GB each, optimizer 13.2 GB, activations $91.3/8 = 11.4$ GB: about 42 GB, which fits. So leave checkpointing off: it would cost about a third more compute to save memory you do not need. Spend the headroom on a larger micro-batch instead.
+</Answer>
+</Question>

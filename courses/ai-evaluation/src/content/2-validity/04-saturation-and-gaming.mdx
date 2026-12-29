@@ -1,0 +1,133 @@
+import { SaturationViz } from '../../viz/validity/SaturationViz'
+
+export const meta = {
+  title: 'Saturation and gaming',
+  summary: 'A test stops being useful when everyone scores near the top, or when people optimize for the test instead of the skill.',
+  goals: [
+    'Recognize when a benchmark is too easy to separate models',
+    'Explain why the highest possible score can be below 100%',
+    'Tell the difference between improving a skill and improving a score',
+    'Decide when to stop using a benchmark',
+  ],
+  terms: [
+    ['Saturation', 'Scores are so close to the top that differences disappear.', 'Five models between 97% and 99%'],
+    ['Label error', 'A question whose answer key is wrong.', 'The key says B and the right answer is C'],
+    ['Gaming', 'Raising the score without raising the skill.', 'Writing longer answers because the judge likes them'],
+    ['Goodhart’s law', 'When a measure becomes a target, it stops being a good measure.', 'Teaching only what is on the exam'],
+  ],
+}
+
+Five models score 97%, 98%, 98%, 99% and 99%. Which one is the best?
+
+The test can no longer tell you. The difference between two of them is a handful of questions, and some of those may have a wrong answer key.
+
+## The idea in plain words
+
+Measure adults with a ruler that stops at 1.50 meters. Nearly everyone gets "1.50 or more". The people still differ in height. Your ruler ran out.
+
+That is **saturation**. The test is too easy for the models you want to compare.
+
+There is a second way to lose a test. Suppose a school is judged by one spelling exam. Teachers start to practice the exact words on that exam. The scores rise. Ask a child to spell a new word, and nothing has improved. That is **gaming**, and it needs no bad intentions. People simply improve the thing that is counted. The social scientist [Donald Campbell](https://doi.org/10.1016/0149-7189%2879%2990048-X) described this for school tests in the 1970s.
+
+## See it
+
+Five invented models have equal steps in real skill, from A to E. Change the test and watch the scores.
+
+<SaturationViz />
+
+<Callout type="try">
+
+1. At difficulty 1.4 the models are well separated. E leads D by 13.4 points.
+2. Drag the difficulty all the way down. All five score between 89% and 99%, and E leads D by only 0.7 points. The skills did not change.
+3. Turn on the wrong answer keys. The best model now gets 94.3%, and even a perfect model would stop at 95%.
+4. Set the difficulty back to 1.4, turn the wrong keys off, and let C practice. At 0.9 it passes D. At 1.5 it tops the ranking, and its real skill is the same as before.
+
+</Callout>
+
+A test separates models best when it is about as hard as the models are good. Module 4 turns this idea into a formula in [the Rasch model](#/learn/models/the-rasch-model).
+
+## The ceiling is often below 100%
+
+Benchmarks contain mistakes. [Gema and colleagues](https://arxiv.org/abs/2406.04127) checked questions from [MMLU](https://arxiv.org/abs/2009.03300) by hand and estimated that 6.5% contain an error. In the virology questions they examined, it was 57%.
+
+A model that is always right gets marked wrong on questions with a wrong key. So once scores approach the ceiling, the last few points partly measure agreement with the mistakes. Then a higher score can even be a bad sign, because the model may have memorized the wrong keys.
+
+<Callout type="example">
+
+A test has 1,000 questions, and 50 have a wrong key.
+
+- A perfect model scores 950, or **95%**.
+- Model X scores 94%. It has almost nothing left to gain.
+- Model Y scores 97%. A model that knows the right answers cannot do that by skill alone. On at least 20 of the 50 bad questions, it gave the wrong answer that matches the key.
+
+For model Y you have a reason to check for [contamination](#/learn/validity/contamination).
+
+</Callout>
+
+## How scores go up without skill
+
+- **Training on similar questions.** The model gets better at the style of the test.
+- **Trying many versions.** Test 20 versions and publish the best. Some of its lead is luck. [How leaderboards mislead](#/learn/judges/how-leaderboards-mislead) shows how much.
+- **Pleasing the judge.** One leaderboard, AlpacaEval, used a model to judge answers, and the judge preferred long ones. [Dubois and colleagues](https://arxiv.org/abs/2404.04475) told the same model to be more or less wordy. Its win rate moved from 22.9% to 64.3%. After a correction for length, the range shrank to 41.9% to 51.6%.
+- **Using a hole in the grader.** Agents sometimes pass the check without doing the task. [Reward hacking](#/learn/agents/reward-hacking) covers this.
+
+You can spot gaming with one question. **Does the gain show up on a different test of the same skill?** If only one score rises, be suspicious.
+
+## When should a benchmark retire?
+
+Look for these signs.
+
+1. The best models are within a few points of the ceiling.
+2. The order changes when you remove a few questions.
+3. The score rises and similar tests do not.
+4. The remaining mistakes are mostly bad questions.
+
+An old test can still be useful. Use it to check that a new model did not get worse, or to test small models. Just stop using it to decide which top model is best. The lesson on [the history of benchmarks](#/learn/foundations/a-short-history-of-benchmarks) shows how often this cycle has repeated.
+
+<Callout type="warn">
+
+**Making a test harder in the wrong way.** You can lower the scores with trick questions, vague wording or rare facts. The test is then harder, and it measures something else. New difficulty should come from the skill itself.
+
+</Callout>
+
+<Callout type="research">
+
+Before you choose a benchmark for a paper, look up the current top scores. If they are near the ceiling, your method has no room to show an effect, even if it works.
+
+If you design a benchmark, include a range of difficulty. Some items should be solved by few or no current models. Keep part of the items private, and check each year whether the test still separates models.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Two models score 98.6% and 99.1% on 1,000 questions. How many questions is that difference?
+
+<Answer>
+Five. A few unclear questions or a bit of luck can explain it.
+</Answer>
+</Question>
+
+<Question>
+4% of the answer keys are wrong. What is the best score for a model that always gives the right answer?
+
+<Answer>
+96%. It is marked wrong on every question with a wrong key.
+</Answer>
+</Question>
+
+<Question>
+A model gains 12 points on one math benchmark and 0 on three others. What do you suspect?
+
+<Answer>
+The gain belongs to that benchmark and not to math. The model may have been trained on similar questions or on the test itself.
+</Answer>
+</Question>
+
+<Question>
+Is a saturated benchmark useless?
+
+<Answer>
+No. It can still show that a new model did not get worse, and it can separate weaker models. It cannot rank the best ones.
+</Answer>
+</Question>

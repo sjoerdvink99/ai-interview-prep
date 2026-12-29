@@ -1,0 +1,122 @@
+import { CostViz } from '../../viz/production/CostViz'
+
+export const meta = {
+  title: 'Cost control',
+  summary:
+    'An agent re-reads its whole conversation on every step, so cost grows with the square of run length. Caching, routing, compaction and budgets bring it back down.',
+  goals: [
+    'Compute the input tokens and cost of an agent run from its prefix, growth per step and number of steps',
+    'Explain prompt caching and why it suits agents so well',
+    'Use model routing and cascades to send easy work to cheaper models',
+    'Set per-task budgets and know which levers to pull first',
+  ],
+  notation: [
+    ['S', 'S', 'Number of model calls (steps) in one agent run'],
+    ['P', 'P', 'Prefix tokens sent on every call, system prompt and tool definitions'],
+    ['g', 'g', 'Tokens added to the context per step, model output plus tool results'],
+    ['SP + g\\,S(S-1)/2', 'S P plus g S times S minus one over two', 'Total input tokens over a run'],
+    ['h', 'h', 'Cache hit rate, share of the repeated prefix served from the cache'],
+  ],
+}
+
+A chat reply costs one model call. An agent run costs dozens, and every one of them re-sends the entire conversation so far, because the model has no memory between calls. That single fact dominates agent economics. This lesson builds on [cost per token](/courses/ai-systems/#/learn/serving/cost-per-token). There you priced a token, here you count how many tokens an agent actually sends.
+
+## Why cost grows quadratically
+
+Call $i$ (starting at 0) sends the prefix $P$ (instructions and tool definitions) plus everything added in earlier steps, $i \cdot g$. Summed over $S$ steps:
+
+<Breakdown
+  tex="\text{input tokens} = S\,P + g\,\frac{S(S-1)}{2}"
+  parts={[
+    ['S\\,P', 'the fixed prefix, re-sent every step'],
+    ['g\\,S(S-1)/2', 'the growing history: 0 + g + 2g + … + (S−1)g'],
+  ]}
+/>
+
+The second term is quadratic. Doubling the length of a run roughly quadruples its input tokens.
+
+**Worked example.** $P = 8{,}000$, $g = 3{,}000$, $S = 40$, 400 output tokens per step, illustrative prices of \$3 per million input and \$15 per million output tokens.
+
+- Input: $40 \times 8{,}000 + 3{,}000 \times 780 = 2.66$M tokens → \$7.98.
+- Output: $40 \times 400 = 16{,}000$ tokens → \$0.24.
+- Total: **\$8.22** per run. Input is 97% of the bill, even though output tokens cost 5× more each.
+
+## Lever 1: prompt caching
+
+Each call's input is the previous call's input plus a little more. The provider can keep the model's internal state (the [KV cache](/courses/ai-systems/#/learn/inference/kv-cache)) for a prefix it has just processed, and bill re-reading it at a fraction of the normal input price. In December 2026 that is 2.5% to 10% for the newest text models of [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing) and [Google](https://ai.google.dev/gemini-api/docs/caching). Only the new tokens, $g$ per step, are billed in full. Anthropic and OpenAI charge at least 25% extra for writing them to the cache. Google adds a 25% charge for its Gemini 4 models on January 12, 2027.
+
+Take a tenth of the price for cached tokens and leave out the extra charge for writing. In the example with a 90% hit rate: fresh tokens $8{,}000 + 39 \times 3{,}000 = 125$k at full price, and the other 2.54M cached tokens at an effective $0.1 + 0.9 \times 0.1 = 0.19$ of full price. Input drops to about \$1.82 and the run to **\$2.06**: 75% cheaper with no change in behavior. Caching can also cut the time to first token, because the prefix does not have to be recomputed.
+
+To get hits, keep the prefix **stable**. Put fixed content (instructions, tool definitions) first, append new content at the end, and never edit earlier messages, insert timestamps at the top, or reorder tools mid-run. Any change invalidates the cache from that point on.
+
+## Lever 2: routing and cascades
+
+Not every step needs the strongest model. **Routing** ([Ong et al., 2024](https://arxiv.org/abs/2406.18665)) sends each request to a model chosen by a cheap classifier or by rules: summarizing a tool result, extracting fields or choosing a file can go to a small model. A **cascade** ([Chen et al., 2023](https://arxiv.org/abs/2305.05176)) tries the cheap model first and escalates when a check fails or confidence is low. Sending half the steps to a model at a fifth of the price cuts the example to about **\$1.24**, if the cache hit rate stays at 90%. That is optimistic when you switch in the middle of a run. A cache belongs to one model, so the other model first has to read the whole context at the full price. Routing works best for steps that need only a small context of their own.
+
+The risk is quality. A router that misjudges hard steps saves money and loses tasks. Measure both with your [eval suite](#/learn/production/evaluating-agents).
+
+## Lever 3: shorter context
+
+- **Compaction.** When the context passes a threshold, replace old history with a summary.
+- **Trim tool results.** Return the 20 relevant lines, not the 5,000-line log.
+- **Sub-agents** for side quests. Their long exploration stays in their own context, and only the conclusion comes back.
+
+These attack $g$ and the quadratic term directly, and they often improve quality too, since models [attend worse to very long contexts](https://arxiv.org/abs/2307.03172). See [context engineering](#/learn/agents/context-engineering).
+
+## See it
+
+<CostViz />
+
+<Callout type="try">
+1. With 40 steps and $g = 3{,}000$, compare the amber and aqua curves. Caching flattens the parabola.
+2. Raise the steps to 100. The unoptimized run costs almost six times as much for 2.5× the steps, the quadratic term at work.
+3. Turn on compaction. The amber curve becomes nearly straight once the context is capped.
+4. Set the cache hit rate to 0. This is what happens when something early in the prompt changes on every call.
+</Callout>
+
+## Budgets
+
+Set a hard budget per task, in tokens or dollars, enforced by the loop controller. When it is reached, the agent stops and reports what it has. Track cost per _successful_ task, not per run. A cheap agent that fails half its tasks and gets retried is not cheap. Batch interfaces, which trade latency for a large discount, suit offline work such as nightly evals and bulk processing.
+
+<Callout type="plain">
+  Every step re-sends everything so far, so long runs get expensive fast. Cache the repeated part, send easy steps to cheaper models, keep the context short,
+  and stop runs that exceed their budget.
+</Callout>
+
+<Callout type="interview">
+  "Our agent costs \$9 per task and we need it under \$2. What do you do?" Start by measuring tokens per step, steps per task, the input/output split, and
+  cache hit rate. Then, in order: fix caching (stable prefix, append-only history), trim tool outputs and compact the context, route easy steps to a smaller
+  model with evals guarding quality, cap steps with budgets, and only then consider fine-tuning a smaller model for the whole task.
+</Callout>
+
+<Callout type="prod">
+  Most major model APIs now offer prompt caching, either automatically or by marking cache breakpoints in the request, with cached reads priced well below
+  normal input. The details (minimum cacheable length, how long entries live, whether writes cost extra) differ by provider, so read the pricing page before
+  modeling costs.
+</Callout>
+
+## Check yourself
+
+<Question>
+An agent run has $P = 5{,}000$, $g = 2{,}000$ and $S = 30$. How many input tokens does it send?
+
+<Answer>
+$30 \times 5{,}000 + 2{,}000 \times 30 \times 29 / 2 = 150{,}000 + 870{,}000 = 1.02$M tokens. The growing history is 85% of it.
+</Answer>
+</Question>
+
+<Question>
+A developer adds the current time, to the second, at the top of the system prompt. Cost triples. Why?
+
+<Answer>
+The timestamp changes on every call, so the very first tokens differ each time and the cache never matches. Every call pays full price for the whole context. Put changing information at the end of the context, or round it so it changes rarely.
+</Answer>
+</Question>
+
+<Question>
+Routing 60% of steps to a model that costs 20% as much saves how much, before any quality loss?
+
+<Answer>
+New cost $= 0.4 \times 1 + 0.6 \times 0.2 = 0.52$ of the original, a 48% saving. Whether it is worth it depends on how many tasks the cheaper model now fails.
+</Answer>
+</Question>

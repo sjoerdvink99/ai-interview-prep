@@ -1,0 +1,147 @@
+import { DiskArrayViz } from '../../viz/equipment/DiskArrayViz'
+import { ParityViz } from '../../viz/equipment/ParityViz'
+import { StorageLadderViz } from '../../viz/equipment/StorageLadderViz'
+
+export const meta = {
+  title: 'Storage',
+  summary: 'Fast storage is expensive and cheap storage is slow, so data centers use several kinds. Disks die every day, and the data survives because it is spread out.',
+  goals: [
+    'Put memory, flash, hard disks and tape in order of speed and price',
+    'Explain how parity brings back the data of a dead disk',
+    'Compare copies and parity by how many disks they can lose and how much space they cost',
+    'Estimate how many disks die per day in a large data center',
+  ],
+  terms: [
+    ['Memory', 'Very fast storage that holds what a chip works on right now. It forgets everything when the power goes off.', 'A stick of 64 GB in a server'],
+    ['Flash', 'Storage in chips without moving parts. It keeps data without power.', 'The storage in your phone'],
+    ['Solid-state drive (SSD)', 'A drive made of flash chips.', 'The drive in a modern laptop'],
+    ['Hard disk', 'A drive that stores data on spinning magnetic plates, read by a moving arm.', 'A 30 TB drive the size of a thick paperback'],
+    ['Tape', 'A long magnetic ribbon in a cassette, used for data that is rarely read.', 'The archive of a research lab'],
+    ['Copies', 'The same data stored in full on several disks. Also called replication.', 'Three copies in three racks'],
+    ['Parity', 'An extra piece, worked out from the data, that lets you rebuild a lost piece.', 'The sum of three numbers'],
+    ['Erasure coding', 'Parity with several extra pieces, so that several disks can die at once.', '17 data pieces and 3 parity pieces'],
+    ['Backup', 'A separate older copy that you can go back to after a mistake or an attack.', 'Last night’s copy in another building'],
+  ],
+}
+
+In 2025 the storage company Backblaze ran about 344,000 hard disks. [4,317 of them died](https://www.tomshardware.com/pc-components/hdds/cloud-storage-company-releases-its-2025-hard-drive-reliability-report-overall-annualized-failure-rate-drops-to-1-36-percent-21-percentage-points-lower-than-last-year), which is about 12 every day. Its customers did not notice. This lesson explains where data lives and how it survives.
+
+## The idea in plain words
+
+Think of how you keep papers. The page you are working on lies on your desk. Papers you need this week are in a drawer. Old ones are in a cabinet, and very old ones are in a box in the attic.
+
+The desk is fast to reach but small and expensive. The attic is slow but nearly free. Nobody keeps everything on the desk, and nobody works from the attic. A data center does the same with data.
+
+## The storage ladder
+
+There are four main steps, from fast to slow:
+
+- **Memory** holds what a chip works on right now. It forgets everything when the power goes off.
+- **Flash** stores data in chips and keeps it without power. A drive made of flash is a **solid-state drive**, or SSD.
+- A **hard disk** stores data on spinning plates. A small arm has to move to the right place first, so it takes longer to answer.
+- **Tape** is a long magnetic ribbon in a cassette. A robot fetches the cassette and a machine winds it to the right spot.
+
+The differences are too large to feel, so the drawing stretches time. It asks how long each one takes if memory answers in one second.
+
+<StorageLadderViz />
+
+<Callout type="try">
+
+1. Click Flash. If memory took one second, flash would take 10 minutes.
+2. Click Hard disk. You would wait 12 hours, and that counts only the time for the plate to turn.
+3. Click Tape. You would wait 14 years. Then look at how much it reads per second. Once a tape runs, it is faster than a hard disk.
+
+</Callout>
+
+The real numbers come from data sheets of a [Samsung flash drive](https://docs.amd.com/api/khub/documents/n_EoL3asOgRPKZfb_gBArA/content), a [Seagate hard disk](https://www.seagate.com/content/dam/seagate/en/content-fragments/products/datasheets/exos-m-v1-2/exos-v1-2-DS2045-4-2511-en_US.pdf) and an [Oracle tape drive](https://oracle.com/au/a/ocom/docs/storage/tape-storage/lto-tape-drives-ds-033631.pdf). The memory numbers are round values for one memory stick.
+
+Price runs the other way. Each step down stores a byte for less money. A tape on a shelf also uses no electricity at all.
+
+## Disks die, and that is fine
+
+One disk rarely breaks. Many disks break all the time. At Backblaze, [1.36% of the disks failed in 2025](https://drj.com/industry_news/backblaze-publishes-2025-drive-stats-report-13-years-of-data-show-a-growing-healthier-drive-fleet/). For the one disk in your house that is a small risk. For 100,000 disks it means almost four dead disks every day.
+
+The simplest protection is **copies**. Store the same file on three disks, and two of them may die. It works well, but you pay for three times the space.
+
+A smarter way is **parity**. [Patterson, Gibson and Katz (1988)](https://doi.org/10.1145/50202.50214) made it popular for disks under the name RAID. You store one extra piece that is worked out from the others. Click through to see how a lost number comes back.
+
+<ParityViz />
+
+With one parity piece you can lose one disk. Large systems add several pieces, so they can lose several disks at once. This is called **erasure coding**. A well-known way to work out the pieces comes from [Reed and Solomon (1960)](https://doi.org/10.1137/0108018). "17 + 3" means 17 pieces of data and 3 pieces of parity on 20 disks. Any 17 of the 20 are enough to rebuild the file.
+
+Now try to destroy a file yourself.
+
+<DiskArrayViz />
+
+<Callout type="try">
+
+1. With 3 copies, kill two disks. The file survives. Kill the third and it is lost. This costs 200% extra space.
+2. Choose 4 + 2 and kill any two disks. It does not matter which ones. A third dead disk loses the file.
+3. Choose 17 + 3. It survives three dead disks and needs only 18% extra space.
+
+</Callout>
+
+So why does anyone still use copies? Reading a copy is simple and fast. Rebuilding one lost piece in a 17 + 3 system means reading 17 other disks. Copies suit data that is used all the time, and parity suits the large rest.
+
+<Callout type="example">
+
+You want to store 100 PB of files on disks of 30 TB. One petabyte (PB) is 1,000 TB.
+
+- **Three copies** need 300 PB, so 300,000 / 30 = **10,000 disks**.
+- **17 + 3** needs 100 × 20 / 17 ≈ 118 PB, so about **3,900 disks**.
+
+Reading one full 30 TB disk at 275 MB per second takes about 30 hours. That is why repairs start at once. While a repair runs, there is one spare fewer.
+
+</Callout>
+
+<Callout type="warn">
+
+**Thinking that parity or copies replace a backup.** They protect against dead disks. If you delete a file by accident, every copy is deleted too. A **backup** is a separate, older copy that you can go back to.
+
+</Callout>
+
+<Callout type="field">
+
+Tape is not a thing of the past. In December 2025 CERN, the European physics laboratory, [reached one exabyte of data](https://home.cern/cern-hits-one-exabyte-stored-experimental-data-lhc/) from its particle collider. That is a million terabytes, and it takes up about 60,000 tapes. Backblaze puts [each file on 20 machines in 20 different cabinets](https://www.backblaze.com/docs/cloud-storage-resiliency-durability-and-availability) with 17 + 3, so even a whole cabinet can lose power without losing a file.
+
+</Callout>
+
+<Callout type="plain">
+
+Fast storage is small and expensive, and slow storage is large and cheap, so data centers use a ladder of four kinds. Disks fail every day in a large building. Copies and parity spread the data, so that a few dead disks never lose a file.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Where would you keep the photos of ten years ago, and where the web page that a million people open today?
+
+<Answer>
+Old photos belong on hard disks or tape, because they are rarely read and cheap space matters most. The popular page belongs in memory or on flash, because it must answer quickly.
+</Answer>
+</Question>
+
+<Question>
+Three data disks hold 4, 9 and 1. The parity disk holds the sum, 14. The disk with the 9 dies. How do you get it back?
+
+<Answer>
+Subtract what is left from the sum. 14 − 4 − 1 = 9.
+</Answer>
+</Question>
+
+<Question>
+A system uses 8 + 3. How many disks can die, and how much extra space does it need?
+
+<Answer>
+Three disks can die. The extra space is 3 / 8, about 38%.
+</Answer>
+</Question>
+
+<Question>
+Why put the 20 pieces of a file in 20 different cabinets and not in one?
+
+<Answer>
+Disks in one cabinet share power and a network switch. If that cabinet goes dark, all pieces are gone at once. Spread over 20 cabinets, only one piece is missing.
+</Answer>
+</Question>

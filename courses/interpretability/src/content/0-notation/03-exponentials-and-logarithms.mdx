@@ -1,0 +1,132 @@
+import { FunctionViz } from '../../viz/FunctionViz'
+
+export const meta = {
+  title: 'Exponentials and logarithms',
+  summary: 'eˣ turns adding into multiplying, and ln x turns multiplying back into adding. Together they explain softmax, log-probabilities and cross-entropy.',
+  goals: [
+    'Sketch eˣ and ln x and say where each grows fast or slowly',
+    'Use the rules ln(ab) = ln a + ln b and ln(aᵇ) = b ln a',
+    'Explain why models work with log-probabilities instead of probabilities',
+    'Say why the log of a probability is always ≤ 0',
+  ],
+  notation: [
+    ['e', 'e', "Euler's number ≈ 2.718"],
+    ['e^x,\\ \\exp(x)', 'e to the x, exp of x', 'The exponential function'],
+    ['\\ln x', 'natural log of x', 'Logarithm with base e: the inverse of eˣ'],
+    ['\\log x', 'log x', 'Usually means ln in ML papers; sometimes base 2 or 10'],
+    ['\\log_2 x', 'log base 2 of x', 'How many times you halve or double; measured in bits'],
+    ['\\log p(x)', 'log probability of x', 'Log-likelihood: ≤ 0, and 0 means certain'],
+  ],
+}
+
+Neural networks constantly convert between two kinds of numbers: **scores** that can be any size (positive or negative), and **probabilities** that must be positive and add up to one. The two functions in this lesson do that conversion in both directions.
+
+## The exponential: repeated multiplication
+
+Start with something familiar: $2^3 = 2 \cdot 2 \cdot 2 = 8$. The exponent counts how many times you multiply.
+
+The **exponential function** $e^x$ (also written $\exp(x)$) uses a special base, $e \approx 2.718$. Three facts are worth remembering:
+
+- $e^0 = 1$.
+- $e^x$ is **always positive**, even for very negative $x$. For example, $e^{-3} \approx 0.05$.
+- Every step of $+1$ in $x$ multiplies the output by about $2.718$, so it explodes quickly: $e^5 \approx 148$.
+
+Why this odd base? Because $e^x$ is the one exponential function whose slope at every point equals its own height. That makes its calculus particularly clean.
+
+The key rule is that exponentials turn **adding into multiplying**:
+
+<Breakdown
+  tex="e^{a + b} = e^a \cdot e^b"
+  parts={[
+    ['e^{a+b}', 'e raised to a sum of two exponents'],
+    ['e^a \\cdot e^b', 'equals the two separate powers multiplied together'],
+  ]}
+/>
+
+Check with small numbers: $e^{1+2} = e^3 \approx 20.1$ and $e^1 \cdot e^2 \approx 2.72 \cdot 7.39 \approx 20.1$.
+
+## The logarithm: undoing the exponential
+
+The **natural logarithm** $\ln x$ answers the question "which power of $e$ gives $x$?". So $\ln(e^3) = 3$ and $e^{\ln 5} = 5$. Each undoes the other.
+
+Facts to remember:
+
+- $\ln 1 = 0$, because $e^0 = 1$.
+- $\ln x$ only accepts **positive** inputs.
+- Between $0$ and $1$ it is negative. For example, $\ln 0.5 \approx -0.69$.
+- It grows very slowly: $\ln 1000 \approx 6.9$.
+
+Because it undoes the exponential, the logarithm turns **multiplying back into adding**:
+
+<Breakdown
+  tex="\ln(ab) = \ln a + \ln b \qquad \ln(a^b) = b \ln a \qquad \ln\tfrac{1}{a} = -\ln a"
+  parts={[
+    ['\\ln(ab)', 'log of a product = sum of the logs'],
+    ['\\ln(a^b)', 'log of a power = the power times the log'],
+    ['\\ln\\tfrac{1}{a}', 'log of one-over-something = minus its log'],
+  ]}
+/>
+
+<FunctionViz fns={['exp', 'log']} start={0.5} />
+
+<Callout type="try">
+1. With **exp** selected, drag the point left. The curve flattens toward $0$ but never touches it: $e^x$ is always positive.
+2. Turn on the derivative curve. It sits exactly on top of $e^x$: the slope equals the height.
+3. Switch to **log** and drag the point toward $0$. The curve plunges downward: $\ln x \to -\infty$ as $x \to 0$.
+</Callout>
+
+## Why machine learning lives in log-space
+
+A language model gives each next token a probability, and the probability of a whole sentence is the **product** of those (see [sums and products](#/learn/notation/sums-and-products)). With 100 tokens of probability $0.1$ each, the product is $10^{-100}$: too small to work with comfortably.
+
+Taking the log turns that product into a sum, which stays manageable:
+
+$$
+\log p(x_1,\dots,x_T) = \sum_{t=1}^{T} \log p(x_t \mid x_{<t})
+$$
+
+Worked example with two tokens of probability $0.5$ and $0.25$:
+
+1. Product of probabilities: $0.5 \cdot 0.25 = 0.125$.
+2. Sum of logs (base 2): $\log_2 0.5 + \log_2 0.25 = -1 + (-2) = -3$.
+3. Check: $2^{-3} = 0.125$. Same answer, but computed by adding.
+
+Every probability lies between $0$ and $1$, so its log is between $-\infty$ and $0$. A log-probability of $0$ means "certain". A very negative one means "very surprised". The usual training loss is the negative of this sum, averaged over the tokens, which is why lower loss means a less surprised model.
+
+<Callout>
+**Logits** are unnormalized log-probabilities: raw scores a model outputs. The [softmax](/courses/ai-foundations/#/learn/neural-networks/softmax) function applies $e^x$ to make them positive, then divides by their total so they add up to one.
+</Callout>
+
+<Callout type="plain">
+The exponential turns "plus" into "times" and makes everything positive. The logarithm turns "times" back into "plus". Models use logs because adding small numbers is safer than multiplying them.
+</Callout>
+
+<Callout type="steer">
+When you steer a model you usually want to make some behavior **more likely by some factor**. A change in log-probability is a ratio: $\log p' - \log p = \log(p'/p)$. An increase of 1 in natural log means about $2.7\times$ more likely. That is why steering effects are often reported as shifts in logits or log-odds.
+</Callout>
+
+## Check yourself
+
+<Question>
+Simplify $\ln(e^3 \cdot e^4)$.
+
+<Answer>
+Exponents add when you multiply: $e^3 \cdot e^4 = e^7$. Then $\ln(e^7) = 7$, because $\ln$ undoes $e$.
+</Answer>
+</Question>
+
+<Question>
+A model assigns probability $0.5$ to the correct token. What is the log-probability in bits (using $\log_2$)?
+
+<Answer>
+$\log_2 0.5 = -1$, because $2^{-1} = 0.5$. The model is "one bit surprised".
+</Answer>
+</Question>
+
+<Question>
+Why can't you take $\ln 0$?
+
+<Answer>
+No power of $e$ equals $0$, because $e^x$ is always positive. As $x$ approaches $0$ from above, $\ln x$ heads to $-\infty$. That is why a model that gives the correct answer probability $0$ would have infinite loss.
+</Answer>
+</Question>

@@ -1,0 +1,120 @@
+import { PrattViz } from '../../viz/PrattViz'
+
+export const meta = {
+  title: 'Precedence, associativity and Pratt parsing',
+  summary: 'Instead of one grammar layer per precedence level, give each operator a number. Pratt parsing turns binding powers into trees.',
+  plain: 'Every operator gets a number saying how strongly it holds on to the things next to it: multiplication grips harder than addition. A Pratt parser reads an expression left to right and, at each operator, asks whether that operator grips harder than the one it is currently inside. If yes, it pulls the next number in; if not, it stops and hands the result back. That single comparison produces the right tree.',
+  terms: [
+    ['binding power', 'A number attached to an operator that says how tightly it holds its operands; higher numbers group first.'],
+    ['operand', 'A value or subexpression that an operator acts on, such as the 2 and 3 in 2 * 3.'],
+    ['Pratt parsing', 'A parsing method for expressions that uses binding powers instead of one grammar layer per precedence level; a more general form of precedence climbing.'],
+    ['left-associative', 'An operator whose chains group from the left, so a − b − c means (a − b) − c.'],
+    ['right-associative', 'An operator whose chains group from the right, so a ^ b ^ c means a ^ (b ^ c).'],
+    ['prefix operator', 'An operator written before its operand, such as the minus in −x.'],
+    ['postfix operator', 'An operator written after its operand, such as the ! in n! for factorial.'],
+  ],
+  goals: [
+    'Explain precedence and associativity as properties of tree shape',
+    'Describe how a Pratt parser uses binding power to decide when to stop',
+    'Make an operator right-associative by adjusting its right binding power',
+    'Predict the tree for an expression given a precedence table',
+  ],
+  notation: [
+    ['\\text{bp}(\\oplus)', 'binding power of op', 'How tightly ⊕ holds its operands'],
+    ['a \\oplus b \\oplus c', 'chain', 'Left-assoc: (a⊕b)⊕c; right-assoc: a⊕(b⊕c)'],
+    ['\\text{expr}(m)', 'parse an expression with minimum power m', 'Stop at operators with bp ≤ m'],
+  ],
+}
+
+**The problem:** turn an expression like `1 + 2 * 3` into the right tree, using a short table of operator strengths instead of a large layered grammar.
+
+## Why not just use the layered grammar?
+
+A layered grammar (lesson 2.4) encodes precedence in nonterminals, with one layer per level: sums, then products, then atoms. Real languages have ten or more levels (comparison, logical and, logical or, bitwise operators, and so on), which means ten nearly identical rules, and adding an operator means restructuring the grammar.
+
+**Pratt parsing** ([Vaughan Pratt, 1973](https://doi.org/10.1145/512927.512931)), a more general form of *precedence climbing*, replaces the layers with a table of numbers. It builds on the operator precedence of [Floyd (1963)](https://doi.org/10.1145/321172.321179). Each operator gets a **binding power**: how tightly it holds its **operands**, the things on either side of it. In the usual table, `+` and `-` have power 1, `*` has 2, and `^` (exponent) has 3.
+
+## The algorithm
+
+The parser has one function, $\text{expr}(m)$, read "parse an expression, but only take operators stronger than $m$". The number $m$ is the binding power of the operator we are currently inside, so $m = 0$ at the top level means "take everything".
+
+```
+expr(min):
+  left = prefix()                  # a number, or ( expr(0) )
+  loop:
+    op = peek()
+    if bp(op) ≤ min: return left   # op binds weaker than our context: stop
+    advance()
+    right = expr(rbp(op))          # parse the right side at op's power
+    left = Node(op, left, right)
+```
+
+In words: read one number. Then look at the next operator. If it is weaker than or equal to the operator we are inside, stop and hand back what we have. Otherwise take it, parse its right side with a recursive call that only accepts stronger operators, and combine the two halves into a node. Repeat.
+
+## Walking through 1 + 2 * 3
+
+1. $\text{expr}(0)$ reads `1`. Next operator: `+`, power 1. Is 1 ≤ 0? No, so take it.
+2. Parse the right side of `+` with $\text{expr}(1)$. It reads `2`. Next operator: `*`, power 2. Is 2 ≤ 1? No, so this inner call takes `*` itself.
+3. The right side of `*` is $\text{expr}(2)$, which reads `3` and reaches the end. The inner call returns `2 * 3`.
+4. Back at the top: `1 + (2 * 3)`. The `*` ended up deeper in the tree, so it is computed first.
+
+Now `2 * 3 + 1`. The top call reads `2`, takes `*` and calls $\text{expr}(2)$ for its right side. That call reads `3`, sees `+` with power 1, and since 1 ≤ 2 it stops. So `*` gets just `3`, and the top loop then takes `+`: `(2 * 3) + 1`.
+
+## Associativity: the same operator twice
+
+**Associativity** decides how a chain of equal-strength operators groups. Subtraction is **left-associative**: `8 - 3 - 1` means `(8 - 3) - 1 = 4`. Exponentiation is **right-associative**: `2 ^ 3 ^ 2` means `2 ^ (3 ^ 2) = 512`.
+
+The right binding power, $\text{rbp}$, controls this:
+
+- **Left-associative**: parse the right side with $\text{rbp} = \text{bp}$. When the inner call meets the second `-`, it compares 1 ≤ 1, which is true, so it stops. The outer loop takes the second `-`, giving `(8 - 3) - 1`.
+- **Right-associative**: parse the right side with a slightly lower power (the figure uses $\text{bp} - 0.5$). The inner call meets the second `^`, compares 3 ≤ 2.5, which is false, so it takes the `^` itself, giving `2 ^ (3 ^ 2)`.
+
+## Try it
+
+The figure shows the tree, the fully bracketed reading, the value, and a trace of every take and stop decision the parser made. Each slider sets one operator's binding power; the switch next to it sets its direction.
+
+<PrattViz />
+
+What to watch, one change at a time (use "Reset" in between):
+
+- Raise `+` above `*`. Type `2 * 3 + 1`: it now reads as `2 * (3 + 1)`.
+- Make `-` right-associative. `8 - 3 - 1` becomes `8 - (3 - 1) = 6` instead of `4`.
+- Make `^` left-associative. `2 ^ 3 ^ 2` becomes `64` instead of `512`.
+
+In each case, read the trace: the change is always a single *stop* turning into a *take*, or the other way round.
+
+<Callout type="idea">
+Precedence and associativity are not about the order in which a computer does things at run time. They are about **the shape of the tree**. Once the tree is fixed, the meaning is fixed. That is why the figure shows the tree, the bracketed reading and the value side by side.
+</Callout>
+
+Pratt parsers are the usual choice for expressions in hand-written compilers (rustc, V8, Clang's expression parser, and the bytecode compiler in [*Crafting Interpreters*](https://craftinginterpreters.com/)). They extend easily to **prefix operators** written before their operand (like `-x`), **postfix operators** written after it (like `n!`), function calls and indexing: each is a new table entry, not a new grammar layer. The rest of the language is usually parsed by recursive descent (lesson 3.3), which calls the Pratt parser whenever it needs an expression.
+
+<Callout type="lens">
+A precedence table is a **tunable** formal representation: changing a single number changes the meaning of every expression. That is a useful property when people and models design a notation together. You can expose the table as the editable surface, show the consequences live (as here), and leave the parser unchanged. It is a small example of a malleable formalism.
+</Callout>
+
+## Check yourself
+
+<Question>
+With the default table, does `2 + 3 * 4` equal 20 or 14?
+
+<Answer>
+14. `*` has the higher binding power, so the tree is `2 + (3 * 4)`.
+</Answer>
+</Question>
+
+<Question>
+With the default table, what tree does `1 - 2 * 3 - 4` produce?
+
+<Answer>
+`((1 - (2 * 3)) - 4)`. `*` binds tighter, so `2 * 3` is grouped first, and `-` is left-associative, so the second subtraction is applied last.
+</Answer>
+</Question>
+
+<Question>
+Which operators are conventionally right-associative, and why?
+
+<Answer>
+Exponentiation ($2^{3^2} = 2^9$), assignment (`a = b = c` assigns c to b, then b to a), and the arrow in function types (`A → B → C` means `A → (B → C)`). In each case the right-grouped reading is the one that is useful; the left-grouped one would be meaningless or rarely wanted.
+</Answer>
+</Question>

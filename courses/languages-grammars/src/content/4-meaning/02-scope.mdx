@@ -1,0 +1,134 @@
+import { ScopeViz } from '../../viz/ScopeViz'
+
+export const meta = {
+  title: 'Scope and binding',
+  summary: 'Which declaration does a name refer to? Binders, scopes, shadowing and free variables.',
+  plain: 'When a program says x, which x does it mean? Scope is the set of rules that answers this, much as "she" in a story refers to the most recently introduced woman. A let introduces a name, and the name keeps that meaning throughout its region of the program, until a newer let with the same name covers it up. A name used where no let introduced it refers to nothing, and the program cannot run.',
+  terms: [
+    ['binder', 'The place where a name is introduced, such as the x in let x = 1 in ….'],
+    ['bound occurrence', 'A use of a name that refers back to some binder.'],
+    ['scope', 'The region of a program in which a name refers to a particular binder.'],
+    ['shadowing', 'When an inner binder reuses a name, hiding the outer binder of that name inside its own scope.'],
+    ['lexical scoping', 'Deciding what a name refers to by reading the program text alone, by looking for the nearest enclosing binder. Also called static scoping.'],
+    ['free variable', 'A use of a name that has no binder around it, so it refers to nothing defined in the expression.'],
+    ['closed expression', 'An expression with no free variables, so it can run on its own.'],
+    ['environment', 'A lookup table from names to their current values, used while the program runs.'],
+    ['alpha-equivalence', 'Two programs that differ only in the names of their bound variables, renamed consistently, are considered the same program.'],
+  ],
+  goals: [
+    'Identify binding and bound occurrences of a variable',
+    'Compute FV(e), the free variables of an expression',
+    'Explain lexical scope and shadowing',
+    'Explain why “declared before use” is checked after parsing',
+  ],
+  notation: [
+    ['FV(e)', 'free variables of e', 'Variables used in e but not bound inside it'],
+    ['FV(\\textsf{let}\\ x = e_1\\ \\textsf{in}\\ e_2) = FV(e_1) \\cup (FV(e_2) \\setminus \\{x\\})', 'FV of let', 'The let binds x in e₂ only'],
+    ['\\sigma : \\text{Var} \\rightharpoonup \\text{Val}', 'sigma, an environment', 'A partial map from names to values'],
+    ['\\sigma[x \\mapsto v]', 'sigma extended with x maps to v', 'Add a binding, or shadow an older one'],
+    ['e \\text{ closed}', 'closed term', 'FV(e) = ∅'],
+  ],
+}
+
+Every name in a program raises a question: *which declaration does it mean?* This lesson gives the rules for answering it, first by reading the text and then while the program runs.
+
+## Binders, uses and scope
+
+In `let x = 1 in x + 1` the name `x` appears twice, in two different roles:
+
+- The first `x` is a **binder**: the place where the name is introduced.
+- The second `x` is a **use**, or **bound occurrence**: it refers back to that binder.
+
+The **scope** of a binder is the region of the program where its name refers to it. In our language the rule is simple: in `let x = e₁ in e₂`, the scope of `x` is exactly $e_2$, the part after `in`. It does *not* include $e_1$.
+
+<ScopeViz />
+
+## Shadowing: the nearest binder wins
+
+Look at the first example in the figure: `let x = 1 in let y = x + 1 in let x = y * 10 in x + y`.
+
+The inner `let x = y * 10` creates a *new* `x`. Inside its scope, which is `x + y`, the outer `x` is unreachable. We say it is **shadowed**. The rule that decides is: **each use refers to the nearest enclosing binder with that name.** So `x` is 1, `y` is 2, the inner `x` is 20, and the program evaluates to 22.
+
+This rule is called **lexical** (or static) scoping, because you can apply it by reading the program text, without running anything. Almost every modern language works this way. The alternative, dynamic scoping, looks names up in whatever happens to be running at the time. It survives in a few places, such as shell variables, and is notoriously hard to reason about.
+
+## Free variables
+
+A use of a name with no binder around it is **free**. It refers to nothing defined in the expression. In the second example in the figure, the final `b` sits outside the scope of `let b`, so it is free, shown in dashed red.
+
+We can compute the set of free variables, written $FV(e)$, with one equation per kind of expression. In words:
+
+- A variable on its own is free.
+- Numbers and booleans have no variables.
+- For an operator or an `if`, collect the free variables of all the parts.
+- For a `let`, collect the free variables of $e_1$, plus those of the body *except* $x$, because the let binds $x$ there.
+
+The same in notation, using the set operations of lesson 0.2 ($\cup$ is union, $\setminus$ is "remove these elements"):
+
+$$
+\begin{aligned}
+FV(x) &= \{x\} \qquad FV(n) = FV(\textsf{true}) = FV(\textsf{false}) = \emptyset \\
+FV(e_1 \oplus e_2) &= FV(e_1) \cup FV(e_2) \\
+FV(\textsf{if}\ e_1\ \textsf{then}\ e_2\ \textsf{else}\ e_3) &= FV(e_1) \cup FV(e_2) \cup FV(e_3) \\
+FV(\textsf{let}\ x = e_1\ \textsf{in}\ e_2) &= FV(e_1) \cup \big(FV(e_2) \setminus \{x\}\big)
+\end{aligned}
+$$
+
+The last line, read aloud: "the free variables of a let are those of the bound expression, together with those of the body minus $x$."
+
+A worked example. For `let a = 2 in a + b`:
+
+$$
+FV = FV(2) \cup \big(FV(a + b) \setminus \{a\}\big) = \emptyset \cup \big(\{a, b\} \setminus \{a\}\big) = \{b\}
+$$
+
+An expression with $FV(e) = \emptyset$ is **closed**. Only closed programs can run on their own. A free variable is what a compiler reports as "unbound variable" or "not defined".
+
+## Why scope is checked after parsing
+
+"Every variable must be declared before it is used" sounds like a rule about syntax, yet parsers do not check it. The reason is the Chomsky hierarchy (lesson 2.8). Matching each use to a binder that may be arbitrarily far away, with arbitrarily long names, is like checking that a string has the form $w\,c\,w$: the same word twice. That is beyond what a context-free grammar can express, as [Floyd (1962)](https://doi.org/10.1145/368834.368898) showed for ALGOL 60.
+
+So compilers split the job. The context-free grammar checks the shape, and a separate pass over the AST resolves names with the rules above. This is the first example of **semantic analysis**, and the type checker of lesson 4.4 is the second.
+
+<Callout type="formal">
+Names are a detail: `let x = 1 in x + 1` and `let y = 1 in y + 1` are the same program. Programs that differ only by consistently renaming bound variables are called **α-equivalent** ("alpha-equivalent"). Some implementations remove names altogether and replace each use by a number, a **de Bruijn index** ([de Bruijn, 1972](https://doi.org/10.1016/1385-7258%2872%2990034-0)), that counts how many binders you must step outwards to reach its own. In `let x = 1 in let y = 2 in x + y`, the use of `y` becomes 0 (the nearest binder) and the use of `x` becomes 1 (one further out). Then α-equivalent programs become literally identical.
+</Callout>
+
+## Environments: scope at runtime
+
+When the program runs, scope becomes an **environment**, written $\sigma$ ("sigma"): a lookup table from names to their current values. It is a *partial* map, meaning some names may be missing from it, written $\sigma : \text{Var} \rightharpoonup \text{Val}$.
+
+- Entering a `let` adds an entry, written $\sigma[x \mapsto v]$: "$\sigma$, but with $x$ now mapped to $v$".
+- Leaving the `let` removes the entry again.
+- Shadowing is simply a new entry that hides an older one with the same name until it is removed.
+
+For the shadowing example, the environment grows from $\emptyset$ to $x \mapsto 1$, then $x \mapsto 1, y \mapsto 2$, then $x \mapsto 20, y \mapsto 2$ inside the innermost body. The stack machine of lesson 5.2 implements exactly this with two instructions, `BIND` and `UNBIND`.
+
+<Callout type="lens">
+Reference resolution is a central problem in human–AI dialogue: "make *it* bigger", "use *that* colour for *those* nodes". [Bolt (1980)](https://doi.org/10.1145/800250.807503) let people resolve such words by pointing while they spoke. These are variables whose binders lie somewhere in the conversation or on the screen, and the system silently picks one. Treating dialogue context as an explicit environment, with visible binders, scopes and shadowing ("*it* now refers to the new chart"), turns a source of silent errors into something a person can inspect and correct.
+</Callout>
+
+## Check yourself
+
+<Question>
+In `let a = 1 in a + b`, which variable uses are bound and which are free?
+
+<Answer>
+The `a` in `a + b` is bound by `let a`. The `b` is free: nothing binds it. So $FV = \{b\}$ and the expression is not closed.
+</Answer>
+</Question>
+
+<Question>
+Compute $FV(\textsf{let}\ x = y\ \textsf{in}\ x + z)$.
+
+<Answer>
+$FV(y) \cup (FV(x + z) \setminus \{x\}) = \{y\} \cup (\{x, z\} \setminus \{x\}) = \{y, z\}$.
+</Answer>
+</Question>
+
+<Question>
+In `let x = 1 in let x = x + 1 in x`, which `x` does `x + 1` refer to? What is the value?
+
+<Answer>
+The outer one. The inner binder's scope is only its body, not its own definition, so `x + 1` sees `x = 1`. The inner `x` is therefore 2, and the final `x` refers to the inner binder, so the program evaluates to 2.
+</Answer>
+</Question>

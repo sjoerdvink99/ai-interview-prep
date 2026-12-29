@@ -1,0 +1,107 @@
+import { NoveltyViz } from '../../viz/tasks/NoveltyViz'
+
+export const meta = {
+  title: 'Never running out of ideas',
+  summary: 'Sometimes the fastest way to a goal is to stop aiming at it. Open-ended systems collect what is new and use it later.',
+  goals: [
+    'Explain why a search for a goal can get stuck',
+    'Explain how novelty search works',
+    'Say what POET and OMNI add',
+    'Give the two conditions for open-endedness',
+  ],
+  terms: [
+    ['Novelty search', 'A search that rewards being different from everything before, not being closer to a goal.', 'Visiting a place nobody has been'],
+    ['Stepping stone', 'A result that looks useless and makes a later one possible.', 'Vacuum tubes led to computers'],
+    ['Open-ended', 'Keeps producing things that are new to an observer and that the observer can learn from.', 'Science'],
+  ],
+  papers: ['lehman-2011', 'wang-2019', 'zhang-2023', 'hughes-2024'],
+}
+
+Nobody who invented the vacuum tube was trying to build a computer. If you had asked them to work toward a computer, they would not have made vacuum tubes. Yet the first electronic computers were full of them.
+
+## The idea in plain words
+
+You are in a city and want to reach a tower that you can see. You always walk toward it. After three minutes, you stand in a dead end with the tower right behind the wall. To get there, you must first walk away from it.
+
+A search that only accepts progress toward the goal cannot walk away. A search that wants to see new streets will leave the dead end, because it has already been there.
+
+<NoveltyViz />
+
+<Callout type="try">
+
+1. With **Get closer**, raise the steps to 80. The search visits six places and stays behind the wall.
+2. Switch to **Go somewhere new**. It wanders in all directions and does not know where the goal is.
+3. Around step 70, it reaches the goal anyway.
+
+</Callout>
+
+This is **novelty search**, by [Lehman and Stanley (2011)](https://doi.org/10.1162/EVCO_a_00025). In their maze, robots that were rewarded for ending up in new places found the exit much more often than robots that were rewarded for getting closer.
+
+The useful things it finds along the way are **stepping stones**. You often cannot tell in advance which ones will matter.
+
+<Callout type="example">
+
+In the figure, the search for the goal takes the step that brings it closest. After five steps, it is at the wall. Every free place next to it is farther away, so it stays.
+
+The other search visits 70 places before it finds the goal, and most of them were useless. That is the price. It is paid because nobody can know which ones lead around the wall.
+
+</Callout>
+
+## Inventing the problems too
+
+[Wang et al. (2019)](https://arxiv.org/abs/1901.01753) went further. Their system POET invents landscapes for a walking robot and trains a robot for each. Then it tries out robots in each other's landscapes. A robot that learned to cross gaps may turn out to be the best at climbing stairs. Some of the hardest landscapes could not be learned directly at all. They were solved only with a detour through others.
+
+There is a catch. Endless new things include endless boring ones. "Walk 1 meter", "walk 2 meters" and "walk 3 meters" are all new. [Zhang et al. (2023)](https://arxiv.org/abs/2306.01711) ask a language model which task is interesting. It has read so much from people that it has a sense of what they find worthwhile. Their system is called OMNI.
+
+## What counts as open-ended?
+
+[Hughes et al. (2024)](https://arxiv.org/abs/2406.04268) give a definition with two conditions. A system is **open-ended** for an observer if what it produces is
+
+- **novel**, so that the observer cannot predict what comes next, and
+- **learnable**, so that the observer gets better at understanding it by looking at what came before.
+
+A television with noise is novel and not learnable. A clock is learnable and not novel. Science is both. The authors argue that a system must be open-ended to become better than people in general.
+
+<Callout type="warn">
+
+**Dropping goals altogether.** In a small maze, wandering works. In a large world, there are too many new places. Practical systems mix the two. They keep many different things and still prefer good ones. The [archive](#/learn/code/agents-that-rewrite-themselves) in the next module does this.
+
+</Callout>
+
+<Callout type="research">
+
+The definition needs an observer. What is new and learnable for a beginner is neither for an expert. So a creative AI tool should be judged with its user in mind. How would you measure whether the suggestions of a tool are still new and learnable for one person?
+
+</Callout>
+
+<Callout type="plain">
+
+A search that only accepts progress gets stuck. A search for new things collects stepping stones and can find ways around. Open-ended means new and learnable at the same time, for a given observer.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does the first search in the figure stay behind the wall?
+
+<Answer>
+All free neighbors are farther from the goal. It accepts only steps that bring it closer, so it has none left.
+</Answer>
+</Question>
+
+<Question>
+A program prints endless random letters. Is it open-ended by the definition of Hughes et al.?
+
+<Answer>
+No. Each letter is a surprise, and earlier letters do not help you to predict later ones. It is novel and not learnable.
+</Answer>
+</Question>
+
+<Question>
+What problem does OMNI solve for a system that invents its own tasks?
+
+<Answer>
+There are endless tasks that are new and pointless. OMNI uses the judgment of a language model to choose the interesting ones.
+</Answer>
+</Question>

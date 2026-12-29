@@ -1,0 +1,93 @@
+import { ConnectionViz } from '../../viz/ConnectionViz'
+
+export const meta = {
+  title: 'Who can see whom',
+  summary: 'MLPs, convolutions, recurrent networks, graph networks and transformers differ mainly in one choice, which inputs each output may read.',
+  goals: [
+    'Describe five network designs by which inputs an output can read',
+    'Work out how far information travels after several layers',
+    'Explain what an inductive bias is, with an example',
+    'Pick a sensible design for a new kind of data',
+  ],
+}
+
+You have now met several kinds of networks. They look like a zoo, but they share one plan. Every one of them turns a set of inputs into a set of outputs with weighted sums. What differs is the **connection pattern**.
+
+## The idea in plain words
+
+Think of a company where everybody writes a report each day, based on the reports of others.
+
+- In one company you read only what your two neighbors wrote. That is a **convolution**.
+- In another, a single folder is passed from desk to desk. That is a **recurrent network**.
+- In a third, you read the reports of the people you work with. That is a **graph network**.
+- In a fourth, everybody may read every report and decides what is relevant. That is **attention**.
+
+## See it
+
+<ConnectionViz />
+
+<Callout type="try">
+1. Pick *Convolution* and click output 4. It reads three inputs. Raise the layers to 2, then 3. It now reaches five, then seven.
+2. Pick *Graph*. The purple arcs are the links. After one layer an output knows its direct neighbors. After two it also knows the neighbors of its neighbors.
+3. Pick *Recurrent*. The grid is a triangle, because an output can only see what came before it.
+4. Pick *Attention*. One layer is enough to reach everything.
+</Callout>
+
+## Built-in assumptions
+
+Each pattern makes an assumption about the data. This is called an **inductive bias**. [Battaglia et al. (2018)](https://arxiv.org/abs/1806.01261) compare network designs in this way.
+
+| Design | What it assumes | Good for |
+| --- | --- | --- |
+| MLP | nothing | small sets of unrelated inputs |
+| Convolution | nearby things belong together, and a pattern looks the same everywhere | images, sound |
+| Recurrent | order matters, and the past can be summed up | streams of data |
+| Graph network | the links are known and matter | molecules, road maps, social networks |
+| Transformer | very little, anything may be related to anything | text, and nearly everything when data is plentiful |
+
+A strong assumption is a head start. If it is true, the network needs fewer examples, because it does not have to discover the assumption itself. If it is false, it gets in the way.
+
+<Callout type="example">
+A network should recognize a cat anywhere in a photo.
+
+- A **convolution** uses the same weights everywhere. Once it knows a cat in the left corner, it knows one in the right corner.
+- An **MLP** has separate weights for every pixel. It needs examples of cats in every corner.
+</Callout>
+
+## The price of looking everywhere
+
+Attention compares every input with every other input. With 1,000 inputs that is a million pairs. With 10,000 inputs it is a hundred million. Ten times more input costs a hundred times more work. A convolution grows only ten times. Long inputs are the main cost of transformers, and a lot of research goes into making them cheaper.
+
+<Callout type="real">
+Graph networks are used where the links are given. Researchers use them to predict properties of molecules, with atoms as nodes and chemical bonds as links ([Gilmer et al., 2017](https://arxiv.org/abs/1704.01212)). A transformer can be seen as a graph network in which everybody is linked to everybody, and the strength of every link is computed on the spot.
+</Callout>
+
+<Callout type="plain">
+Choosing a network means choosing who can see whom. Strong assumptions save data. Weak assumptions need more data but fit more problems.
+</Callout>
+
+## Check yourself
+
+<Question>
+A convolution reads one neighbor on each side. How many inputs can reach an output after 4 layers?
+
+<Answer>
+Nine. Each layer adds one on each side, so $1 + 2 \cdot 4 = 9$.
+</Answer>
+</Question>
+
+<Question>
+You want to predict traffic on every road of a city. Which design fits?
+
+<Answer>
+A graph network. The roads are the links, and traffic on one road affects the roads connected to it. Neighbors on a map are not always connected, so a plain convolution would assume the wrong thing.
+</Answer>
+</Question>
+
+<Question>
+Why do transformers often need more training data than convolutions on images?
+
+<Answer>
+They start with fewer assumptions. A convolution already knows that nearby pixels belong together. A transformer has to learn that from examples ([Dosovitskiy et al., 2020](https://arxiv.org/abs/2010.11929)).
+</Answer>
+</Question>

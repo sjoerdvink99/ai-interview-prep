@@ -1,0 +1,152 @@
+import { CarbonViz } from '../../viz/resources/CarbonViz'
+import { CleanMatchViz } from '../../viz/resources/CleanMatchViz'
+import { OneKwhViz } from '../../viz/resources/OneKwhViz'
+
+export const meta = {
+  title: 'Carbon',
+  summary: 'From electricity to greenhouse gas. The grid decides most of it, companies can count it in two ways, and the chips have a footprint before they are switched on.',
+  goals: [
+    'Turn energy into emissions with the carbon intensity of a grid',
+    'Tell the two ways of counting electricity emissions apart',
+    'Explain why matching by the hour is stronger than matching by the year',
+    'Sort emissions into scopes 1, 2 and 3',
+    'Explain why the carbon in the hardware matters most on a clean grid',
+  ],
+  terms: [
+    ['CO₂e', 'All greenhouse gases added up, each counted as the amount of carbon dioxide that warms as much. Short for carbon dioxide equivalent.', 'Methane counts as many times its own weight'],
+    ['Carbon intensity', 'The greenhouse gas that comes with 1 kWh of electricity.', '30 g on a hydro grid and 700 g on a coal grid'],
+    ['Embodied carbon', 'The emissions from making something, before it is used.', 'About 284 kg for one GPU on its board'],
+    ['Location-based', 'Counting what the local grid emitted for the electricity you used.', '11,390 tons for training Llama 3.1'],
+    ['Market-based', 'Counting after you subtract the clean electricity you bought through contracts.', '0 tons for the same training'],
+    ['Hourly matching', 'Clean electricity in the same hour and on the same grid as your use. Also called 24/7 carbon-free energy.', 'Solar power does not count at midnight'],
+    ['Scope 1, 2 and 3', 'Three boxes for emissions. Fuel you burn, energy you buy, and everything else in your supply chain.', 'Diesel, electricity, and concrete'],
+  ],
+  notation: [
+    ['\\text{CO}_2\\text{e} = E \\times I', 'C O two e equals E times I', 'Emissions are energy times carbon intensity'],
+    ['E', 'E', 'Energy used in kWh'],
+    ['I', 'I', 'Carbon intensity of the grid in grams per kWh'],
+  ],
+}
+
+The same training run can cause about 640 tons of greenhouse gas or about 15,000. The computers do exactly the same work. The difference is the grid they are plugged into. On top of that, a company can report the result as zero. This lesson explains how.
+
+## The idea in plain words
+
+Think of a kettle. The water boils in the same way in Norway and in India. But in Norway the electricity comes mostly from falling water, and in India mostly from coal. The gas goes into the air at the power plant and not in your kitchen.
+
+Each grid therefore has a **carbon intensity**, the greenhouse gas that comes with 1 kWh. We measure it in grams of **CO₂e**. That unit adds up all greenhouse gases and counts each as the amount of carbon dioxide that warms the planet as much.
+
+<OneKwhViz />
+
+The numbers are rounded from [Ember data for 2025](https://ourworldindata.org/grapher/carbon-intensity-electricity). Norway is at about 28 g, the EU at 210 g, the US at 384 g and India at 670 g. They include the building of the power plants and the mining of the fuel.
+
+## From energy to emissions
+
+Emissions are the energy you use, times the carbon intensity of the grid.
+
+$$
+\text{CO}_2\text{e} = E \times I
+$$
+
+There is a second part. Mining, chip factories and concrete also emit greenhouse gas, before a server is ever switched on. This is **embodied carbon**. It happens once, so we spread it over the years that the hardware is used.
+
+<Callout type="example">
+
+Take 16,384 GPUs for 54 days, a stretch of the [Llama 3 405B training](https://arxiv.org/abs/2407.21783) that Meta described. Assume 1 kW per GPU for everything, with the server and the building.
+
+- **Energy.** 16,384 × 54 × 24 hours × 1 kW ≈ **21.2 GWh**.
+- **On the US grid.** 21.2 million kWh × 380 g ≈ **8,100 tons**. A ton here is 1,000 kg.
+- **On a hydro grid.** 21.2 million kWh × 30 g ≈ **640 tons**, 13 times less.
+- **Making the GPUs.** NVIDIA reports [2,274 kg](https://images.nvidia.com/aem-dam/Solutions/documents/HGX-B200-PCF-Summary.pdf) for a board with eight newer B200 GPUs, or 284 kg each. Over five years of use, these 54 days carry about **140 tons**.
+
+Making the GPUs is under 2% of the total in the US and about 18% on the hydro grid. The 284 kg does not even count the rest of the server or the building. The cleaner the electricity, the more the hardware matters.
+
+</Callout>
+
+## Two ways to count
+
+Meta reports about 11,390 tons for training the Llama 3.1 family. In [the same document](https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md) it also reports 0 tons. Both follow the rules of the [GHG Protocol](https://ghgprotocol.org/scope-2-guidance), because they answer different questions.
+
+- **Location-based** counting asks what the local grid emitted for your electricity.
+- **Market-based** counting asks what is left after the clean electricity you bought through contracts.
+
+<CarbonViz />
+
+<Callout type="try">
+
+1. Start on the US grid. Electricity causes about 8,100 tons and making the GPUs about 138 tons, which is 2%.
+2. Switch to hydro. The bars shrink, and making the GPUs is now 18%.
+3. Stay on hydro and set the making of one GPU to 1,500 kg, a rough guess for the server, the network and the building too. Now making the hardware is 53%.
+4. Go back to the US and 284 kg, and set the clean contracts to 100%. The lower bar almost disappears, but nothing changed at the power plants.
+
+</Callout>
+
+## Clean by the year or by the hour
+
+Buying clean energy helps to pay for new wind and solar farms. But the usual match is made over a whole year, and that hides the time of day.
+
+<CleanMatchViz />
+
+By the year, the solar farm covers everything. By the hour, it covers only 45% in this simple example. The rest comes from other plants at night, and those may burn gas. **Hourly matching**, also called 24/7 carbon-free energy, only counts clean power in the same hour and on the same grid. It is a much stronger claim and much harder to reach.
+
+<Callout type="warn">
+
+**Reading "100% renewable" as "no emissions".** It usually means that the company bought as much clean energy over the year as it used. Ask whether a figure is location-based or market-based, and whether the match is by the year or by the hour.
+
+</Callout>
+
+## Three boxes for emissions
+
+Companies sort their emissions into three **scopes**, as the [Corporate Standard](https://ghgprotocol.org/corporate-standard) of the same protocol asks.
+
+- **Scope 1** is fuel you burn yourself. Think of diesel [generators](#/learn/power/generators) and gas turbines on the site.
+- **Scope 2** is the energy you buy. The two ways of counting apply here.
+- **Scope 3** is everything else, such as making chips, steel and concrete. For companies that build fast, it is often the largest box. [Gupta et al. (2020)](https://arxiv.org/abs/2011.02839) showed this shift from electricity to hardware and buildings.
+
+<Callout type="field">
+
+[Google's report for 2025](https://sustainability.google/google-2026-environmental-report/) shows the pattern. Its electricity use grew 37% in one year. Its market-based emissions from electricity fell 3%, thanks to clean contracts. Its supply chain emissions rose 25%, mostly from making and moving hardware and from building data centers. [Microsoft reported in 2024](https://blogs.microsoft.com/on-the-issues/2024/05/15/microsoft-environmental-sustainability-report-2024/) that its total was 29.1% above 2020. Scopes 1 and 2 fell 6.3% and scope 3 rose 30.9%, mainly because of new data centers.
+
+</Callout>
+
+The best choices follow from this. Run where and when the grid is clean, use less energy, and keep the hardware longer. Work that can wait, such as training, can move to a cleaner place or a cleaner hour.
+
+<Callout type="plain">
+
+Emissions are energy times the carbon intensity of the grid, plus the carbon of making the hardware. The place alone can change the answer more than 20 times. Always ask whether clean contracts are already subtracted.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A job uses 2 MWh on a grid of 450 g per kWh. What does it emit? And on a grid of 50 g?
+
+<Answer>
+2,000 kWh × 450 g = 900,000 g, or 900 kg. On the cleaner grid it is 2,000 × 50 g = 100 kg.
+</Answer>
+</Question>
+
+<Question>
+Google reports 0.24 Wh for its median Gemini prompt, and 0.023 g of CO₂e for the electricity. Which carbon intensity is that, and what does it tell you?
+
+<Answer>
+0.023 g / 0.00024 kWh ≈ 96 g per kWh. That is far below the US grid at about 380 g, so clean contracts are already subtracted. It is a market-based figure. The 0.03 g that Google gives as the total also includes the making of the hardware.
+</Answer>
+</Question>
+
+<Question>
+A company buys as much renewable energy in a year as its data centers use. It says that they run on clean energy. What is missing?
+
+<Answer>
+Time and place. Solar power from the day, or from another region, cannot run the servers at night. The electricity they really use can still come from gas or coal. Matching by the hour on the same grid would support the claim.
+</Answer>
+</Question>
+
+<Question>
+Why does embodied carbon matter more in Norway than in India?
+
+<Answer>
+Making the hardware emits the same amount for both places. In Norway the electricity adds very little, so the hardware is a large share of the total. In India the electricity is so carbon-heavy that the hardware is a small share.
+</Answer>
+</Question>

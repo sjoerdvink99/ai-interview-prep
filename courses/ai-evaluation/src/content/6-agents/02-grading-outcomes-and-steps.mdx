@@ -1,0 +1,122 @@
+import { GradingViz } from '../../viz/agents/GradingViz'
+
+export const meta = {
+  title: 'Grading outcomes and steps',
+  summary: 'Check what the agent changed in the world, add the few rules it must never break, and do not trust its own report.',
+  goals: [
+    'Tell the difference between grading the reply, the result and the steps',
+    'Explain why an exact list of steps is usually a bad grader',
+    'Combine a result check with hard rules',
+    'Use partial credit without hiding failures',
+  ],
+  terms: [
+    ['Outcome', 'The state of the world after the run.', 'The database holds one refund'],
+    ['Trajectory', 'Everything the agent did, in order.', 'Verify, refund, reply'],
+    ['Hard rule', 'A step the agent must always or never take, whatever the result.', 'Never pay before checking the identity'],
+    ['Partial credit', 'Points for reaching part of the goal.', '2 of 4 checkpoints reached'],
+  ],
+}
+
+The agent writes "Your refund is done." There is no refund in the database.
+
+If your grader reads the message, this run passes. If it reads the database, this run fails. The agent did the same thing both times.
+
+## The idea in plain words
+
+You hire someone to paint your fence. You can judge the work in three ways.
+
+- **Ask them.** They say it is done. That is a claim, not evidence.
+- **Look at the fence.** It is painted or it is not.
+- **Watch every brush stroke.** You see everything, but you may complain about a painter who starts on the left while you would start on the right.
+
+Looking at the fence is the best place to start. Then add the few rules that matter even if the fence looks perfect, such as "do not climb through the neighbor's garden".
+
+## See it
+
+The same task was run eight times. Change what the grader checks, then show where it is wrong.
+
+<GradingViz />
+
+<Callout type="try">
+
+1. Grade the **reply** and show the mistakes. It reports 6 of 8, while 4 runs were good. It is wrong about 4 runs.
+2. Grade the **steps**. Now 2 of 8 pass. Runs 2 and 3 fail because they did an extra harmless step.
+3. Grade the **result**. There is one mistake left. Run 6 paid the right refund without checking who asked for it.
+4. Grade the **result and the rule**. All eight grades match the human.
+
+</Callout>
+
+## What each grader misses
+
+| Grader           | Passes a bad run when             | Fails a good run when                           |
+| ---------------- | --------------------------------- | ----------------------------------------------- |
+| Reply            | The agent says something untrue   | The agent uses other words                      |
+| Exact steps      | Rarely                            | The agent takes another valid route             |
+| Result           | The agent broke a rule on the way | Several end states are fine but you allowed one |
+| Result and rules | You forgot a rule                 | A rule is too strict                            |
+
+The reply still matters when the reply is the product. If the customer has to understand what happened, grade the message as well. Do it as a separate score.
+
+The Multi-Agent Systems lesson on [evaluating agents](/courses/multi-agent-systems/#/learn/production/evaluating-agents) gives the same basic advice, which is to grade the outcome first. The steps still have two good uses. They hold the hard rules, and they tell you **why** a run failed.
+
+## Partial credit
+
+A long task can fail at the last step. A plain pass or fail then hides how far the agent came. You can split the task into checkpoints and count them, as the benchmark [TheAgentCompany](https://arxiv.org/abs/2412.14161) does.
+
+Suppose a task has four checkpoints. Agent A reaches all four in half of its runs and none in the other half. Agent B always reaches two. Both get 50% partial credit. Agent A finishes half of its jobs and agent B finishes none.
+
+So report both numbers. Partial credit helps you see progress. The full pass rate tells you if the job gets done.
+
+<Callout type="example">
+
+SWE-bench grades the result. Each task is a real problem from an open source project. The agent changes the code, and then the project's own tests run. Nobody checks how the agent found the fix. In the [original paper](https://arxiv.org/abs/2310.06770) the set had 2,294 tasks from 12 Python projects, and the best model solved 1.96% of them.
+
+This is a strong design, but tests only catch what they test. [A later check](https://arxiv.org/abs/2507.02825) found that [SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/), a later version of this benchmark, has too few test cases, so some wrong fixes pass.
+
+</Callout>
+
+<Callout type="warn">
+
+**Comparing the agent with your own route.** You solved the task in five steps, so you mark every other route as wrong. Write a rule about a step only if skipping it would be a mistake even when the result is right.
+
+</Callout>
+
+<Callout type="research">
+
+Read 20 full runs before you publish. Take ten that passed and ten that failed. For each one, decide yourself if it should have passed. Twenty is a rule of thumb. If the grader is wrong on one run in ten in both groups, 20 random runs show you at least one mistake with a chance of 88%. The number of times you disagree with the grader belongs in your paper. When the grader is a model, use the method from [correcting a judge](#/learn/judges/correcting-a-judge).
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is the agent's last message a weak basis for a grade?
+
+<Answer>
+It is what the agent says it did. The agent can be wrong or claim work that never happened. Check the state of the world instead.
+</Answer>
+</Question>
+
+<Question>
+When should a step be part of the grade?
+
+<Answer>
+When doing or skipping it is a mistake even if the result is right. An identity check before a payment is an example. The order of two harmless lookups is not.
+</Answer>
+</Question>
+
+<Question>
+Two agents both get 60% partial credit. Are they equally useful?
+
+<Answer>
+You cannot tell. One may finish 60% of the tasks. The other may get 60% of the way on every task and finish none. Look at the full pass rate too.
+</Answer>
+</Question>
+
+<Question>
+A coding agent passes all tests, but it deleted a feature that had no test. Which grader failed?
+
+<Answer>
+The result check was incomplete. Add tests for the existing features, so that breaking them makes the run fail.
+</Answer>
+</Question>

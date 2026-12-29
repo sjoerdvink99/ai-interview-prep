@@ -1,0 +1,136 @@
+import { PromptViz } from '../../viz/building/PromptViz'
+
+export const meta = {
+  title: 'Prompts and settings',
+  summary: 'A score belongs to a model together with a prompt and its settings. Change the layout of the prompt and the ranking can flip.',
+  goals: [
+    'Explain why one prompt is not enough to compare two models',
+    'List the settings that must be reported with a score',
+    'Compare models without favoring the one you tuned',
+    'Report a spread over prompts instead of the best one',
+  ],
+  terms: [
+    ['Prompt format', 'How the question is laid out in text.', '"Question:" on one line, or "Q:"'],
+    ['Few-shot', 'Showing the model some solved examples before the question.', 'Five solved problems, then the real one'],
+    ['Temperature', 'A setting for how much chance plays a role in the output.', 'At 0 the model mostly picks its most likely next word'],
+    ['Answer extraction', 'Finding the final answer inside a longer reply.', 'Reading "B" from "I think it is B"'],
+  ],
+}
+
+Two teams test the same two models on the same questions. Team 1 says model A wins. Team 2 says model B wins.
+
+Nobody made a mistake. One team wrote "Question:" above each question and the other wrote "Q:".
+
+## The idea in plain words
+
+Imagine two students taking an exam. The printed version uses an unusual layout. One student is thrown off by it, and the other does not care.
+
+If you see only that one exam, you conclude that the second student knows more. With a normal layout the first student might have won. The layout got mixed up with the knowledge.
+
+Models can be very sensitive to layout. So a score never describes the model alone. It describes the model with that prompt and those settings.
+
+## See it
+
+Two invented models answer the same questions in ten prompt formats. Go through the formats one at a time, as if each was the only one you tried.
+
+<PromptViz />
+
+<Callout type="try">
+
+1. With format 1, model A wins with 71% against 68%.
+2. Move to format 2. Now model B wins with 70% against 64%.
+3. Show all ten formats. A wins in 5 and B wins in 5.
+4. Compare the ranges. A goes from 58% to 78%. B stays between 67% and 72%. Their averages are 70.0 and 69.5.
+
+</Callout>
+
+With all ten formats you can say something useful. The two models are about equally good on average, and model B is far less sensitive to layout. One format could never show you that.
+
+This happens with real models too. [Sclar and colleagues](https://arxiv.org/abs/2310.11324) changed only the formatting of prompts, and never the meaning. For one model, LLaMA-2-13B, accuracy differed by up to 76 points between formats.
+
+## Settings that change the score
+
+Write all of these down for every run.
+
+| Setting                        | Why it matters                                            |
+| ------------------------------ | --------------------------------------------------------- |
+| Exact model version            | A model behind the same name can be updated               |
+| Full prompt, with line breaks  | Layout alone can move the score                           |
+| Solved examples in the prompt  | Which ones, how many, [in what order](https://arxiv.org/abs/2104.08786)                       |
+| Temperature and number of runs | With chance involved, a second run gives another score    |
+| Maximum answer length          | A long solution that gets cut off counts as wrong         |
+| Tools                          | A calculator or search engine changes the task            |
+| Answer extraction              | A right answer that your code cannot find counts as wrong |
+
+The last one deserves a warning. Read some of the answers that were marked wrong. If the model wrote "The answer is twelve" and your code looked for "12", you measured your code.
+
+<Callout type="example">
+
+You compare your new method with an existing one. You try 10 prompts for yours and report the best, 78%. For the other method you use one prompt from its paper and get 72%. You claim a win of 6 points.
+
+Now look at the figure again. The best format for A gives 78%, and B gets 72% at best. Yet their averages differ by half a point. A large part of a "win" can come from trying more prompts.
+
+A fair version takes three steps.
+
+1. Give both methods the same number of prompts to try.
+2. Pick the best prompt for each on a **separate** set of questions.
+3. Report the score of those prompts on the real test set.
+
+</Callout>
+
+## Which comparison do you want?
+
+There are two honest designs, and they answer different questions.
+
+- **The same prompts for every model.** This asks how models do under equal conditions. Use several prompts and report the average and the range.
+- **The best prompt for each model.** This asks what each model can do with good care. Give every model the same tuning effort. [Eliciting full ability](#/learn/limits/eliciting-full-ability) covers this in depth.
+
+Say which one you chose. Mixing them, with a tuned prompt for one and a default prompt for the other, answers no question at all.
+
+<Callout type="warn">
+
+**Copying a score from another paper into your table.** That score came with a different prompt, other settings and perhaps other answer extraction. Run the other model yourself with your setup. If you cannot, mark the number clearly as copied.
+
+</Callout>
+
+<Callout type="research">
+
+Treat the prompt as part of your method. Put the full text in the appendix and keep it in version control next to the code. Then test at least three to five different wordings of it.
+
+If your study is about structured prompts or grammars, this matters even more. A structured prompt also changes the layout. Add a control condition with the same information in a different layout, so that you can separate the effect of the structure from the effect of the formatting.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A paper reports 78% for one model with one prompt. What is missing?
+
+<Answer>
+How much the score changes with other prompts. Without that, you cannot tell if 78% is typical or lucky.
+</Answer>
+</Question>
+
+<Question>
+Why should you choose the best prompt on a separate set of questions?
+
+<Answer>
+Some prompts score well on the test set by luck. If you pick and report on the same questions, that luck ends up in your score.
+</Answer>
+</Question>
+
+<Question>
+Many answers of one model are marked wrong, but the reasoning looks fine. What do you check?
+
+<Answer>
+Whether the answers were cut off by the maximum length, and whether your code can find the final answer in the reply.
+</Answer>
+</Question>
+
+<Question>
+Two models have the same average over ten prompts, but one has a much wider range. Which would you use in a product?
+
+<Answer>
+Usually the one with the narrow range, because its behavior is more predictable when users phrase things differently. The wide one can be a good choice if you control the prompt completely.
+</Answer>
+</Question>

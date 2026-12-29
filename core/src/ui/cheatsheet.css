@@ -1,0 +1,110 @@
+.sheet-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.cheatsheet {
+  max-width: 904px;
+  margin: 0 auto;
+}
+
+.cheatsheet header {
+  margin-bottom: 24px;
+}
+
+.cheatsheet h1 {
+  font-size: 34px;
+  font-weight: 680;
+}
+
+.cheatsheet section {
+  margin-top: 26px;
+}
+
+.cheatsheet h2 {
+  margin-bottom: 4px;
+  font-size: 17px;
+}
+
+.cheatsheet dl,
+.cheatsheet ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.cheatsheet dl > div {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 4px 24px;
+  align-items: baseline;
+}
+
+.cheatsheet dl > div,
+.cheatsheet li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cheatsheet dt {
+  min-width: 0;
+  color: var(--ink);
+}
+
+.cheatsheet dt a:hover {
+  color: var(--accent);
+}
+
+.cheatsheet dd {
+  margin: 0;
+}
+
+.cheatsheet .cheatsheet-formulas > div {
+  grid-template-columns: 270px minmax(0, 1fr);
+  align-items: center;
+}
+
+.cheatsheet-formulas dt {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.cheatsheet-formulas .katex {
+  line-height: 1.1;
+}
+
+.cheatsheet .cheatsheet-numbers > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.cheatsheet-numbers dd {
+  color: var(--ink);
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (min-width: 1100px) {
+  .cheatsheet-numbers {
+    columns: 2;
+    column-gap: 40px;
+  }
+
+  .cheatsheet-numbers > div {
+    break-inside: avoid;
+  }
+}
+
+@media (max-width: 640px) {
+  .cheatsheet dl > div,
+  .cheatsheet .cheatsheet-formulas > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cheatsheet .cheatsheet-numbers > div {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 45%);
+  }
+}

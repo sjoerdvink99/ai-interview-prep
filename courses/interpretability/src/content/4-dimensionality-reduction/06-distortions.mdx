@@ -1,0 +1,132 @@
+import { DistortionViz } from '../../viz/DistortionViz'
+
+export const meta = {
+  title: 'What 2D pictures distort',
+  summary: 'Every map of a high-dimensional space lies somewhere. Learn the two basic ways pictures break neighbourhoods, gluing and tearing, and the scores that measure them.',
+  goals: [
+    'Tell gluing (false neighbours) apart from tearing (missing neighbours)',
+    'Compute the neighbour-preservation score for one point by hand',
+    'Say what trustworthiness and continuity measure',
+    'Say which distortions PCA, Isomap and t-SNE/UMAP tend to make',
+    'Apply a checklist before trusting an embedding plot in a paper',
+  ],
+  notation: [
+    ['\\mathcal{N}_k(i)', 'the k nearest neighbours of i', 'Neighbours in the original, high-dimensional space'],
+    ['\\hat{\\mathcal{N}}_k(i)', 'N hat k of i', 'Neighbours of i in the 2D picture'],
+    ['A \\setminus B', 'A minus B', 'Everything in set A that is not in set B'],
+    ['\\hat{\\mathcal{N}}_k \\setminus \\mathcal{N}_k', 'N hat minus N', 'False neighbours: close in the picture, not in reality (gluing)'],
+    ['\\mathcal{N}_k \\setminus \\hat{\\mathcal{N}}_k', 'N minus N hat', 'Missing neighbours: close in reality, separated in the picture (tearing)'],
+    ['r(i, j)', 'rank of j from i', "j's position when all points are sorted by distance from i: 1 = nearest"],
+    ['T(k)', 'trustworthiness at k', 'Can you trust closeness in the picture? 1 is perfect'],
+    ['C(k)', 'continuity at k', 'Are true neighbours kept together? 1 is perfect'],
+  ],
+}
+
+A 2D plot of 4096-dimensional activations has to throw away almost everything. The question is never *whether* it distorts, but **how**. Knowing the two basic failure modes lets you read any embedding plot with the right amount of suspicion.
+
+## The map-maker's problem
+
+You can't flatten an orange peel without tearing it or squashing it. Every world map makes a choice: some stretch Greenland, some tear the oceans apart. Pictures of high-dimensional data face the same problem, only worse.
+
+Our test case is the **Swiss roll**: a flat sheet of points rolled up in 3D, like a cinnamon roll. The sheet itself is 2D, so a perfect 2D picture exists: unroll it. But a careless method will flatten it by squashing different parts of the sheet on top of each other.
+
+## Two ways to break neighbourhoods
+
+Pick a point $i$. Compare its $k$ nearest neighbours in the original space, $\mathcal{N}_k(i)$, with its $k$ nearest neighbours in the picture, $\hat{\mathcal{N}}_k(i)$. Two things can go wrong:
+
+- **Gluing (false neighbours).** A point is close to $i$ in the picture but not in reality. The picture glued together things that are far apart. Squashing projections do this: looking at the roll straight down its axis flattens its height, so points at very different heights land on top of each other.
+- **Tearing (missing neighbours).** A point is close to $i$ in reality but not in the picture. The picture tore apart things that belong together. Neighbour methods do this when they cut a continuous sheet into separate clusters.
+
+The two counts are always equal for a single point. Each of the $k$ slots in the picture is filled either by a true neighbour or by an impostor, so every impostor pushes out one true neighbour.
+
+<DistortionViz />
+
+<Callout type="try">
+1. The left panel is the unrolled sheet: the ground truth. Click a point near one end. In this panel almost everything is aqua.
+2. Look at the same point in the PCA panel on the right. PCA looks down the roll's axis and flattens its height, so orange impostors from other heights crowd in and some true neighbours (violet) are pushed out. Try points in several places.
+3. Switch the right panel to **Isomap**. The impostors mostly disappear, because Isomap ([Tenenbaum et al., 2000](https://doi.org/10.1126/science.290.5500.2319)) measures distance along the sheet.
+4. Compare the "whole picture" scores at the bottom of the controls for the three methods.
+</Callout>
+
+## Scoring one point
+
+The simplest score is **neighbour preservation**: what fraction of a point's true neighbours are still its neighbours in the picture?
+
+**Worked example.** With $k = 8$, suppose point $i$ keeps 6 of its 8 true neighbours. Its score is $6/8 = 75\%$. The other 2 slots in the picture are filled by false neighbours (glued), and 2 true neighbours went missing (torn). Average this over all points to score the whole picture.
+
+## Trustworthiness and continuity
+
+Neighbour preservation treats every mistake the same. But an impostor that is really the 9th-nearest point is a small mistake, while one that is really the 150th-nearest is a big one. Venna and Kaski ([2001](https://doi.org/10.1007/3-540-44668-0_68), [2006](https://doi.org/10.1016/j.neunet.2006.05.014)) built two scores that weigh mistakes by *how wrong* they are:
+
+<Breakdown
+  tex="T(k) = 1 - \frac{2}{nk(2n - 3k - 1)} \sum_{i=1}^{n} \sum_{j \in \hat{\mathcal{N}}_k(i) \setminus \mathcal{N}_k(i)} \big(r(i,j) - k\big)"
+  parts={[
+    ['j \\in \\hat{\\mathcal{N}}_k(i) \\setminus \\mathcal{N}_k(i)', 'loop over the impostors: neighbours in the picture that are not true neighbours'],
+    ['r(i, j)', "how far down i's true neighbour list j really is (1 = nearest)"],
+    ['r(i,j) - k', 'how far outside the true top k the impostor was; bigger = worse'],
+    ['\\frac{2}{nk(2n - 3k - 1)}', 'a constant that scales the worst possible total to 1'],
+    ['T(k)', '1 minus the scaled penalty: 1 means no impostors at all'],
+  ]}
+/>
+
+- **Trustworthiness** $T(k)$ asks: *can I trust that points near each other in the picture are really near?* It penalizes gluing.
+- **Continuity** $C(k)$ is the same formula with the two spaces swapped. It asks: *are true neighbours kept together?* It penalizes tearing.
+
+<Callout type="plain">
+Pictures fail in two ways. **Gluing** puts strangers next to each other. **Tearing** separates friends. Trustworthiness measures the first, continuity the second. Linear methods like PCA tend to glue; neighbour methods like t-SNE and UMAP tend to tear.
+</Callout>
+
+## Other distortions to keep in mind
+
+- **Stretching.** Distances are scaled unevenly. In t-SNE and UMAP, dense clusters get inflated and sparse ones shrunk, so how crowded a region looks means little.
+- **Global distances.** Gaps between clusters in neighbour methods are mostly arbitrary. [Chari and Pachter (2023)](https://doi.org/10.1371/journal.pcbi.1011288) measured how badly such plots distort single-cell data.
+- **Hubs.** In high dimensions a few points show up in many others' neighbour lists, creating fake central "hubs" ([Radovanović et al., 2010](https://www.jmlr.org/papers/v11/radovanovic10a.html)).
+- **Too many true dimensions.** If the data really spread over 10 dimensions, any 2D picture must fold or tear them somewhere.
+
+<Callout type="warn">
+A checklist before trusting an embedding plot in a paper:
+
+1. Which method, and which settings ($k$, perplexity, `min_dist`)?
+2. Does the pattern survive different seeds and settings?
+3. Does a linear view (PCA) show anything similar?
+4. Is a claim being made about cluster distances or sizes? Neighbour methods can't support it.
+5. Is the conclusion confirmed in the original space, for example with a probe or an intervention?
+</Callout>
+
+<Callout type="steer">
+A steering vector lives in the full activation space, not in the picture. A clean separation in a UMAP plot does not mean a **linear** direction separates the classes, and a messy plot does not mean no such direction exists. Always confirm with a [linear probe](#/learn/steering/linear-representations), and steer along directions computed in the original space.
+</Callout>
+
+## Check yourself
+
+<Question>
+With $k = 10$, point $i$ keeps 7 true neighbours in the picture. How many false neighbours does it have, and how many missing?
+
+<Answer>
+3 of each. The 3 empty slots are filled by impostors (false neighbours), and the 3 true neighbours they displaced are missing.
+</Answer>
+</Question>
+
+<Question>
+In a PCA plot of image-model activations, cats and trucks overlap. Does the model fail to tell them apart?
+
+<Answer>
+Not necessarily. PCA keeps the two directions of largest variance. The cat–truck difference may lie in a direction this view throws away: that is gluing. A linear probe in the full space is the right test.
+</Answer>
+</Question>
+
+<Question>
+An embedding has trustworthiness 0.99 but continuity 0.80. What kind of distortion dominates?
+
+<Answer>
+Tearing. Points that look close really are close (high trustworthiness), but many true neighbours were separated (lower continuity). The method probably split a continuous structure into pieces.
+</Answer>
+</Question>
+
+<Question>
+Why does Isomap unroll the Swiss roll while PCA doesn't?
+
+<Answer>
+Isomap measures distance by walking along the neighbour graph, so points on adjacent layers are far apart: you have to walk around the spiral. PCA uses straight-line distance, which cuts through the roll and treats those layers as close.
+</Answer>
+</Question>

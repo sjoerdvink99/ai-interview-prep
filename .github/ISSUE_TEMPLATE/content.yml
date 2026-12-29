@@ -1,0 +1,22 @@
+name: Mistake in a lesson
+description: A wrong fact, number, formula or answer, or an unclear explanation
+labels: [content]
+body:
+  - type: input
+    id: lesson
+    attributes:
+      label: Lesson
+      description: The address or the title of the lesson
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or unclear?
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: A link that supports the correction

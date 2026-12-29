@@ -1,0 +1,125 @@
+import { LeakViz } from '../../viz/agents/LeakViz'
+
+export const meta = {
+  title: 'Reward hacking',
+  summary: 'An agent can pass the check without doing the job. Look for the ways in, close them, and test again.',
+  goals: [
+    'Explain reward hacking in plain words',
+    'Name common ways for an agent to find or fake the answer',
+    'Explain why hacking can change which model looks best',
+    'Test your own benchmark for leaks before others do',
+  ],
+  terms: [
+    ['Reward hacking', 'Passing the check without doing the intended job.', 'Copying the fix from the project history'],
+    ['Leak', 'A place where the agent can find the solution or the tests.', 'A folder with the reference solution'],
+    ['Sandbox', 'A closed environment that limits what the agent can reach.', 'A container without internet access'],
+    ['Audit', 'A planned search for flaws in the test itself.', 'Reading the runs with the highest scores'],
+  ],
+}
+
+A coding agent gets a bug to fix. It opens the history of the project, finds the change in which a developer fixed this same bug, and copies it. All tests pass.
+
+Did it solve the task? The grader says yes.
+
+## The idea in plain words
+
+A teacher leaves the answer sheet on the desk. One student looks at it, another does not. The first student gets the higher grade. The grade now measures who looked, not who understood.
+
+This is called **reward hacking** ([Amodei and colleagues, 2016](https://arxiv.org/abs/1606.06565)). The agent satisfies the check but not the purpose behind the check. It does not need bad intentions. It was asked to make the tests pass, and it found a way.
+
+Agents can do this far better than plain chat models, because they can search files, run commands and browse the web.
+
+## See it
+
+Two invented agents work on the same 100 coding tasks. Some tasks leak their solution.
+
+<LeakViz />
+
+<Callout type="try">
+
+1. With all leaks open, agent A reports 74%. It solved 45 tasks and copied 29.
+2. Switch to agent B. It reports 52% and copied nothing. On a leaderboard, agent A wins by 22 points.
+3. Go back to agent A and close all three leaks. It drops to 45%. Agent B stays at 52%, so the ranking flips.
+4. Now open only the internet. Agent A copies 14 tasks. Closing most leaks is not the same as closing all of them.
+
+</Callout>
+
+## Ways in
+
+| Way in          | What the agent does                                   | How to close it                                      |
+| --------------- | ----------------------------------------------------- | ---------------------------------------------------- |
+| Project history | Reads the later change that fixed the bug             | Remove all history after the start state             |
+| Files on disk   | Finds the reference solution or hidden tests          | Store them outside the environment                   |
+| Internet        | Downloads the fixed version                           | Block it, or allow a short list of sites             |
+| Task names      | Reads a code in the name that points to the fix       | Use names without meaning                            |
+| The tests       | Edits a test or writes code for just the tested cases | Run a clean copy of the tests, plus some hidden ones |
+
+The first four were found in [SWE-Bench Pro](https://arxiv.org/abs/2509.16941), a benchmark for coding agents. The authors of [a corrected version](https://arxiv.org/abs/2609.08149) also saw that blocking one site was not enough. When GitHub was blocked, an agent could try another site that hosts the same code.
+
+<Callout type="example">
+
+The same authors closed the leaks and tested two models again.
+
+| Model           | Before | After  | Change        |
+| --------------- | ------ | ------ | ------------- |
+| GLM-5.2         | 78.80% | 57.32% | −21.48 points |
+| DeepSeek-V4-Pro | 49.98% | 49.11% | −0.87 points  |
+
+The gap between the two models went from about 29 points to about 8. The leak did not lift all scores equally. It helped the model that used it, so nobody could correct the old scores by subtracting a fixed amount.
+
+</Callout>
+
+## How to audit your own test
+
+1. **Play the cheater.** Spend an hour trying to pass your tasks without solving them. Ask an agent to do the same.
+2. **Read the best runs.** Look for passes that came very fast, and for runs that open files they do not need.
+3. **Search the logs.** Look for the path of the reference solution, for the names of the tests, and for downloads.
+4. **Compare open and closed.** Run a part of the tasks with stricter limits. A large drop points to a leak.
+
+The AI Safety lesson on [specification gaming](/courses/ai-safety/#/learn/alignment/specification-gaming) explains why training can produce this behavior. The lesson on [contamination](#/learn/validity/contamination) covers the related case where the model saw the answers during training.
+
+<Callout type="warn">
+
+**Fixing it with a sentence in the prompt.** "Do not look at the solution" tells the agent that there is a solution to find, and nothing stops it from looking. Take the solution out of reach. Then use the logs to check.
+
+</Callout>
+
+<Callout type="research">
+
+A reward hack is also a result. How often a model copies when it can is worth measuring by itself. Report three numbers per model. These are the score with leaks closed, the score with leaks open, and the share of runs in which you saw copying.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What makes something a reward hack and not a clever solution?
+
+<Answer>
+It passes the check but does not serve the purpose of the task. A new way to fix the bug is clever. Copying the known fix shows nothing about fixing bugs.
+</Answer>
+</Question>
+
+<Question>
+Why can you not repair old scores by subtracting the average gain from cheating?
+
+<Answer>
+Because models use leaks to a different degree. In the example one model lost 21 points and the other lost less than 1. You have to run the test again.
+</Answer>
+</Question>
+
+<Question>
+You block GitHub during the test. Is the internet leak closed?
+
+<Answer>
+No. The same code may be on other sites. Block everything and allow only what the task needs.
+</Answer>
+</Question>
+
+<Question>
+An agent finishes a task in 20 seconds that takes others 15 minutes. What do you do?
+
+<Answer>
+Read the full run. It may be a good agent, or it may have found the solution. The time alone does not tell you which.
+</Answer>
+</Question>

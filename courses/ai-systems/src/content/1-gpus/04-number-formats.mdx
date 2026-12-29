@@ -1,0 +1,122 @@
+import { FormatsViz } from '../../viz/gpus/FormatsViz'
+
+export const meta = {
+  title: 'Number formats',
+  summary: 'FP32, BF16, FP8, FP4: every halving of the bits doubles the speed and halves the memory, if the numbers still fit. Range versus precision, and why BF16 won.',
+  goals: [
+    'Read a floating-point format as sign, exponent and mantissa bits, and say which sets range and which sets precision',
+    'Explain why BF16 replaced FP16 for training',
+    'Explain why training keeps an FP32 master copy of the weights',
+    'Describe block-scaled formats such as MXFP4 and NVFP4 and what the scales cost',
+  ],
+  notation: [
+    ['s,\\ e,\\ m', 's, e, m', 'Sign bit, exponent bits, mantissa (fraction) bits'],
+    ['\\text{E4M3}', 'E four M three', 'An FP8 format with 4 exponent and 3 mantissa bits'],
+    ['\\varepsilon = 2^{-m}', 'machine epsilon', 'Gap between 1 and the next representable number'],
+    ['\\text{bias} = 2^{e-1}-1', 'bias', 'Offset that lets the stored exponent represent negative powers of two'],
+    ['\\text{block scale}', 'block scale', 'One shared scale factor for a small group of low-precision values'],
+  ],
+}
+
+A model with 70 billion parameters is 280 GB in FP32, 140 GB in BF16, 70 GB in FP8 and about 40 GB in FP4. Tensor cores also run faster on narrower numbers: an H100 does 989 TFLOP/s in BF16 and 1,979 in FP8. So every serious deployment asks how few bits it can get away with. The answer depends on how the bits are spent.
+
+## The idea in plain words
+
+A floating-point number is scientific notation in binary: a sign, a power of two (the **exponent**) and the digits (the **mantissa**). Exponent bits decide how large and how small a number can be: the **range**. Mantissa bits decide how finely numbers are spaced: the **precision**. With a fixed number of bits, every bit you give to one you take from the other.
+
+<Breakdown
+  tex="x = (-1)^s \cdot 2^{\,e - \text{bias}} \cdot (1.m)_2"
+  parts={[
+    ['s', 'sign bit'],
+    ['e', 'stored exponent; subtracting the bias allows negative powers'],
+    ['1.m', 'the mantissa with an implicit leading 1, so m bits give m+1 bits of precision'],
+  ]}
+/>
+
+## The formats
+
+| format | bits (e, m) | largest value | relative step $2^{-m}$ | where it is used |
+| --- | --- | --- | --- | --- |
+| FP32 | 8, 23 | $3.4 \times 10^{38}$ | $1.2 \times 10^{-7}$ | optimizer state, master weights |
+| TF32 | 8, 10 | $3.4 \times 10^{38}$ | $9.8 \times 10^{-4}$ | tensor-core input mode for FP32 matmuls |
+| FP16 | 5, 10 | 65,504 | $9.8 \times 10^{-4}$ | older training, some inference |
+| BF16 | 8, 7 | $3.4 \times 10^{38}$ | $7.8 \times 10^{-3}$ | default for training and serving |
+| FP8 E4M3 | 4, 3 | 448 | 0.125 | weights and activations |
+| FP8 E5M2 | 5, 2 | 57,344 | 0.25 | gradients |
+| FP4 E2M1 | 2, 1 | 6 | 0.5 | block-scaled weights (and activations on Blackwell) |
+
+FP4 E2M1 can only represent $0, \pm0.5, \pm1, \pm1.5, \pm2, \pm3, \pm4, \pm6$. That it works at all is thanks to scaling, below.
+
+## Why BF16 won
+
+FP16 and BF16 are both 16 bits. FP16 spends them on precision; BF16 keeps FP32's 8 exponent bits and so its full range. In training, gradients span many orders of magnitude, and in FP16 anything below about $6 \times 10^{-8}$ becomes zero, and anything above 65,504 becomes infinity. FP16 training needs **loss scaling** ([Micikevicius et al., 2017](https://arxiv.org/abs/1710.03740)): multiply the loss by a large factor so gradients stay representable, then divide it out, adjusting the factor whenever an overflow appears. BF16 needs none of that, and the lost precision barely matters for neural networks ([Kalamkar et al., 2019](https://arxiv.org/abs/1905.12322)). That is why it became the default.
+
+## Why keep FP32 master weights
+
+In BF16 the gap between 1.0 and the next number is $2^{-7} \approx 0.0078$. A typical update is a learning rate of $10^{-4}$ times a gradient of order 1. Add $10^{-4}$ to a weight of 1.0 in BF16 and the result rounds back to 1.0: the update vanishes. Training therefore keeps an FP32 copy of the weights for the optimizer to update, and casts it to BF16 for each forward pass. This is where 4 of the [16 bytes per parameter](#/learn/napkin-math/counting-memory) come from.
+
+## Scaling: making 8 and 4 bits work
+
+Narrow formats cover only a small window of values. The trick is to store a **scale** next to the values, so the window moves to where the data is: store $x / s$ in FP8 and remember $s$.
+
+- **Per-tensor scaling**: one FP32 scale for a whole tensor. Simple, but one outlier forces a large scale and crushes small values to zero.
+- **Block scaling**: one scale per small block. [**MXFP4**](https://arxiv.org/abs/2310.10537) uses blocks of 32 values with a power-of-two scale; [**NVFP4**](https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/) uses blocks of 16 with an FP8 scale plus one per-tensor FP32 scale. The scales cost $8/16 = 0.5$ extra bits per value for NVFP4, so "4-bit" is really about 4.5 bits.
+
+For the 70B model, NVFP4 weights are $70.6 \times 10^9 \times 4.5 / 8 \approx 40$ GB, small enough for a single B200 or H200 with room for the cache.
+
+## See it
+
+<FormatsViz />
+
+<Callout type="try">
+1. At about 0.3, every format stores something close; FP4 rounds to 0.5, a 66% error.
+2. Slide up past 448: E4M3 overflows while E5M2 keeps going. Past 65,504, FP16 overflows too; BF16 never does on this slider.
+3. Slide down to $10^{-8}$: FP16 and both FP8 formats round to zero; BF16 still holds the value, with a small relative error.
+4. Watch the relative error while the value is in range. It goes up and down, but its maximum stays the same for each format, because precision is relative and set by the mantissa.
+</Callout>
+
+<Callout type="plain">
+Exponent bits buy range, mantissa bits buy precision. BF16 trades precision for FP32's range, which suits training. Eight- and four-bit formats only work with a scale factor stored next to small blocks of values.
+</Callout>
+
+<Callout type="interview">
+"BF16 vs FP16?" Same size; BF16 has FP32's range and less precision, so it needs no loss scaling, while FP16 overflows and underflows. Follow up with what you would use where: FP32 for optimizer state, BF16 for training math, FP8 for training on Hopper or Blackwell with careful scaling, FP8 or 4-bit block formats for serving weights.
+</Callout>
+
+<Callout type="prod">
+FP8 training works at large scale. DeepSeek-V3 was [trained in FP8](https://arxiv.org/abs/2412.19437) with a separate scale for each small tile of a matrix. NVIDIA’s [Transformer Engine](https://github.com/NVIDIA/TransformerEngine) library defaults to per-tensor scales on Hopper and to block scales on Blackwell. On Blackwell, NVFP4 is supported natively by the tensor cores, so FP4 can speed up the math as well as cut memory; on older GPUs, 4-bit weights are unpacked to BF16 before the multiply, so they save memory and bandwidth but no math.
+</Callout>
+
+## Check yourself
+
+<Question>
+How large is the 8B model's weight file in FP32, BF16, FP8 and NVFP4?
+
+<Answer>
+$8.03 \times 10^9$ parameters times 4, 2, 1 and about 0.5625 bytes (4.5 bits): about 32 GB, 16 GB, 8 GB and 4.5 GB.
+</Answer>
+</Question>
+
+<Question>
+An activation tensor has most values between −2 and 2, and one outlier of 900. You store it in E4M3 with a single per-tensor scale. What goes wrong?
+
+<Answer>
+E4M3's maximum is 448, so the scale must be at least $900/448 \approx 2$, which maps the typical values to about −1 to 1. That is not fatal here, but with outliers of 10,000 the scale would be about 22, pushing small values into the coarse low end of the format or to zero. Per-channel or per-block scales, or handling outliers separately, fix this.
+</Answer>
+</Question>
+
+<Question>
+Why does FP8 training commonly use E4M3 for the forward pass and E5M2 for gradients?
+
+<Answer>
+Weights and activations need precision more than range, so E4M3 (3 mantissa bits) fits them. This is the recommendation of the paper that proposed both formats ([Micikevicius et al., 2022](https://arxiv.org/abs/2209.05433)). Gradients span a wider range of magnitudes and tolerate noise, so E5M2's extra exponent bit is the better trade.
+</Answer>
+</Question>
+
+<Question>
+In BF16, what is $256 + 1$?
+
+<Answer>
+256. Between 256 and 512 BF16 numbers are spaced $256 \times 2^{-7} = 2$ apart, so 257 is exactly halfway between 256 and 258; round-to-nearest-even gives 256. The +1 is lost, the same reason small optimizer updates vanish without FP32 master weights.
+</Answer>
+</Question>

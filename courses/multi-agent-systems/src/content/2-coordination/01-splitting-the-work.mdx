@@ -1,0 +1,120 @@
+import { ScheduleViz } from '../../viz/coordination/ScheduleViz'
+
+export const meta = {
+  title: 'Splitting the work',
+  summary: 'More agents finish sooner only until they all wait for the same chain of tasks. Draw the chain before you add agents.',
+  goals: [
+    'Draw the tasks of a job and what each task needs',
+    'Find the longest chain and use it to say how fast any team can be',
+    'Explain why handovers eat part of the gain of a bigger team',
+    'Write a task that another agent can do without asking questions',
+  ],
+  notation: [
+    ['W', 'W', 'Total work, the time one agent needs for all tasks'],
+    ['L', 'L', 'The longest chain of tasks that must wait for each other'],
+    ['k', 'k', 'The number of agents'],
+    ['\\max(L,\\ W/k)', 'the larger of L and W over k', 'A lower limit on the time of a team of k agents. The real time can be longer.'],
+  ],
+  terms: [
+    ['Task graph', 'A drawing of all tasks, with an arrow from each task to the tasks that need its result.', 'Search before writing'],
+    ['Longest chain', 'The path through the task graph that takes the most time. Also called the critical path.', 'Plan, search, check, write'],
+    ['Handover', 'The moment one agent passes its result to another.', 'A summary of the search'],
+  ],
+}
+
+A report takes one agent 24 minutes. You start four agents and expect it in 6 minutes. It takes 12. Eight agents also need 12. Where did the time go?
+
+## The idea in plain words
+
+Think of cooking dinner with friends. Several people can chop vegetables at once. Nobody can fry them before they are chopped, and nobody can eat before they are fried. A tenth friend in the kitchen will not change that.
+
+Every job has such a **longest chain**, also called the [critical path](https://doi.org/10.1145/1460299.1460318). It is the row of tasks that must wait for each other. A team can never be faster than its longest chain.
+
+<ScheduleViz />
+
+<Callout type="try">
+
+1. Start with one agent. All tasks sit in one row and take 24 minutes.
+2. Go to two agents, then to four. The four searches (s1 to s4) move next to each other, and the job takes 16 and then 12 minutes.
+3. Add a fifth agent. It has nothing to do.
+4. Now set minutes per handover to 2. Every result that moves to another agent takes extra time, and part of the gain is gone.
+
+</Callout>
+
+## How fast can a team be?
+
+Two limits hold for every team. It needs at least the time of the longest chain. It also needs at least the total work divided by the number of agents. The larger of the two counts. [Graham (1969)](https://doi.org/10.1137/0117039) used these limits to show how far a simple schedule can be from the best one.
+
+$$
+\text{time} \ge \max\!\left(L,\ \frac{W}{k}\right)
+$$
+
+Here $W$ is the total work, $L$ is the longest chain and $k$ is the number of agents.
+
+<Callout type="example">
+
+The report has $W = 24$ and $L = 2 + 4 + 3 + 3 = 12$ minutes.
+
+- **Two agents** need at least $\max(12, 24/2) = 12$ minutes. The figure shows 16, because planning, checking and writing each keep one agent waiting.
+- **Four agents** need at least $\max(12, 24/4) = 12$ minutes, and they reach it.
+- **A hundred agents** still need 12 minutes.
+
+The best possible gain is $W / L = 24 / 12 = 2$ times faster. You can know this before you start a single agent.
+
+</Callout>
+
+If you want to go below 12 minutes, more agents will not help. You have to shorten the chain. You could check each search on its own, so that checking happens side by side.
+
+## Good places to cut
+
+A good cut leaves the pieces with little to say to each other. Ask three questions about every piece.
+
+- **Can it start now?** If it waits for another piece, it is part of a chain.
+- **Is the result small?** A search that reads a hundred pages and returns five lines is a good piece. Its reader never needs the hundred pages.
+- **Can somebody check it alone?** A piece with its own test can fail early and be done again.
+
+Two pieces that change the same file fail this test. They need to know about each other all the time. The lesson on [collisions](#/learn/multi-agent/collisions) shows what happens if you cut there anyway.
+
+<Callout type="warn">
+
+**Tasks that are too vague.** "Look into the competitors" gives you three agents that all read the same website. Name the goal, the limits, the sources and the form of the answer. The lesson on [handoffs](#/learn/multi-agent/communication-and-handoffs) has the full list.
+
+</Callout>
+
+<Callout type="research">
+
+Anthropic puts the size of the team in the instructions of [its research system](https://www.anthropic.com/engineering/multi-agent-research-system). A simple fact gets 1 agent with 3 to 10 tool calls. A comparison gets 2 to 4 helpers. A complex question may get more than 10. Without such rules, early versions started far too many helpers for simple questions.
+
+</Callout>
+
+<Callout type="plain">
+
+Draw the tasks and find the longest chain. That chain is the fastest any team can be. Cut the work where the pieces have little to say to each other, because every handover takes time.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A job has 60 minutes of work and a longest chain of 20 minutes. What is the best possible time with 2 agents, and with 10?
+
+<Answer>
+At least 30 minutes with 2 agents, because $60 / 2 = 30$ is larger than 20. At least 20 minutes with 10 agents, because the chain is now the limit.
+</Answer>
+</Question>
+
+<Question>
+Your team has 6 agents and most of them wait. Is a faster model or a seventh agent the better fix?
+
+<Answer>
+A faster model, for the tasks on the longest chain. A seventh agent would wait too, because the chain sets the time.
+</Answer>
+</Question>
+
+<Question>
+Why is "read this long report and return five numbers" a good task for a helper?
+
+<Answer>
+The result is much smaller than the work. The helper reads everything, and the main agent receives only five numbers, so its context stays short.
+</Answer>
+</Question>

@@ -1,0 +1,150 @@
+import { UnfairItemViz } from '../../viz/models/UnfairItemViz'
+
+export const meta = {
+  title: 'Unfair items',
+  summary: 'A question is unfair when equally able models have different chances on it because of the group they belong to.',
+  goals: [
+    'Tell an unfair question from a real difference in ability',
+    'Compute a Mantel-Haenszel odds ratio by hand',
+    'Separate a constant disadvantage from one that depends on ability',
+    'Decide what to do with a flagged question',
+  ],
+  terms: [
+    [
+      'DIF',
+      'Differential item functioning. Equally able models from two groups have different chances on the same question.',
+      'A question with a Markdown table that favors one model family',
+    ],
+    ['Uniform DIF', 'One group has the disadvantage at every ability.', 'The curve is shifted to the right'],
+    ['Non-uniform DIF', 'The disadvantage changes with ability, and may even reverse.', 'The two curves cross'],
+    ['Stratum', 'A layer of models with about the same ability.', 'All models with 10 to 14 right answers'],
+  ],
+}
+
+Models from family A solve a question 50% of the time. Models from family B solve it 30% of the time. Is the question unfair to family B? You cannot tell yet. Family B may simply be weaker.
+
+## The idea in plain words
+
+A math test asks about the rules of baseball. Children who know baseball do better. To find out whether the question is unfair, do not compare all children who know baseball with all who do not. Compare children who are **equally good at math**. If those who know baseball still do better, the question measures baseball as well.
+
+The same test works for AI. Take models of equal ability from two groups. If their chances on a question differ, the question has **differential item functioning**, or DIF. Suppose a question puts its data in a Markdown table. Models that saw many such tables in training may do better on it, no matter how well they reason.
+
+## See it
+
+<UnfairItemViz />
+
+<Callout type="try">
+
+1. Start with group B weaker by 1 and no extra difficulty. Group A answers right 50% of the time and group B 30%. The odds ratio is 1.00. The question is fair and the groups differ in ability.
+2. Set **Group B is weaker by** to 0 and the extra difficulty to 1. The rates are again 50% and 30%. The odds ratio is now 2.72. This time the question is unfair.
+3. Set **Group B is weaker by** to −1, which makes group B stronger. Both groups now answer right 50% of the time. The odds ratio is still 2.72.
+
+</Callout>
+
+Steps 1 and 2 have the same rates and opposite conclusions. Step 3 has no gap in the rates and is still unfair. **The gap between groups does not tell you whether a question is fair.** You have to compare at equal ability.
+
+## The Mantel-Haenszel test
+
+[Mantel and Haenszel (1959)](https://doi.org/10.1093/jnci/22.4.719) made this test for medical studies, and [Holland and Thayer (1986)](https://doi.org/10.1002/j.2330-8516.1986.tb00186.x) brought it to test questions. You cannot see ability directly, so use the total score as a stand-in.
+
+1. Sort the models into layers with about the same total score.
+2. In each layer, count right and wrong answers for both groups.
+3. Combine the layers into one odds ratio.
+
+<Breakdown
+  tex="\alpha = \frac{\sum_k A_k D_k / N_k}{\sum_k B_k C_k / N_k}"
+  parts={[
+    ['k', 'one layer of models with about the same total score'],
+    ['A_k', 'group one, right answers'],
+    ['B_k', 'group one, wrong answers'],
+    ['C_k', 'group two, right answers'],
+    ['D_k', 'group two, wrong answers'],
+    ['N_k', 'all models in the layer'],
+    ['\\alpha', 'the combined odds ratio, where 1 means fair and above 1 means the question favors group one'],
+  ]}
+/>
+
+<Callout type="example">
+
+These counts are invented. There are two layers with 80 models each.
+
+| Layer       | Group one right | Group one wrong | Group two right | Group two wrong |
+| ----------- | --------------- | --------------- | --------------- | --------------- |
+| Low scores  | 10              | 30              | 5               | 35              |
+| High scores | 30              | 10              | 20              | 20              |
+
+1. The top is $10 \times 35 / 80 + 30 \times 20 / 80 = 4.375 + 7.5 = 11.875$.
+2. The bottom is $30 \times 5 / 80 + 10 \times 20 / 80 = 1.875 + 2.5 = 4.375$.
+3. The odds ratio is $11.875 / 4.375 = 2.7$.
+
+At equal total scores, group one has 2.7 times the odds of a right answer. Read this question.
+
+</Callout>
+
+## When the curves cross
+
+A question can favor group one among weak models and group two among strong ones. The two effects may cancel, and Mantel-Haenszel then reports a value near 1. A [logistic regression](https://doi.org/10.1111/j.1745-3984.1990.tb00754.x) can find both kinds.
+
+<Breakdown
+  tex="\text{logit}\,P = b_0 + b_1\theta + b_2 g + b_3(\theta \times g)"
+  parts={[
+    ['\\text{logit}\\,P', 'the logarithm of the odds of a right answer'],
+    ['\\theta', 'the ability, or the total score as a stand-in'],
+    ['g', 'the group, coded as 0 or 1'],
+    ['b_1', 'how much ability helps, which should be large'],
+    ['b_2', 'a constant advantage for one group, called uniform DIF'],
+    ['b_3', 'an advantage that changes with ability, called non-uniform DIF'],
+  ]}
+/>
+
+If both $b_2$ and $b_3$ are close to zero, the question is fair to these two groups.
+
+## Which groups to compare?
+
+Choose groups that differ in something other than the skill. You could compare models from two labs, or models trained mostly on English with models trained on many languages. You can also compare models trained before and after a benchmark appeared. A question that favors the newer group at equal ability may have [leaked into the training data](#/learn/validity/contamination).
+
+[Read chapter 5 of the textbook](https://aimsbook.org/src/chap5.html)
+
+## What it assumes
+
+The method trusts the total score. If most of the test favors one group, the total score is unfair too, and the test finds nothing wrong. DIF finds questions that differ from the rest of the test. It cannot show that the whole test is fair.
+
+<Callout type="warn">
+
+**Deleting every flagged question.** Some flags are chance. If you test 1,000 fair questions at the usual 5% level, you expect about 50 false alarms. Other flags are real parts of the skill. Read the question and find the cause before you remove it.
+
+</Callout>
+
+<Callout type="research">
+
+**Choose the groups before you look.** Write down which groups you compare and why. [Correct for the number](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x) of questions you test. Report how many questions you flagged, how many you removed, and how the ranking changed.
+
+This works for people as well. If your study has human participants, check whether questions favor native speakers or experts from one field.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Group A solves a question more often than group B. Is the question unfair?
+
+<Answer>
+Not necessarily. Group A may be more able. The question is unfair only if models of equal ability have different chances.
+</Answer>
+</Question>
+
+<Question>
+What does a Mantel-Haenszel odds ratio of 1 mean, and what can it miss?
+
+<Answer>
+It means that, on average over the layers, equally able models from both groups have the same odds. It can miss a question that favors one group at low ability and the other at high ability.
+</Answer>
+</Question>
+
+<Question>
+Every question in a benchmark is written in a format that only one model family was trained on. Will a DIF analysis reveal it?
+
+<Answer>
+No. The total score is distorted in the same way as each question, so no single question stands out. You need a second version of the test in another format.
+</Answer>
+</Question>

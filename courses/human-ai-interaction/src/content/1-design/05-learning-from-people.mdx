@@ -1,0 +1,115 @@
+import { TeachViz } from '../../viz/design/TeachViz'
+
+export const meta = {
+  title: 'Systems that learn from you',
+  summary: 'A person can teach a system by showing, correcting and choosing. The faster the loop between teaching and seeing, the better it works.',
+  goals: [
+    'Explain interactive machine learning',
+    'Say why a fast loop helps the person as well as the model',
+    'Compare teaching by example, by correcting an explanation, and by preference',
+    'Name things people want to tell a model beyond labels',
+  ],
+  terms: [
+    ['Interactive machine learning', 'A person trains a model in small, quick steps and sees the effect of each one.', 'Paint a few spots, look, paint more'],
+    ['Label', 'The right answer for one example.', '"This is a hand"'],
+    ['Preference', 'Saying which of two results is better.', '"The second answer is better"'],
+  ],
+  papers: ['fails-2003', 'amershi-2014', 'kulesza-2014', 'kulesza-2015', 'christiano-2017'],
+}
+
+You teach a child what a dog is. You do not hand over 10,000 photos and come back a week later. You point, the child guesses, you laugh and say "no, that is a goat", and you point again.
+
+## The idea in plain words
+
+Most machine learning is slow. Someone labels a lot of data, a model trains, and an expert looks at the result. The person who knows the subject waits outside.
+
+**Interactive machine learning** makes a small loop. You give a few examples. The system shows at once what it has learned. You see where it is wrong and give an example exactly there. The next example is always the most useful one, because you choose it after seeing the mistake.
+
+[Fails and Olsen (2003)](https://doi.org/10.1145/604045.604056) built an early tool for this, called Crayons. Designers painted on a picture to show what was a hand and what was background. The system colored the rest right away.
+
+## See it
+
+<TeachViz />
+
+<Callout type="try">
+
+1. The system starts with two examples. Its green area does not look much like the leaf.
+2. Look for a spot where it is wrong. Add an example there with the right label. Watch the area change.
+3. Try to get above 90% with as few clicks as you can. Clicks just inside and just outside the edge teach the most.
+
+</Callout>
+
+You did something here that no fixed data set can do. You looked at the mistake and answered it.
+
+## People are more than label machines
+
+[Amershi et al. (2014)](https://doi.org/10.1609/aimag.v35i4.2513) looked at many such systems and at the people who used them. Three findings return again and again.
+
+- People do not want to answer an endless row of questions from a machine. They want to decide what to teach.
+- They want to say more than right or wrong. They want to explain *why*, or point to the feature that matters.
+- They want to try things and take them back. People built better models in the same time when they could undo earlier steps.
+
+People also change their mind while they teach. [Kulesza et al. (2014)](https://doi.org/10.1145/2556288.2557238) call this **concept evolution**. Seeing more examples shows people what they really mean by a label. The loop teaches the model, and it also teaches the person.
+
+## Correcting the reason
+
+If a system shows its reasons, you can correct those. [Kulesza et al. (2015)](https://doi.org/10.1145/2678025.2701399) built a program that sorts messages and shows which words made it decide. Users could change the weight of a word directly. They call this **explanatory debugging**. Participants understood the system 52% better than people with a version without these explanations, and they needed fewer corrections.
+
+<Callout type="example">
+
+A filter puts a message about ice hockey under baseball.
+
+- **By label.** You move it to hockey. The system learns a little from every word in it.
+- **By reason.** You see that the word "player" counted for baseball. You lower its weight. One correction fixes many messages.
+
+</Callout>
+
+## Choosing between two
+
+Sometimes you cannot show the right answer. You cannot write down how a robot should move its joints to do a backflip, but you know a good one when you see it. [Christiano et al. (2017)](https://arxiv.org/abs/1706.03741) let people watch two short clips and pick the better one. The system learned a goal from these choices. Feedback on less than 1% of its behavior was enough.
+
+The same idea later shaped chatbots, where people choose the better of two answers. [Foundations of AI](/courses/foundations-of-ai/) explains the training. It also brings a problem, because people do not always prefer what is true. The lesson on [sycophancy](#/learn/social/sycophancy) is about that.
+
+<Callout type="warn">
+
+**Collecting feedback that changes nothing visible.** If you ask people to press thumbs up and they never see an effect, they stop. Show what the system learned from them, and let them undo it.
+
+</Callout>
+
+<Callout type="research">
+
+Study both learners in the loop. Measure how the model improves, and measure what the person came to understand. A system can win on the first and lose on the second.
+
+</Callout>
+
+<Callout type="plain">
+
+Let people teach in small steps and show the effect at once. Let them correct reasons and not only answers. When they cannot show the right answer, let them choose the better of two.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is an example that you pick after seeing a mistake worth more than a random one?
+
+<Answer>
+It shows the system exactly what it does not know yet. A random example is often something it already gets right.
+</Answer>
+</Question>
+
+<Question>
+When is choosing between two results better than giving the right answer?
+
+<Answer>
+When people can recognize a good result and cannot make or describe one, such as a smooth movement or a pleasant text.
+</Answer>
+</Question>
+
+<Question>
+What does a person learn in the loop?
+
+<Answer>
+They learn how the system behaves, and often also what they want, because seeing results makes their own goal clearer.
+</Answer>
+</Question>

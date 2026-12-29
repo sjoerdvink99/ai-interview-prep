@@ -1,0 +1,138 @@
+import { UMAPViz } from '../../viz/UMAPViz'
+
+export const meta = {
+  title: 'Neighbour graphs and UMAP',
+  summary: 'UMAP connects every point to its nearest neighbours, then lays that network out in 2D with springs. It is a very common way to turn activations into pictures.',
+  goals: [
+    'Build a k-nearest-neighbour graph and say what k controls',
+    'Compute a UMAP edge weight from a distance, ρᵢ and σᵢ',
+    'Describe the attracting and repelling forces in the layout',
+    'Explain why the starting layout affects the big picture',
+  ],
+  notation: [
+    ['k', 'k (n_neighbors)', 'How many nearest neighbours each point connects to'],
+    ['\\mathcal{N}_k(i)', 'the k nearest neighbours of i', 'The k points closest to point i in the original space'],
+    ['d_{ij}', 'd i j', 'Distance between points i and j in the original space'],
+    ['\\rho_i', 'rho i', "Distance from i to its single nearest neighbour"],
+    ['\\sigma_i', 'sigma i', "Point i's own distance scale, so every point gets a similar total edge weight"],
+    ['w_{ij}', 'w i j', 'Edge weight between 0 and 1: how strongly i and j are connected'],
+    ['w^{\\text{sym}}_{ij}', 'w sym i j', 'Both directions combined with a fuzzy or: connected if either side says so'],
+    ['\\mathbf{y}_i \\in \\mathbb{R}^2', 'y i', 'Position of point i in the 2D picture'],
+  ],
+}
+
+[PCA](#/learn/linear-algebra/pca) and [random projections](#/learn/dimensionality-reduction/random-projections) are **linear**: they cast a flat shadow of the data. When activations lie on a curved surface, the shadow piles distant regions on top of each other. **Neighbour methods** such as [t-SNE](#/learn/dimensionality-reduction/t-sne) and UMAP ([McInnes et al. 2018](https://arxiv.org/abs/1802.03426)) take a different approach: they only try to keep **who is near whom**.
+
+## The idea in plain words
+
+Think of a social network. Each person links to their few closest friends. Then you lay out the network on paper so that friends sit next to each other and strangers are spread apart. You never measure exact distances on the paper. You only respect the friendships.
+
+UMAP does exactly that, in three steps.
+
+## Step 1: a nearest-neighbour graph
+
+For every point $i$, find its $k$ nearest neighbours in the original space and draw an edge to each. The result is a **graph**: dots connected by lines. It follows curved surfaces, because it only ever connects points that are genuinely close.
+
+$k$, called `n_neighbors` in the UMAP library, is the most important setting:
+
+- **Small $k$** (say 5): very local. Fine detail, but the graph may fall apart into disconnected pieces.
+- **Large $k$** (say 50): more of the overall shape, but edges start to jump across gaps between separate parts of the data.
+
+## Step 2: give each edge a weight
+
+Not every edge is equally strong. UMAP gives each point its own distance scale, so dense and sparse regions are treated alike:
+
+<Breakdown
+  tex="w_{ij} = \exp\!\left(-\frac{d_{ij} - \rho_i}{\sigma_i}\right), \qquad j \in \mathcal{N}_k(i)"
+  parts={[
+    ['d_{ij}', 'the distance from i to its neighbour j'],
+    ['\\rho_i', "the distance to i's very nearest neighbour; subtracting it makes that edge weight exactly 1"],
+    ['\\sigma_i', "i's own scale: large in sparse regions, small in dense ones"],
+    ['w_{ij}', 'the edge weight: 1 for the nearest neighbour, shrinking for farther ones'],
+  ]}
+/>
+
+$\sigma_i$ is found by trial and error (a binary search) so that each point's weights add up to the same total, $\log_2 k$.
+
+**Worked example.** Point $i$'s nearest neighbour is at distance $\rho_i = 2.0$, and $\sigma_i = 0.5$. A neighbour at distance $2.0$ gets $w = e^{0} = 1$. A neighbour at distance $2.5$ gets $w = e^{-0.5/0.5} = e^{-1} \approx 0.37$. A neighbour at $3.0$ gets $e^{-2} \approx 0.14$.
+
+Edge weights can differ in the two directions ($j$ may be among $i$'s closest, but not the other way around). UMAP merges them with a "fuzzy or":
+
+<Breakdown
+  tex="w_{ij}^{\text{sym}} = w_{ij} + w_{ji} - w_{ij}\,w_{ji}"
+  parts={[
+    ['w_{ij},\\ w_{ji}', 'the two one-directional weights'],
+    ['- w_{ij}w_{ji}', 'subtract the overlap so the result stays between 0 and 1'],
+  ]}
+/>
+
+For example, $0.5$ and $0.5$ combine to $0.5 + 0.5 - 0.25 = 0.75$.
+
+## Step 3: lay the graph out in 2D
+
+Start from some 2D positions $\mathbf{y}_i$ and repeatedly apply two forces:
+
+- **Attraction** along every edge, stronger for heavier edges, pulls neighbours together.
+- **Repulsion** from a few randomly chosen non-neighbours keeps everything from collapsing to one point. Picking only a few at random is called **negative sampling**.
+
+Formally the layout minimizes a [cross-entropy](#/learn/probability/entropy-and-kl) between the edge weights $w_{ij}$ and a 2D closeness score $q_{ij} = 1/(1 + a\|\mathbf{y}_i - \mathbf{y}_j\|^{2b})$. The shape constants $a$ and $b$ come from `min_dist`, the minimum spacing you want between points in the picture.
+
+<UMAPViz />
+
+<Callout type="try">
+1. Start at $k = 6$. There are no violet edges: the graph links only points on the same ring, and the layout separates the two rings, even though they cross in the PCA view.
+2. Drag $k$ up to 15. Violet edges appear where the rings pass close to each other. Here they are few and weak, so the layout still keeps the rings apart. When there are many strong ones, they can glue separate groups together.
+3. Set $k$ back to 6 and switch the starting layout to **random**. A ring can come out folded or torn.
+</Callout>
+
+<Callout type="plain">
+UMAP draws a friendship network: each point links to its nearest neighbours, and the picture puts linked points close together. It keeps **neighbourhoods**, not distances. A cluster's size and the gap between clusters say little about the original data.
+</Callout>
+
+## Local versus global structure
+
+How much of the *big* picture UMAP keeps is debated. [Kobak and Linderman (2021)](https://doi.org/10.1038/s41587-020-00809-z) showed that much of the overall arrangement people credited to UMAP comes from its **starting layout**. UMAP starts from a smart layout computed from the graph, while t-SNE traditionally started at random. Given the same start, the two behave much more alike.
+
+You saw why in the figure: once two arcs of a ring start far apart, the purely local forces have nothing to pull them back together.
+
+<Callout type="warn">
+Never read meaning into the **distance between clusters**, the **size** of a cluster, or the **axes** of a UMAP plot. Rerun with several seeds and several values of $k$ before trusting a pattern, and check it against a linear view such as PCA.
+</Callout>
+
+<Callout type="steer">
+UMAP plots of activations are everywhere in interpretability: SAE feature maps, vision-model embeddings, RL agents' state representations. Use them to **find** candidate structure, like a cluster of "agent sees the goal" states. Then verify it with tools that respect the geometry the model actually uses, such as [linear probes](#/learn/steering/linear-representations) or a [steering vector](#/learn/steering/steering-vectors). The model reads its activations with dot products, not with UMAP coordinates.
+</Callout>
+
+## Check yourself
+
+<Question>
+With $\rho_i = 1$ and $\sigma_i = 1$, what is the weight of an edge to a neighbour at distance $3$?
+
+<Answer>
+$w = \exp(-(3 - 1)/1) = e^{-2} \approx 0.14$. A fairly weak edge.
+</Answer>
+</Question>
+
+<Question>
+Why does UMAP subtract $\rho_i$, the nearest-neighbour distance, inside the exponential?
+
+<Answer>
+It makes every point fully connected ($w = 1$) to its nearest neighbour, however sparse its region is. Without it, isolated points could end up with all edge weights near zero and drift away in the layout.
+</Answer>
+</Question>
+
+<Question>
+You raise `n_neighbors` from 5 to 100 on data with two nearby clusters. What do you expect?
+
+<Answer>
+The graph gains edges that span the gap between the clusters. Attraction along those edges pulls the clusters together, so the plot shows more overall structure and less fine detail. The clusters may merge visually.
+</Answer>
+</Question>
+
+<Question>
+Two clusters are 10 units apart in one UMAP run and 3 units apart in another. Has the model changed?
+
+<Answer>
+Not necessarily. Gaps between clusters in UMAP are not meaningful; they depend on the seed, the starting layout and the settings. Compare distances in the original activation space instead.
+</Answer>
+</Question>

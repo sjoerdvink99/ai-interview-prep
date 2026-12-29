@@ -1,0 +1,126 @@
+import { HeavyTailViz } from '../../viz/foundations/HeavyTailViz'
+
+export const meta = {
+  title: 'Thinking about risk',
+  summary:
+    'The working vocabulary of risk: likelihood times severity, risk matrices and where they mislead, heavy tails where a few rare events dominate the total, irreversibility, acting under deep uncertainty, layered defences, and how other industries decide what level of risk is acceptable.',
+  goals: [
+    'Compute expected harm as likelihood × severity and say when that is not enough',
+    'Explain why risk matrices can rank risks wrongly',
+    'Show how heavy tails make the worst 1% of events carry most of the harm',
+    'Contrast the precautionary and proactionary principles and explain why irreversibility matters',
+    'Give examples of explicit risk targets in aviation and nuclear power, and say who sets them',
+  ],
+  terms: [
+    ['Risk', 'The combination of how likely a harm is and how bad it would be', 'A 1-in-1,000 chance of a €1M loss: expected loss €1,000'],
+    ['Risk matrix', 'A grid scoring risks by likelihood category and severity category', 'A 5 × 5 heat map in a corporate risk register'],
+    ['Heavy tail', 'A distribution in which extreme values are far more common than a bell curve predicts, so rare events dominate the total', 'Pandemic death tolls, war casualties'],
+    ['Irreversibility', 'Harm that cannot be undone once it happens, which removes the chance to learn and correct', 'Leaked model weights, extinction of a species'],
+    ['Precautionary principle', 'When harm could be serious or irreversible, lack of full certainty is not a reason to delay protective measures', 'Restricting a chemical before harm is proven'],
+    ['Proactionary principle', 'Weigh the risks of not acting, including lost benefits, as seriously as the risks of acting', 'Delaying a useful drug also costs lives'],
+    ['Defence in depth', 'Several independent layers of protection, so one failure is not enough to cause harm', 'Training, classifiers, monitoring and access controls together'],
+    ['Risk tolerance', 'The level of risk an organisation or society decides to accept', 'Aviation: catastrophic system failures “extremely improbable”'],
+  ],
+}
+
+Every lesson in this course ends up asking the same question: how much risk is acceptable, and who decides? Safety frameworks set thresholds, regulators sort uses into tiers, and companies fill in risk registers. Underneath all of them is a small set of ideas borrowed from engineering, insurance and environmental policy. This lesson collects them, with one idea that matters especially for AI: when harms are heavy-tailed, the average case tells you almost nothing.
+
+## The idea in plain words
+
+A risk has two parts: **how likely** it is and **how bad** it would be. Multiply them and you get the expected harm, which lets you compare a frequent small risk with a rare large one. That works well when you have many events to learn from. It works badly when the worst cases are rare, enormous, or impossible to undo, because then a few events you have never seen dominate everything, and you cannot correct after the fact. Most of AI risk debate is about how to act in exactly that situation.
+
+## Likelihood × severity, and its limits
+
+The basic formula is
+
+$$
+\text{risk} = \text{likelihood} \times \text{severity}
+$$
+
+summed over the ways things can go wrong. A 10% chance of a €10,000 loss and a 0.01% chance of a €10 million loss have the same expected loss, €1,000. Expected value is the right tool when you face many independent bets, as an insurer does. It is a poor guide when one outcome would end the game, because you do not get to average over repetitions.
+
+**Risk matrices** turn the formula into a grid: likelihood and severity each scored, say, 1 to 5, and cells coloured green to red. They are quick and widely used in corporate risk registers, but Tony Cox ([*What’s wrong with risk matrices?*](https://doi.org/10.1111/j.1539-6924.2008.01030.x), 2008) showed they can rank risks wrongly: coarse categories lump together risks that differ by orders of magnitude, a “low likelihood, catastrophic” risk can land in the same cell as a moderate one, and the scores are often subjective. Use them to sort a conversation, not to make a decision.
+
+## Heavy tails
+
+Many kinds of harm are **heavy-tailed**: most events are small, a few are huge, and the huge ones dominate the total. Researchers have found heavy tails in the death tolls of wars ([Clauset 2018](https://doi.org/10.1126/sciadv.aao3580)) and pandemics ([Cirillo and Taleb 2020](https://doi.org/10.1038/s41567-020-0921-x)), and in the sizes of data breaches ([Edwards, Hofmeyr and Forrest 2016](https://doi.org/10.1093/cybsec/tyw003)). For a power law with tail index $\alpha$, the share of total harm from the worst fraction $p$ of events is
+
+$$
+\text{share}(p) = p^{\,1 - 1/\alpha}
+$$
+
+**Worked example.** With $\alpha = 1.2$, the worst 1% of events carry $0.01^{1/6} \approx 46\%$ of all harm. With a thin-tailed (exponential) distribution, the worst 1% carry under 6%. Three consequences follow. Averages from past data understate the risk, because the sample has probably not yet seen the big one. Defences tuned to typical incidents miss what matters. And the case for preparing for “unlikely” extremes becomes an argument about totals, not about pessimism.
+
+## Irreversibility, uncertainty and two principles
+
+**Irreversible** harms deserve extra weight beyond their expected size, because they remove the option to learn and correct. Economists call the value of keeping that option open **option value** ([Arrow and Fisher 1974](https://doi.org/10.2307/1883074)): if waiting gives you information, and acting now cannot be undone, waiting is worth something. In AI, releasing model weights is irreversible in this sense, which is one reason it is debated so hard in [open weights](#/learn/safeguards/open-weights).
+
+When likelihoods themselves are unknown, two principles pull in opposite directions:
+
+| | precautionary principle | proactionary principle |
+| --- | --- | --- |
+| core claim | serious or irreversible threats justify protective action before full scientific certainty | the costs of not acting, including lost benefits, count as much as the risks of acting |
+| classic source | [Rio Declaration, Principle 15 (1992)](https://www.un.org/esa/documents/ga/conf151/aconf15126-1annex1.htm) | [Max More (2004)](https://www.extropy.org/proactionaryprinciple.htm) |
+| applied to AI | test and gate frontier models before release; slow down if unsure | delay costs lives and growth; regulate when harm is shown |
+| main weakness | can block anything, since every action has some uncertain risk | can be too late for harms that cannot be undone |
+
+Most real policy mixes them: precaution for a narrow set of severe, irreversible risks, permissiveness elsewhere. That is roughly the shape of the [EU AI Act’s risk tiers](#/learn/eu/how-the-act-works) and of [frontier safety frameworks](#/learn/frameworks/frontier-safety-frameworks).
+
+## Defence in depth and risk tolerance
+
+[James Reason’s theory of accidents (1990)](https://doi.org/10.1098/rstb.1990.0090), now known as the **Swiss cheese model**, pictures safety as slices of cheese, each with holes: harm happens only when the holes line up. Several imperfect layers beat one strong one, as long as they do not fail for the same reason. The [threat-model chain](#/learn/foundations/the-risk-landscape) is the same idea in numbers, and [safeguards and control](#/learn/safeguards/safeguards-and-control) works out what correlated failures do to it.
+
+Other industries state their tolerance explicitly. In aircraft certification, failure conditions that would be catastrophic must be “extremely improbable”, conventionally interpreted as on the order of **10⁻⁹ per flight hour** for each such condition. Nuclear regulators set targets such as a [core damage frequency](https://www.nrc.gov/reading-rm/doc-collections/commission/secys/2000/secy2000-0077/2000-0077scy.pdf) below about **1 in 10,000 per reactor-year**, with stricter targets for new designs. These numbers were set by regulators, after public debate and decades of incident data. AI has no equivalent yet: thresholds in frontier frameworks are set mostly by the developers themselves, and laws such as the [EU AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) require risks to be “acceptable” without saying in numbers what that means.
+
+## See it
+
+<HeavyTailViz />
+
+<Callout type="try">
+1. With “power law” and $\alpha = 1.2$, read the share of harm from the worst 1%: about 46%. Slide the worst fraction down to 0.1%: still over a quarter of all harm.
+2. Switch to “thin”. The worst 1% now carry under 6%, and the curve hugs the dashed equal-harm line much more closely.
+3. Back on “power law”, raise $\alpha$ towards 4. The tail thins and the extreme events matter less. Lower it towards 1 and almost all harm comes from the rarest events, while the mean races away from the median.
+4. On “lognormal”, compare $\sigma = 0.5$ and $\sigma = 2.5$. Same family, very different worlds: a question about AI risk is often really a question about which of these shapes applies.
+</Callout>
+
+<Callout type="plain">
+Risk is likelihood times severity. That simple product breaks down when the worst cases are rare, huge or irreversible: then a few events carry most of the harm, past data understate it, and you cannot fix things afterwards. The precautionary principle says act before certainty; the proactionary principle says count the cost of not acting. Aviation and nuclear power write their tolerance in numbers; AI does not yet.
+</Callout>
+
+<Callout type="debate">
+Should rare, catastrophic AI risks be treated with precaution? **For:** if harms are heavy-tailed and irreversible, the worst cases dominate the total, there is no track record to learn from, and other high-hazard industries act on targets of one in a billion. **Against:** we do not know the shape of the distribution, and assuming a heavy tail can justify almost any restriction; delay has its own costs in forgone medical, scientific and economic benefits; and estimates of tiny probabilities are often little more than opinions. The disagreement is less about the mathematics than about what evidence should be required before acting.
+</Callout>
+
+## Check yourself
+
+<Question>
+Risk X has a 20% annual chance of a €50,000 loss; risk Y has a 0.1% annual chance of a €20 million loss. Which has the higher expected loss, and why might you still treat Y differently?
+
+<Answer>
+X: 0.2 × €50,000 = €10,000. Y: 0.001 × €20M = €20,000, so Y is higher. Even if they were equal, Y is rare and large: it may exceed what the organisation can survive, there is little data to estimate it, and it may be irreversible, so expected value understates how much it matters.
+</Answer>
+</Question>
+
+<Question>
+Under a power law with $\alpha = 2$, what share of total harm comes from the worst 1% of events?
+
+<Answer>
+$0.01^{1 - 1/2} = 0.01^{0.5} = 10\%$. Ten times the share an equal distribution would give, but much less than the 46% at $\alpha = 1.2$: the tail index matters enormously.
+</Answer>
+</Question>
+
+<Question>
+Give one reason a 5 × 5 risk matrix might mislead a company assessing an AI system.
+
+<Answer>
+Coarse categories lump together risks that differ by orders of magnitude; a rare, catastrophic risk can score the same as a common, moderate one; the scores are subjective; and the matrix ignores irreversibility and correlations between risks. Cox (2008) showed matrices can even rank risks in the wrong order.
+</Answer>
+</Question>
+
+<Question>
+Why does irreversibility strengthen the case for waiting before acting, for example before releasing model weights?
+
+<Answer>
+If an action cannot be undone and waiting would bring information (better evaluations, evidence of misuse), keeping the option open has value. Releasing weights is irreversible; keeping them closed can be reversed later by releasing them. The cost of waiting is delayed benefits, which is the proactionary counter-argument.
+</Answer>
+</Question>

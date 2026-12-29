@@ -1,0 +1,101 @@
+import { PositionViz } from '../../viz/PositionViz'
+
+export const meta = {
+  title: 'Position',
+  summary: 'Attention sees a bag of tokens without any order. The model has to be told where each token stands.',
+  goals: [
+    'Explain why attention alone cannot tell "dog bites man" from "man bites dog"',
+    'Describe learned position vectors and their main limit',
+    'Explain how rotating queries and keys makes the score depend on distance',
+  ],
+  notation: [
+    ['\\mathbf{p}_i', 'p sub i', 'A learned vector that stands for position i'],
+    ['\\theta', 'theta', 'The angle by which one step in the text rotates a vector'],
+    ['i - j', 'i minus j', 'The distance between two tokens'],
+  ],
+}
+
+"Dog bites man" and "man bites dog" contain the same words. The order makes all the difference. Attention, on its own, does not notice it.
+
+## The idea in plain words
+
+Look back at the recipe for attention. A token compares its query with every key, and takes a weighted average of the values. Nothing in that recipe mentions **where** a token stands. Shuffle the words, and each token still finds the same matches and collects the same information.
+
+Think of a pile of loose pages from a book. To read it you need page numbers. **Position encodings** are the page numbers.
+
+## Option 1. Add a position vector
+
+The simplest fix is a second table. It has one learned vector for position 1, one for position 2, and so on. Add it to the token's embedding.
+
+$$
+\mathbf{x}_0 = \mathbf{e}_t + \mathbf{p}_i
+$$
+
+Now *dog* in place 1 and *dog* in place 3 are different vectors, and attention can tell them apart. [GPT-2](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) works like this.
+
+It has a weak point. The table has a fixed number of rows, 1,024 in GPT-2. Position 1,025 has no vector, so the model cannot read a longer text. It also has to learn separately that places 5 and 6 are neighbors, and that 805 and 806 are too.
+
+## Option 2. Rotate
+
+What usually matters is the **distance** between two words. An adjective belongs to the noun right after it, wherever the pair stands in the text.
+
+**Rotary position embedding**, or RoPE, builds this in. It turns every query and key by an angle that depends on its position. Position 1 turns by $\theta$, position 2 by $2\theta$, position 10 by $10\theta$.
+
+Remember that a dot product depends on the lengths of two arrows and the **angle between them**. If the query stands at position $i$ and the key at position $j$, the angle between them changes by $(i - j)\,\theta$. Only the distance counts.
+
+## See it
+
+<PositionViz />
+
+<Callout type="try">
+1. Slide **position of the first word** from 0 to 14. Both arrows spin around, and the score does not move. The two words keep the same distance.
+2. Now slide the **distance**. The angle between the arrows changes, and so does the score.
+3. Set the distance to 0. The score equals the score without positions.
+</Callout>
+
+<Callout type="example">
+One step turns an arrow by 20 degrees.
+
+1. A key at position 2 has turned 40 degrees. A query at position 5 has turned 100 degrees. The difference is 60 degrees.
+2. Move both 10 places further. They have turned 240 and 300 degrees. The difference is still 60 degrees.
+</Callout>
+
+## One clock is not enough
+
+With 20 degrees per step, 18 steps make a full circle. Distance 18 would look the same as distance 0. A clock with only a second hand has the same problem.
+
+The solution is also the same as for a clock. Use several hands with different speeds. RoPE splits each query and key into pairs of numbers, and turns every pair at its own speed. Fast pairs tell nearby words apart. Slow pairs keep track of long distances.
+
+<Callout type="real">
+RoPE ([Su et al., 2021](https://arxiv.org/abs/2104.09864)) is used in [Llama](https://arxiv.org/abs/2302.13971) and many other recent models. Models can be stretched to longer texts after training by slowing the rotations down, usually followed by a little extra training ([Chen et al., 2023](https://arxiv.org/abs/2306.15595)).
+</Callout>
+
+<Callout type="plain">
+Attention does not know the order of the words. Either add a page number to every token, or turn the queries and keys so that their match depends on the distance.
+</Callout>
+
+## Check yourself
+
+<Question>
+Without any position information, how do the outputs for the word *man* differ between "dog bites man" and "man bites dog", if there is no causal mask?
+
+<Answer>
+They do not differ. The word meets the same set of keys and values, and a weighted average does not depend on the order.
+</Answer>
+</Question>
+
+<Question>
+With RoPE, a query stands at position 50 and a key at position 47. Which other pair of positions has the same rotation between them?
+
+<Answer>
+Any pair that is 3 apart in the same direction, for example 10 and 7.
+</Answer>
+</Question>
+
+<Question>
+An image is cut into patches in rows and columns. What should position information describe here?
+
+<Answer>
+Two numbers, the row and the column. Patches above each other are close in the picture, but far apart if you only number them from left to right.
+</Answer>
+</Question>

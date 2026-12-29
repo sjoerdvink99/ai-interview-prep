@@ -1,0 +1,169 @@
+import { ResidualViz } from '../../viz/ResidualViz'
+import { SteerViz } from '../../viz/SteerViz'
+
+export const meta = {
+  title: 'Steering vectors',
+  summary: 'Add a direction to a network’s activations during the forward pass and its behavior moves with it. Activation addition, step by step.',
+  goals: [
+    'Write the activation-addition update h′ = h + αv and explain each symbol',
+    'Build a steering vector from contrastive input pairs, by hand on a small example',
+    'Explain how the sign and size of α change the result',
+    'Name the practical choices: layer, positions, scale, and how to measure side effects',
+    'Give examples of activation steering in vision, generative and reinforcement-learning models',
+  ],
+  notation: [
+    ['\\mathbf{v}', 'v', 'The steering vector, usually μ₊ − μ₋ at one layer'],
+    ['\\hat{\\mathbf{v}}', 'v hat', 'v scaled to unit length'],
+    ['\\alpha', 'alpha', 'Steering strength: how hard to push (negative pushes the other way)'],
+    ['\\ell', 'ell', 'The layer where the vector is added'],
+    ["\\mathbf{h}'^{(\\ell)} = \\mathbf{h}^{(\\ell)} + \\alpha\\mathbf{v}", 'h prime equals h plus alpha v', 'Activation addition: the steered activation'],
+    ['(x^{+}_i, x^{-}_i)', 'x plus i, x minus i', 'A contrastive pair: two inputs that differ only in the target concept'],
+    ['N', 'N', 'The number of contrastive pairs'],
+    ["D_{\\mathrm{KL}}(P\\,\\|\\,P')", 'K L divergence of P from P prime', 'How much steering changed the output distribution: a side-effect measure'],
+  ],
+}
+
+In the previous lesson you *read* a concept with a dot product. Now you *write* one. The method is surprisingly simple, and it works on real models: language models, image classifiers, image generators and game-playing agents.
+
+## The idea
+
+If a concept is a direction, then pushing an activation along that direction should make the network "see" more of the concept. You do not retrain anything. You intercept one activation during the forward pass, add an arrow to it, and let the rest of the network carry on as if nothing happened.
+
+<Callout type="plain">
+A steering vector is a nudge. You add the same arrow to the network's internal state, and every later layer treats the input as if it had more of that concept.
+</Callout>
+
+<Breakdown
+  tex="\mathbf{h}'^{(\ell)} = \mathbf{h}^{(\ell)} + \alpha\,\mathbf{v}"
+  parts={[
+    ['\\ell', 'the layer where you intervene, for example layer 12 of 24'],
+    ['\\mathbf{h}^{(\\ell)}', 'the activation the network computed at that layer, for one input'],
+    ['\\mathbf{v}', 'the steering vector: the concept direction'],
+    ['\\alpha', 'the strength: 0 does nothing, larger pushes harder, negative pushes the other way'],
+    ["\\mathbf{h}'^{(\\ell)}", 'the steered activation, which replaces h for all later layers'],
+  ]}
+/>
+
+Which activation you intercept depends on the network. In a transformer it is the [residual stream](/courses/ai-foundations/#/learn/transformers/residual-stream) at each position. In a convolutional network it is a feature map. In a policy network it is a hidden layer.
+
+<SteerViz mode="steer" />
+
+<Callout type="try">
+1. At the default $\alpha = 0.8$, the steered point $\mathbf{h}'$ (aqua) has crossed the dashed boundary. The probe's $P(\text{positive})$ jumped from a few percent to most of the way.
+2. Slide $\alpha$ to $0$: the violet step disappears and $\mathbf{h}' = \mathbf{h}$.
+3. Slide $\alpha$ negative: $\mathbf{h}'$ moves *deeper* into the orange cloud.
+4. Drag $\mathbf{h}$ somewhere else. The violet step always has the same length and direction. Steering does not depend on where you start.
+</Callout>
+
+Notice what does *not* change. The step is parallel to $\mathbf{v}$, so everything perpendicular to $\mathbf{v}$ stays the same. In a real model those perpendicular directions hold everything else about the input: its topic, its grammar, the objects in the image. Steering moves one dial and leaves the rest alone.
+
+<Callout>
+Steering changes the concept score $\mathbf{h}\cdot\hat{\mathbf{v}}$ by exactly $\alpha\|\mathbf{v}\|$, whatever $\mathbf{h}$ was. Every direction orthogonal to $\mathbf{v}$ is untouched.
+</Callout>
+
+In a transformer, the vector is added once, at layer $\ell$. Every later block reads the shifted activation and builds on it, so the effect carries all the way to the output:
+
+<ResidualViz />
+
+## Building $\mathbf{v}$ from contrastive pairs
+
+Where does $\mathbf{v}$ come from? The cleanest recipe is **Contrastive Activation Addition** (CAA, [Rimsky et al., 2024](https://arxiv.org/abs/2312.06681)).
+
+1. Write pairs of inputs $(x^+_i, x^-_i)$ that are identical except for the behavior you care about. For example, the same question answered in a flattering way and in an honest way.
+2. Run both members of each pair through the model and record the activation $\mathbf{h}^{(\ell)}$ at the same position.
+3. Subtract, and average the differences over all $N$ pairs.
+
+<Breakdown
+  tex="\mathbf{v} = \frac{1}{N}\sum_{i=1}^{N}\Big(\mathbf{h}^{(\ell)}(x^+_i) - \mathbf{h}^{(\ell)}(x^-_i)\Big) = \boldsymbol{\mu}_+ - \boldsymbol{\mu}_-"
+  parts={[
+    ['x^+_i,\\ x^-_i', 'the positive and negative member of pair number i'],
+    ['\\mathbf{h}^{(\\ell)}(x^+_i) - \\mathbf{h}^{(\\ell)}(x^-_i)', 'how the activation changes when only the concept changes'],
+    ['\\frac{1}{N}\\sum_{i=1}^{N}', 'average those differences over all N pairs'],
+    ['\\boldsymbol{\\mu}_+ - \\boldsymbol{\\mu}_-', 'the same thing: the difference of means from the previous lesson'],
+  ]}
+/>
+
+**Worked example.** Two pairs, with 2D activations:
+
+| Pair | $\mathbf{h}(x^+)$ | $\mathbf{h}(x^-)$ | difference |
+| --- | --- | --- | --- |
+| 1 | $(3, 2)$ | $(1, 2)$ | $(2, 0)$ |
+| 2 | $(0, 1)$ | $(-2, 0)$ | $(2, 1)$ |
+
+$$
+\mathbf{v} = \tfrac{1}{2}\big((2, 0) + (2, 1)\big) = (2, 0.5)
+$$
+
+Now steer a new activation $\mathbf{h} = (-1, 3)$ with $\alpha = 1.5$:
+
+$$
+\mathbf{h}' = (-1, 3) + 1.5\,(2, 0.5) = (-1 + 3,\ 3 + 0.75) = (2, 3.75)
+$$
+
+The first coordinate, which carries most of the concept, went from negative to positive.
+
+Pairing works because everything the two inputs share cancels in the subtraction: topic, length, format, background. What is left is mostly the concept. **ActAdd** ([Turner et al., 2023](https://arxiv.org/abs/2308.10248)) showed that even a *single* pair like "Love" − "Hate" can steer GPT-2. **Representation Engineering** ([Zou et al., 2023](https://arxiv.org/abs/2310.01405)) scaled the idea to honesty, power-seeking and emotions, often using [PCA](#/learn/linear-algebra/pca) on the differences instead of a plain average. PCA starts by subtracting the average, and here the average difference is the concept itself. So you first flip the sign of some differences, for example every other one. After that, PCA's first component points in nearly the same direction as the mean difference, as long as the concept is what varies most between the pairs.
+
+## Not just language models
+
+Nothing in $\mathbf{h}' = \mathbf{h} + \alpha\mathbf{v}$ mentions words. The same recipe works wherever a network has an intermediate representation you can read and write:
+
+- **Vision models.** Average activations of images with a concept (stripes, an object, an artistic style), subtract the average of images without it, and add the difference to a CNN or vision-transformer layer. In multimodal models like [CLIP](https://arxiv.org/abs/2103.00020), images and text share one space, so you can even find the direction using text.
+- **Image generators.** Diffusion models can be steered by adding directions to the network's internal activations, or with small weight edits that act as ["sliders"](https://arxiv.org/abs/2311.12092) for age, style or expression. [Classifier-free guidance](https://arxiv.org/abs/2207.12598) is itself a form of vector addition. See [steering diffusion models](#/learn/beyond-language/steering-diffusion-models).
+- **Reinforcement-learning agents.** Subtracting a "cheese vector" from a maze-solving policy network's activations made the agent ignore the cheese it would otherwise go for ([Mini, Grietzer, Turner et al., 2023](https://arxiv.org/abs/2310.08043)). See [steering RL agents](#/learn/beyond-language/steering-rl-agents).
+- **Toy models.** Small networks trained on synthetic tasks are where much of the theory gets tested first, because the right answer is known.
+
+The concept, the layer and the measurement change between domains. The linear algebra does not.
+
+## Practical choices
+
+- **Which layer?** Early layers mostly hold surface information (which word, which edge). The last layers are already committed to a specific output. Steering often works best in the **middle layers**, but that is only a rule of thumb. The best layer for CAA was 13 of 32 in Llama 2 7B, and usually 14 or 15 of 40 in the 13B model. For the [refusal direction](#/learn/steering/directional-ablation), the best layer of 13 chat models lay anywhere from 26% to 78% of the way through ([Arditi et al., 2024](https://arxiv.org/abs/2406.11717)). In practice you try several layers and measure.
+- **Which positions?** In a language model, CAA adds $\alpha\mathbf{v}$ at every position after the prompt, while ActAdd adds it at the first few. In a CNN you choose locations in the feature map. Adding everywhere is the common default.
+- **How big is $\alpha$?** Activations get longer in deeper layers ([Heimersheim & Turner, 2023](https://www.lesswrong.com/posts/8mizBCm3dyc432nK8/residual-stream-norms-grow-exponentially-over-the-forward)), so the same $\alpha$ means different things at different layers. A common rule is to pick $\alpha$ so that $\alpha\|\mathbf{v}\|$ is a fraction of the typical activation length $\|\mathbf{h}^{(\ell)}\|$. Too small does nothing. Too large first produces fluent nonsense, then plain nonsense.
+- **Measure side effects.** Compare the model's outputs (next-token, class or action probabilities) with and without steering on *unrelated* inputs. The usual measure is [KL divergence](#/learn/probability/entropy-and-kl) $D_{\mathrm{KL}}(P\,\|\,P')$, which is zero when the two distributions are identical. A good steering vector moves the target behavior a lot and the KL on unrelated inputs only a little.
+
+<Callout type="plain">
+Find two kinds of inputs that differ in one way. Average the difference in their activations. Add a multiple of that difference during the forward pass. Check the effect, and check you did not break anything else.
+</Callout>
+
+<Callout type="warn">
+Negative $\alpha$ subtracts the concept, but it does not always produce the *opposite* behavior cleanly. Always test both directions, and check that the effect is not just "the model got worse at everything".
+</Callout>
+
+<Callout type="steer">
+In practice, a steering experiment is a grid: a few layers × a range of $\alpha$ values, each scored on a target metric and a side-effect metric. Plot both and pick the setting with the best trade-off. Every later method (SAE-feature steering, learned steering vectors, low-rank edits) is a variation on $\mathbf{h}' = \mathbf{h} + \alpha\mathbf{v}$.
+</Callout>
+
+## Check yourself
+
+<Question>
+$\mathbf{h} = (1, 1)$, $\mathbf{v} = (0, 2)$ and $\alpha = -0.5$. What is $\mathbf{h}'$?
+
+<Answer>
+$\mathbf{h}' = (1, 1) + (-0.5)(0, 2) = (1, 1) + (0, -1) = (1, 0)$. The negative $\alpha$ pushed the activation *against* $\mathbf{v}$.
+</Answer>
+</Question>
+
+<Question>
+$\mathbf{v} = (3, 4)$ and $\alpha = 0.5$. By how much does steering change the score $\mathbf{h}\cdot\hat{\mathbf{v}}$? By how much does it change the component of $\mathbf{h}$ along $(-4, 3)$?
+
+<Answer>
+$\|\mathbf{v}\| = \sqrt{9 + 16} = 5$, so the score goes up by $\alpha\|\mathbf{v}\| = 0.5 \cdot 5 = 2.5$. Along $(-4, 3)$ nothing changes, because that direction is perpendicular to $\mathbf{v}$: $3\cdot(-4) + 4\cdot 3 = 0$.
+</Answer>
+</Question>
+
+<Question>
+Why use contrastive *pairs* rather than the average activation of the positive inputs alone?
+
+<Answer>
+The average of positive inputs also contains everything those inputs have in common: the topic, the format, the fact that they are English text or photos of outdoor scenes. Subtracting matched negatives cancels those shared parts and isolates the one thing that differs.
+</Answer>
+</Question>
+
+<Question>
+You steer with a large $\alpha$. The target behavior goes up, but so does the KL divergence on unrelated inputs. What does that suggest?
+
+<Answer>
+The vector, or the scale, is also damaging general behavior. Try a smaller $\alpha$, a different layer, or a cleaner $\mathbf{v}$ built from more or better-matched pairs.
+</Answer>
+</Question>

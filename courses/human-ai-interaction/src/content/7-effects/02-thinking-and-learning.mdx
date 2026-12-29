@@ -1,0 +1,120 @@
+import { LearningViz } from '../../viz/effects/LearningViz'
+
+export const meta = {
+  title: 'What happens to thinking and learning?',
+  summary: 'If the AI does the thinking, you get the answer and not the skill. How you use it makes the difference.',
+  goals: [
+    'Separate doing well now from learning',
+    'Describe the study with high school students',
+    'Say which ways of using AI keep learning intact',
+    'Explain how trust in AI relates to critical thinking',
+  ],
+  terms: [
+    ['Performance', 'How well you do right now, with all your help.', 'A solved exercise'],
+    ['Learning', 'What you can still do later without help.', 'The exam'],
+    ['Critical thinking', 'Checking and judging instead of just accepting.', '"Where does this number come from?"'],
+  ],
+  papers: ['bastani-2025', 'shen-tamkin-2026', 'lee-2025'],
+}
+
+You can take an elevator to the tenth floor or climb the stairs. Both get you there. Only one trains your legs. If you came for the view, take the elevator. If you came to get fit, the elevator is cheating yourself.
+
+## The idea in plain words
+
+Work has two results. One is the **product**, such as a finished exercise. The other is what happens **in you**, because you had to think.
+
+At work we often want only the product. At school the product is worthless. Nobody needs the 30 solved exercises. AI is very good at the first and can remove the second without anyone noticing.
+
+## See it
+
+[Bastani et al. (2025)](https://doi.org/10.1073/pnas.2422633122) tested this with almost 1,000 high school students in math. Some practiced with a plain chatbot, some with a tutor version, and some with only their books. Then all took an exam without help.
+
+<LearningViz />
+
+<Callout type="try">
+
+1. With the plain chatbot, practice went 48% better. If you stop here, you buy it for every school.
+2. Press **Now take the AI away**. These students did 17% *worse* than those who never had it.
+3. Switch to the **tutor version**. Practice went even better, and the harm in the exam almost disappeared. It did not lead to better grades than books.
+
+</Callout>
+
+The difference was in the instructions. For each problem, the tutor got the right solution, common mistakes and hints from teachers. It gave hints and did not give the answer. Many students with the plain chatbot had simply asked for the solution.
+
+## Programmers learning something new
+
+[Shen and Tamkin (2026)](https://arxiv.org/abs/2601.20245) did a similar study with 52 programmers who had to learn a new library. The group with AI scored about 15 points lower out of 100 on a quiz afterwards, and was not clearly faster.
+
+Then the authors watched the recordings and found that the way of using it mattered a lot.
+
+| Way of working | Quiz score |
+| --- | --- |
+| Let the AI write it, then ask until you understand | 86% |
+| Ask for code together with an explanation | 68% |
+| Ask only questions about ideas and write it yourself | 65% |
+| Hand over everything | 39% |
+| Start alone, then lean on the AI more and more | 35% |
+| Let the AI repair errors again and again | 24% |
+
+These groups are very small, the best one has two people, and people chose their own way. So the table shows a pattern and is no proof. Still, the first three have one thing in common. The person kept thinking.
+
+## Critical thinking at work
+
+[Lee et al. (2025)](https://doi.org/10.1145/3706598.3713778) asked 319 people with office jobs for examples of using AI, and collected 936. People with more **trust in the AI** reported thinking less critically. People with more **trust in themselves** reported more. The work also changed. There was less searching and writing, and more checking and putting together.
+
+This is a survey, so it tells us what people say about their own thinking.
+
+<Callout type="example">
+
+Two students write a program for a course.
+
+- One pastes the exercise into a chatbot and hands in the result. It takes ten minutes, and they learn nothing.
+- The other tries it for ten minutes, gets stuck, and asks "what is wrong with my idea?". Then they write it themselves and ask the AI for a harder exercise.
+
+Same tool, same course.
+
+</Callout>
+
+<Callout type="warn">
+
+**Measuring learning while the help is still there.** Better homework with AI says nothing about learning. The only honest test is one without help, some time later.
+
+</Callout>
+
+<Callout type="research">
+
+This is the skill side of the [ironies of automation](#/learn/trust/ironies-of-automation), now with data. Open questions are how long the loss lasts, which skills we can afford to lose, and which designs keep people thinking. Nobody is sad that we forgot how to use a slide rule.
+
+</Callout>
+
+<Callout type="plain">
+
+Doing well with AI and learning are two different things. If the AI gives the answer, you lose the practice. If it gives hints, or if you keep asking why, most of the learning stays.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Students practice better with a chatbot. What must you test before you say that they learned more?
+
+<Answer>
+Whether they do better later, without the chatbot. Practice with help shows performance and not learning.
+</Answer>
+</Question>
+
+<Question>
+What did the tutor version do differently?
+
+<Answer>
+It gave hints based on the work of teachers and did not give away the answer, so students still had to think.
+</Answer>
+</Question>
+
+<Question>
+When is it fine to let AI do the thinking?
+
+<Answer>
+When you only need the product and can check it, and when you do not need the skill later.
+</Answer>
+</Question>

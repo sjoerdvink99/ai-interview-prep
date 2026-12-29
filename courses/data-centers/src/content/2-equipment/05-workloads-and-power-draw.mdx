@@ -1,0 +1,150 @@
+import { DayPowerViz } from '../../viz/equipment/DayPowerViz'
+import { HallPlanViz } from '../../viz/equipment/HallPlanViz'
+import { PowerGaugeViz } from '../../viz/equipment/PowerGaugeViz'
+
+export const meta = {
+  title: 'Workloads and power draw',
+  summary: 'A server rarely uses the power on its label. What it does, and at what time, decides the real number. Power that is reserved and never used is wasted money.',
+  goals: [
+    'Tell the power on the label from the power a server really draws',
+    'Explain why an idle server still uses a lot of power',
+    'Compare the power of training and inference over a day and over a minute',
+    'Explain why unused power costs money and how operators use it safely',
+  ],
+  terms: [
+    ['Workload', 'The kind of job a computer is doing.', 'Training a model, or answering search queries'],
+    ['Nameplate power', 'The highest power a machine may draw, as printed on its label.', '10.2 kW for a DGX H100'],
+    ['Idle power', 'The power a machine draws when it is on but has nothing to do.', 'About 1.9 kW for a server with eight H100s'],
+    ['Training', 'Teaching a model by showing it huge amounts of data.', 'Weeks of work for thousands of GPUs'],
+    ['Inference', 'Using a finished model to answer questions.', 'Every reply of a chatbot'],
+    ['Stranded power', 'Power that is reserved for machines but never used.', 'A hall for 1,000 kW that never draws more than 800'],
+    ['Power capping', 'Telling chips to slow down when the total power comes close to the limit.', 'All GPUs run a little slower for ten seconds'],
+  ],
+}
+
+A label on a server says 10.2 kW. You plan the building with that number, and you buy cables, batteries and cooling to match. Then you measure, and the server never goes above 8.5. Was the label wrong? And what happened to the money for the rest?
+
+## The idea in plain words
+
+Think of a car. Its engine may be able to deliver 100 kW, but you use that only when you speed up on a highway. In town you use a fraction. At a red light the engine still burns fuel and the car goes nowhere.
+
+A server is the same. It has a maximum, a normal day and a red light. The kind of job it is doing is called its **workload**, and the workload decides where the needle stands.
+
+## The label and the meter
+
+The number on the label is the **nameplate power**, the most the machine may ever draw. The maker has to be careful, so the number is high.
+
+Researchers at Brookhaven National Laboratory and others [measured a server with eight H100 GPUs](https://arxiv.org/abs/2412.08602) doing several jobs. Try them.
+
+<PowerGaugeViz />
+
+<Callout type="try">
+
+1. Choose Nothing. The server does no work and still draws 1.9 kW, almost a full kettle. This is its **idle power**.
+2. Choose Small job. Here it learns to recognize images in small batches. It uses 4.7 kW, less than half of its label.
+3. Choose Llama, the training of a language model. It draws 7.9 kW with its GPUs almost fully busy.
+4. Choose Stress test, a program made to push everything to the limit. The needle stops at 8.4 kW, still below the rose mark.
+
+</Callout>
+
+Idle power is pure loss. Fans turn, memory stays awake and chips leak a little current. In 2007 two Google engineers [showed](https://www.cs.princeton.edu/courses/archive/spring13/cos598C/Barroso07_EnergyProp-clean.pdf) that even an efficient server of that time used about half its full power while doing almost nothing. The server above does better, with 22% of its busiest draw. One busy server still wastes less than two half-busy ones.
+
+## Training and inference
+
+AI has two main workloads. **Training** teaches a model by showing it huge amounts of data. It runs day and night for weeks. **Inference** uses the finished model to answer people. It follows their day.
+
+<DayPowerViz />
+
+<Callout type="try">
+
+1. Look at training over one day. The line is almost flat and close to the limit. The dip in the morning is a restart after a failure.
+2. Switch to inference. It peaks at 79% in the afternoon and drops at night, when most users sleep.
+3. Now choose One minute and go back to training. The flat line was hiding large swings. All GPUs compute together, then all wait together for the network.
+4. Compare with inference over one minute. Thousands of separate questions average out, so the line is calm.
+
+</Callout>
+
+The peaks come from [a study of clusters at a large cloud provider](https://arxiv.org/abs/2308.12908), published in 2023. Training reached 97% of the reserved power and could swing by 37.5% within two seconds. Inference reached 79% and moved by at most 9% in that time.
+
+The two are hard in different ways. Training is hard on the electrical system, because thousands of chips change pace together. That is the subject of [power swings](#/learn/power/power-swings). Inference leaves power unused, every night and even at its peak.
+
+## Unused power is wasted money
+
+A data center pays for its size, not only for its use. The grid connection, the batteries and the cooling are built for the highest power. The [tour](#/learn/datacenters/building-one) puts the building alone at \$10 to \$20 million per megawatt. Power that is reserved but never used is called **stranded power**, and it costs as much to build as the power you use.
+
+So operators plan with the measured power and put in more servers than the labels allow. [Fan, Weber and Barroso (2007)](https://doi.org/10.1145/1250662.1250665) studied this with thousands of servers at Google.
+
+<HallPlanViz />
+
+<Callout type="try">
+
+1. Start at 10.2 kW, the label. The hall holds 98 servers. Even with all of them at full speed, it uses only 831 kW.
+2. Plan with 8.5 kW. Now 117 servers fit, 19 more in the same hall, and the total stays just under the limit.
+3. Plan with 8.0 kW. The hall holds 125 servers, but together they can draw 1,060 kW. A breaker would trip.
+
+</Callout>
+
+The second plan is tight. If a new job draws a little more than expected, there is no room. Operators therefore add a safety net called **power capping**. When the total comes close to the limit, software tells the chips to slow down for a moment.
+
+<Callout type="example">
+
+Take the hall of 1,000 kW, planned with the label. All servers at their highest draw 831 kW.
+
+- **Stranded power:** 1,000 − 831 = **169 kW**, as much as 85 kettles.
+- **What it cost to build:** at \$10 million per megawatt, 0.169 × \$10 million ≈ **\$1.7 million**.
+
+That money bought cables, batteries and cooling that never do any work.
+
+</Callout>
+
+<Callout type="warn">
+
+**Multiplying the label by the hours in a year.** That gives a bill nobody will ever pay. Use the label to choose the cable and the breaker, because they must survive the worst moment. Use the measured average to estimate energy and cost.
+
+</Callout>
+
+<Callout type="field">
+
+The cloud study above tested the idea in a simulation that replayed six weeks of real inference power. With smart power capping, the same power could feed [30% more servers](https://arxiv.org/abs/2308.12908) with very little loss of speed. For training the authors found far less room, about 10%, because training already runs close to the limit.
+
+</Callout>
+
+<Callout type="plain">
+
+The label shows the most a server may draw, and the meter shows less. Training is flat over a day but swings within seconds, while inference follows the day of its users. Power that you build and never use is wasted money, so operators plan with measured numbers and keep a safety net.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A server draws 2 kW when idle and 8 kW when busy. It is busy half of the day. How much energy does it use in 24 hours?
+
+<Answer>
+12 hours at 8 kW is 96 kWh, and 12 hours at 2 kW is 24 kWh. Together that is 120 kWh, and a fifth of it did no work.
+</Answer>
+</Question>
+
+<Question>
+You see a power line that is high all day and drops by a third every few seconds. Training or inference?
+
+<Answer>
+Training. All GPUs compute at the same time and then wait at the same time. Inference follows the day and is calm from second to second.
+</Answer>
+</Question>
+
+<Question>
+Why can you put more servers in an inference hall than the labels allow, but hardly in a training hall?
+
+<Answer>
+Inference peaks well below the power reserved for it, and its users do not all ask at the same second. Training runs close to the limit, with all chips working together, so there is little room left.
+</Answer>
+</Question>
+
+<Question>
+Which number do you use for the breaker, and which for the yearly electricity bill?
+
+<Answer>
+The breaker must handle the worst moment, so you use the label or a well-tested maximum. The bill depends on energy over time, so you use the measured average.
+</Answer>
+</Question>

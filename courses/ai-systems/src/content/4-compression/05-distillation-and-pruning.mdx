@@ -1,0 +1,109 @@
+import { DistillViz } from '../../viz/compression/DistillViz'
+import { SparsityViz } from '../../viz/compression/SparsityViz'
+
+export const meta = {
+  title: 'Distillation and pruning',
+  summary: 'Train a small model to imitate a large one, and cut weights that do not matter. The two ways to get a genuinely smaller model rather than a compressed copy.',
+  goals: [
+    'Write the distillation loss and explain the roles of temperature and the T² factor',
+    'Explain why soft targets carry more information than hard labels',
+    'Distinguish logit distillation from training on teacher-generated text',
+    'Explain unstructured, 2:4 structured, and width/depth pruning, and which ones make inference faster',
+  ],
+  notation: [
+    ['z_i', 'z i', 'Logit for token or class i'],
+    ['T', 'T, temperature', 'Divides logits before the softmax; higher T flattens the distribution'],
+    ['p^{(T)}_t,\\ p^{(T)}_s', 'p t and p s at temperature T', 'Teacher and student distributions at temperature T'],
+    ['D_{\\mathrm{KL}}(p_t \\,\\|\\, p_s)', 'K L divergence of p t from p s', 'How far the student’s distribution is from the teacher’s'],
+    ['\\lambda', 'lambda', 'Weight of the distillation term against the ordinary hard-label loss'],
+    ['N{:}M', 'N to M', 'Structured sparsity: at most N nonzeros in every M consecutive weights'],
+  ],
+}
+
+[Quantization](#/learn/compression/quantization-basics) keeps the model and stores it in fewer bits. The two techniques in this lesson change the model itself. **Distillation** ([Hinton et al., 2015](https://arxiv.org/abs/1503.02531)) trains a smaller **student** to reproduce the behavior of a larger **teacher**. **Pruning** removes weights, neurons, heads or layers from an existing model. In practice they are often combined: prune a model, then distill to recover its quality.
+
+## Distillation: learning from soft targets
+
+A normal language-model training example says "the next token is *mat*": a one-hot label. The teacher's prediction says much more: *mat* 66%, *floor* 16%, *sofa* 11%, *chair* 5%, *roof* 1%, *car* almost 0. That distribution, the teacher's **soft targets**, encodes which mistakes are reasonable. A student trained to match it learns the teacher's sense of similarity, not just its top answer, and typically learns faster and generalizes better than from labels alone.
+
+To expose the small probabilities, both distributions are computed at a **temperature** $T > 1$: logits are divided by $T$ before the softmax, which flattens them. The classic loss mixes the ordinary loss with a distillation term:
+
+<Breakdown
+  tex="\mathcal{L} = (1 - \lambda)\, \mathrm{CE}(y,\ p_s) + \lambda\, T^2\, D_{\mathrm{KL}}\!\left(p^{(T)}_t \,\|\, p^{(T)}_s\right)"
+  parts={[
+    ['\\mathrm{CE}(y, p_s)', 'cross-entropy with the true label, at temperature 1'],
+    ['p^{(T)}_t,\\ p^{(T)}_s', 'teacher and student softmax at temperature T'],
+    ['D_{\\mathrm{KL}}', 'penalizes the student for putting probability in different places than the teacher'],
+    ['T^2', 'gradients of the soft term shrink like 1/T², so this keeps its weight constant as T changes'],
+  ]}
+/>
+
+**By hand.** The teacher logits are $(5.0,\ 3.6,\ 3.2,\ 2.5,\ 1.0,\ -1.0)$. At $T = 1$ the softmax is $(0.66,\ 0.16,\ 0.11,\ 0.05,\ 0.01,\ 0.002)$. At $T = 4$ the logits become $(1.25,\ 0.9,\ 0.8,\ 0.63,\ 0.25,\ -0.25)$ and the softmax is $(0.29,\ 0.20,\ 0.18,\ 0.15,\ 0.11,\ 0.06)$: the ranking is the same, but now *car* being unlikely is a visible signal.
+
+<DistillViz />
+
+<Callout type="try">
+1. At $T = 1$ the teacher is confident. The largest part of the KL comes from *floor*, which the teacher gives 16% and the student only 3%. The gap on *mat* comes second.
+2. Raise $T$ to 4. Both distributions flatten and the teacher's entropy rises from 1.5 to 2.4 bits. Unlikely words such as *roof* and *car* now have enough probability to matter in the loss.
+3. Compare the raw KL with $T^2 \cdot$ KL as $T$ grows: the raw value shrinks from 0.39 to 0.02 bits at $T = 8$, which is why the loss multiplies it back up.
+</Callout>
+
+## Distillation for LLMs
+
+- **Logit distillation** matches the full next-token distribution at every position, as above. It needs the teacher's logits and a shared tokenizer, and it is the most information-rich signal.
+- **Sequence-level distillation** ([Kim and Rush, 2016](https://arxiv.org/abs/1606.07947)) simply fine-tunes the student on text the teacher generated. It works with any teacher, including one behind an API, and is how many small instruction-following and reasoning models are trained.
+- **On-policy distillation** ([Agarwal et al., 2023](https://arxiv.org/abs/2306.13649)) lets the student generate, and the teacher scores the student's own tokens. The student learns to recover from its own mistakes, which it never sees when training on the teacher's text.
+
+## Pruning
+
+**Unstructured pruning** removes individual weights, usually the smallest in magnitude (or by a smarter importance score, as in [SparseGPT](https://arxiv.org/abs/2301.00774) or [Wanda](https://arxiv.org/abs/2306.11695)). LLMs can often lose 50% of their weights this way with modest quality loss. But the result is a matrix with zeros scattered everywhere. Dense tensor cores multiply zeros as fast as anything else, and sparse formats only pay off at very high sparsity, so on GPUs this usually gives **no speedup** and little memory saving.
+
+**Semi-structured 2:4 sparsity** ([Mishra et al., 2021](https://arxiv.org/abs/2104.08378)) requires exactly 2 nonzeros in every group of 4 consecutive weights. Sparse tensor cores on Ampere and later GPUs store only the nonzeros plus 2-bit indices and skip the zeros, for up to 2× matmul throughput. It is more restrictive, so it keeps a bit less of the weights' magnitude, and the end-to-end gain is smaller than 2× because not everything is a matmul.
+
+**Structured pruning** removes whole pieces: attention heads, FFN neurons (width), or entire layers (depth). The result is simply a smaller dense model that runs fast everywhere. It hurts quality more, so it is followed by distillation from the original. NVIDIA's [Minitron models](https://arxiv.org/abs/2407.14679), for example, were made by pruning width and depth from a larger model and then distilling, at a small fraction of the cost of training from scratch.
+
+<SparsityViz />
+
+<Callout type="try">
+1. In unstructured mode at 50% sparsity, note the squared magnitude kept: the removed half was mostly small weights.
+2. Switch to 2:4. Also 50% removed, but sometimes a large weight has to go because its group of 4 had two larger ones. The magnitude kept drops a little.
+3. Push unstructured sparsity to 90%. Far fewer nonzeros, but still no faster on a GPU's dense tensor cores.
+</Callout>
+
+<Callout type="plain">
+Distillation teaches a small model by showing it the big model's full opinion, not just the right answer. Pruning deletes parts of a model; it only speeds things up when what you delete has a shape the hardware can skip.
+</Callout>
+
+<Callout type="interview">
+"How would you make this model 4× cheaper to serve?" Lay out the menu with what each buys: quantization (fewer bytes, minimal effort), distillation into a smaller model (fewer bytes and FLOPs, needs training), structured pruning plus distillation (cheaper than training from scratch), MoE (fewer active FLOPs, more memory), and speculative decoding (no quality change at all). Point out that unstructured sparsity does not help on GPUs.
+</Callout>
+
+<Callout type="prod">
+Most small open models today are distilled from larger siblings, by logits, by generated data, or both. Pruning in production is mostly structured pruning followed by distillation, and 2:4 sparsity appears in some inference stacks for extra matmul throughput on top of quantization.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does a temperature $T > 1$ help the student learn more from each example?
+
+<Answer>
+At $T = 1$ a confident teacher puts almost all its mass on one token, so the soft target looks nearly like a hard label. Higher $T$ raises the small probabilities, so the relative likelihoods of the wrong answers, the information a label cannot carry, contribute meaningfully to the loss.
+</Answer>
+</Question>
+
+<Question>
+A group of 4 weights is $(0.9,\ -0.1,\ -0.7,\ 0.3)$. What does 2:4 pruning keep, and what fraction of the squared magnitude survives?
+
+<Answer>
+It keeps the 2 largest in magnitude: $0.9$ and $-0.7$. Squared magnitudes: kept $0.81 + 0.49 = 1.30$, total $1.30 + 0.01 + 0.09 = 1.40$, so about 93%.
+</Answer>
+</Question>
+
+<Question>
+You prune 60% of a model's weights unstructured and see no speedup on an H100. Why, and what would you do instead?
+
+<Answer>
+The matrices are still stored and multiplied densely; the tensor cores do the same work with zeros. Use 2:4 sparsity for hardware support, structured pruning (fewer heads, neurons or layers) followed by distillation for a smaller dense model, or quantization if the goal is fewer bytes.
+</Answer>
+</Question>

@@ -1,0 +1,159 @@
+import { TSNEViz } from '../../viz/TSNEViz'
+
+export const meta = {
+  title: 't-SNE',
+  summary: 'A very popular way to draw high-dimensional data as clusters. Learn exactly what it optimizes, in three steps, and which parts of its pictures you are not allowed to read.',
+  goals: [
+    'Explain t-SNE as three steps: neighbour probabilities in high-D, in 2D, then make them match',
+    'Say what perplexity controls, in words',
+    'Explain why the 2D similarities use a heavy-tailed curve',
+    'List what t-SNE plots do and do not show: cluster sizes, gaps, global layout',
+  ],
+  notation: [
+    ['p_{j\\mid i}', 'p of j given i', 'In the original space: the probability that point i picks j as its neighbour'],
+    ['\\sigma_i', 'sigma i', "Width of point i's neighbourhood; set separately for every point"],
+    ['\\text{Perp}', 'perplexity', 'Roughly the number of neighbours each point pays attention to'],
+    ['p_{ij}', 'p i j', 'Symmetric version: the average of the two directions, scaled so all pᵢⱼ sum to 1'],
+    ['q_{ij}', 'q i j', 'In the 2D picture: how close i and j are, as a probability'],
+    ['\\mathrm{KL}(P\\,\\|\\,Q)', 'KL of P from Q', 'How badly the 2D neighbour probabilities Q match the original ones P'],
+    ['\\propto', 'proportional to', 'Equal up to a scaling constant'],
+  ],
+}
+
+You will see t-SNE plots everywhere: image embeddings colored by class, agent states colored by game phase, SAE features colored by topic. [PCA](#/learn/linear-algebra/pca) and [MDS](#/learn/dimensionality-reduction/mds) try to keep **all** distances. t-SNE ([van der Maaten & Hinton 2008](https://www.jmlr.org/papers/v9/vandermaaten08a.html)) gives up on that and keeps only one thing: **who is whose neighbour**. That makes it excellent at showing clusters, and very easy to misread.
+
+## The idea in plain words
+
+Imagine asking every point: "if you had to pick a friend, who would it be?" Points nearby are likely picks; points far away almost never are. You write down these preferences in the original space. Then you place the points in 2D and ask the same question there. t-SNE moves the 2D points until the two sets of preferences agree.
+
+That is the whole method. The rest of this lesson fills in each of the three steps.
+
+## Step 1: neighbour probabilities in the original space
+
+For each point $i$, turn its distances to all other points into probabilities. Close points get high probability, far points get almost none:
+
+<Breakdown
+  tex="p_{j\mid i} = \frac{\exp\!\left(-\|\mathbf{x}_i - \mathbf{x}_j\|^2 / 2\sigma_i^2\right)}{\sum_{k \ne i}\exp\!\left(-\|\mathbf{x}_i - \mathbf{x}_k\|^2 / 2\sigma_i^2\right)}"
+  parts={[
+    ['\\|\\mathbf{x}_i - \\mathbf{x}_j\\|^2', 'squared distance from i to j in the original space'],
+    ['\\exp(-\\dots / 2\\sigma_i^2)', 'a bell curve: 1 for distance 0, near 0 for large distances'],
+    ['\\sigma_i', 'how wide that bell curve is around point i'],
+    ['\\text{the denominator}', 'the same quantity summed over all other points, so the probabilities add up to 1'],
+  ]}
+/>
+
+This is a [softmax](/courses/ai-foundations/#/learn/neural-networks/softmax) over negative squared distances.
+
+**Worked example.** Point $i$ has two other points: $j$ at distance $1$ and $k$ at distance $2$. With $\sigma_i = 1$, the bell curve gives $e^{-1/2} \approx 0.61$ for $j$ and $e^{-2} \approx 0.14$ for $k$. Dividing by their sum $0.74$: $p_{j\mid i} \approx 0.82$ and $p_{k\mid i} \approx 0.18$. The nearer point is the likely pick.
+
+### Perplexity sets the width
+
+Each point gets its own width $\sigma_i$. t-SNE adjusts it until point $i$'s probabilities are spread over a fixed **perplexity**: roughly, a fixed *number of effective neighbours*, such as 30. In a dense region the neighbours are close, so $\sigma_i$ shrinks. In a sparse region it grows. Every point ends up paying attention to about the same number of neighbours.
+
+Finally the two directions are averaged into one symmetric number per pair, $p_{ij} = (p_{j\mid i} + p_{i\mid j}) / 2n$, where $n$ is the number of points.
+
+## Step 2: neighbour probabilities in the picture
+
+Place the points somewhere in 2D at positions $\mathbf{y}_i$. Measure closeness there too, but with a different curve:
+
+<Breakdown
+  tex="q_{ij} = \frac{\left(1 + \|\mathbf{y}_i - \mathbf{y}_j\|^2\right)^{-1}}{\sum_{k \ne l}\left(1 + \|\mathbf{y}_k - \mathbf{y}_l\|^2\right)^{-1}}"
+  parts={[
+    ['\\mathbf{y}_i', 'where point i sits in the 2D picture'],
+    ['(1 + \\text{dist}^2)^{-1}', 'a heavy-tailed curve: 1 at distance 0, falls off slowly'],
+    ['\\text{the denominator}', 'normalizes over all pairs, so the qᵢⱼ add up to 1'],
+  ]}
+/>
+
+Why a different curve? There is far more room around a point in 100 dimensions than in 2. A point can have dozens of neighbours all at the same moderate distance in high-D, but in 2D they can't all fit at that distance. This is the **crowding problem**. The heavy-tailed curve (a **Student-t** distribution) falls off slowly, so moderately far points can be placed *very* far apart in 2D without much penalty. Clusters get pushed apart, which creates the white space typical of t-SNE plots.
+
+## Step 3: make them match
+
+Now move the 2D points until $Q$ matches $P$. The mismatch is measured with [KL divergence](#/learn/probability/entropy-and-kl):
+
+<Breakdown
+  tex="\mathcal{L} = \mathrm{KL}(P\,\|\,Q) = \sum_{i \ne j} p_{ij}\log\frac{p_{ij}}{q_{ij}}"
+  parts={[
+    ['p_{ij}', 'how much i and j are neighbours in the original space'],
+    ['q_{ij}', 'how much they are neighbours in the picture'],
+    ['\\log\\frac{p_{ij}}{q_{ij}}', 'large when a true neighbour pair is drawn far apart'],
+    ['\\mathcal{L}', 'the total mismatch; gradient descent makes it small'],
+  ]}
+/>
+
+The gradient is again a sum of spring-like forces between pairs:
+
+$$
+\frac{\partial \mathcal{L}}{\partial \mathbf{y}_i} = 4\sum_{j}\left(p_{ij} - q_{ij}\right)\left(\mathbf{y}_i - \mathbf{y}_j\right)\left(1 + \|\mathbf{y}_i - \mathbf{y}_j\|^2\right)^{-1}
+$$
+
+If $p_{ij} > q_{ij}$ (true neighbours drawn too far apart), the pair attracts. If $p_{ij} < q_{ij}$ (drawn too close), it repels. Early on, all $p_{ij}$ are multiplied by a constant. The original paper used 4 for the first 50 iterations, [scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.manifold.TSNE.html) uses 12 for the first 250, and the figure uses 12 for the first 100. This **early exaggeration** lets clusters clump together before the details settle.
+
+<TSNEViz />
+
+<Callout type="try">
+1. Watch the first 100 iterations: points clump into tight groups during early exaggeration, then spread out.
+2. When it settles, compare group B (4× wider in 10D) with group A. They come out about the same size.
+3. Groups A and C are close in 10D. Check whether they end up close in the picture.
+4. Drag perplexity down to 5. The groups become loose and patchy, because each point holds on to only a few neighbours. Drag it up to 50 and they tighten into small blobs.
+</Callout>
+
+<Callout type="plain">
+t-SNE asks each point who its neighbours are, in the original space and in the picture, and moves the picture until the answers agree. It cares a lot about keeping true neighbours together and very little about anything else.
+</Callout>
+
+## Why it keeps neighbours but not distances
+
+KL is lopsided. A pair with large $p_{ij}$ but tiny $q_{ij}$ (true neighbours torn apart) has a huge $\log(p_{ij}/q_{ij})$, which costs a lot. A pair with tiny $p_{ij}$ but large $q_{ij}$ (strangers drawn close) is multiplied by that tiny $p_{ij}$, so it costs almost nothing. t-SNE therefore **protects local neighbourhoods** and makes few promises about anything else.
+
+## How to read (and misread) a t-SNE plot
+
+[Wattenberg et al. (2016)](https://doi.org/10.23915/distill.00002) collected the classic pitfalls:
+
+- **Cluster sizes mean nothing.** Each $\sigma_i$ adapts to the local density, so wide and tight groups come out about the same size.
+- **Distances between clusters mean little.** Groups that are close in the original space may or may not end up close in 2D.
+- **Perplexity changes the picture.** Low perplexity shatters real groups; high perplexity merges them.
+- **Noise can look like clusters** at low perplexity, and one long shape can be drawn as several blobs.
+- **One run is one sample.** A different random start gives a different layout.
+
+<Callout type="warn">
+Never claim that a model "groups X closer to Y than to Z" based on gaps in a t-SNE plot. Check the claim in the original space: compare actual distances or cosine similarities, or fit a linear probe.
+</Callout>
+
+<Callout type="steer">
+Use t-SNE plots to **generate hypotheses** about which neighbourhoods exist in a model's activations. Then test them with linear tools, because steering acts linearly. A clean separation in t-SNE does not mean a single steering direction exists, and an overlap does not mean it doesn't.
+</Callout>
+
+## Check yourself
+
+<Question>
+Point $i$ has two neighbours at distances $1$ and $1$, and $\sigma_i = 1$. What are $p_{j\mid i}$ and $p_{k\mid i}$?
+
+<Answer>
+Both get the same bell-curve value, so after normalizing they are $0.5$ each. Equal distances mean equal neighbour probabilities.
+</Answer>
+</Question>
+
+<Question>
+What does perplexity control, in plain words?
+
+<Answer>
+Roughly how many neighbours each point pays attention to. t-SNE picks each point's width $\sigma_i$ so that its neighbour probabilities are spread over about that many points.
+</Answer>
+</Question>
+
+<Question>
+Why does t-SNE use a heavy-tailed curve in 2D but a bell curve in the original space?
+
+<Answer>
+To fix the crowding problem. 2D has much less room than high-dimensional space, so moderately distant points can't all stay moderately distant. The heavy tail lets them be placed far apart without a big penalty, which opens up gaps between clusters.
+</Answer>
+</Question>
+
+<Question>
+Cluster A looks three times larger than cluster B in a t-SNE plot of image embeddings. What can you conclude?
+
+<Answer>
+Almost nothing about their real spread. Each $\sigma_i$ adapts to local density, which tends to equalize cluster sizes. Measure the spread in the original space instead.
+</Answer>
+</Question>

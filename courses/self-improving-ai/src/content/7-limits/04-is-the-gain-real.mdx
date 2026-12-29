@@ -1,0 +1,120 @@
+import { LuckViz } from '../../viz/limits/LuckViz'
+
+export const meta = {
+  title: 'Is the gain real?',
+  summary: 'If you try many versions and report the best score, you will see progress even when there is none.',
+  goals: [
+    'Explain why the best of many scores is too high',
+    'Read a claim about self-improvement with four questions',
+    'Tell a better product from a better improver',
+    'Say what current studies leave out',
+  ],
+  terms: [
+    ['Selection effect', 'The best of many noisy scores is higher than its true value.', 'The luckiest of 100 coin flippers'],
+    ['Held-out tasks', 'Tasks that played no role in choosing the version.', 'A second benchmark, used once'],
+    ['Budget', 'What a method may spend, such as model calls or computing time.', '10,000 calls for each method'],
+  ],
+  papers: ['chen-2026', 'lin-2026'],
+}
+
+A hundred people each flip a coin 50 times. The best one gets 34 heads. You interview this person about their technique.
+
+## The idea in plain words
+
+You laugh at the interview, and yet papers do the same. They make 100 versions of an agent, test each on 50 tasks, and report the best score. Part of that score is skill and part of it is luck, and by choosing the best you also choose the luckiest. This is a **selection effect**.
+
+<LuckViz />
+
+<Callout type="try">
+
+1. All versions here solve half of all tasks. With one version, the score is 50 on average.
+2. Go to 20 versions. The best one now scores 63. With 100 versions, it is 68. Nothing has improved.
+3. Raise the number of tasks to 500. Even with 100 versions, the luck shrinks to about 6 points.
+
+</Callout>
+
+The right bar shows the cure. Test the chosen version once on **held-out tasks**, which played no role in the choice. The luck is gone, because luck does not repeat.
+
+## Four questions for every claim
+
+1. **Was the final test separate?** Did the reported tasks play any role in the search?
+2. **Was it repeated?** Did someone run the whole loop again from the start?
+3. **Was the budget equal?** Would the old method also do better with 100 times more model calls? The **budget** must be the same for a fair comparison.
+4. **What got better?** Is it the product, or is it also the improver?
+
+## What the field does
+
+[Chen et al. (2026)](https://arxiv.org/abs/2610.27610) read 114 studies, 90 of them about recursive self-improvement.
+
+- 60% report results on tasks that were not used for choosing.
+- 22% report two or more runs of the whole loop.
+- 26 studies claim that the improver itself got better. Only 4 of them compare the old and new improver from the same start with the same budget.
+
+This does not mean that the other claims are false. They have not been shown yet.
+
+## Making updates and using them
+
+[Lin et al. (2026)](https://arxiv.org/abs/2605.30621) split self-improvement into two skills. One is to write a good update, such as a new skill or a better instruction. The other is to profit from it. They tested the two separately.
+
+- Small models wrote updates that were about as useful as those of the strongest model.
+- Models in the middle profited most. Weak models often failed to use an update. The strongest ones had less left to gain.
+
+So "our system improves by 12 points" may tell you more about the model that reads the update than about the method that wrote it.
+
+<Callout type="example">
+
+A paper says "Our agent improves itself from 40% to 52% on 50 tasks after 60 rounds."
+
+- 60 versions on 50 tasks can give more than 10 points by luck alone, if they are all equally good and independent.
+- The tasks were also used for choosing. No held-out result is given.
+- It was a single run.
+
+The gain may be real. The paper has not shown it.
+
+</Callout>
+
+The lesson [Comparing two models](/courses/ai-evaluation/#/learn/statistics/comparing-two-models) shows how to test such differences.
+
+<Callout type="warn">
+
+**Using the held-out tasks twice.** If you look at the result, change the system and test again on the same tasks, they are no longer held out. After ten such rounds, you have chosen with them.
+
+</Callout>
+
+<Callout type="research">
+
+These four questions make a good checklist for reviews and for your own papers. The rarest one is the comparison of improvers from the same start. If you work on self-improving systems, one careful study of this kind would stand out.
+
+</Callout>
+
+<Callout type="plain">
+
+The best of many versions looks better than it is. Test it once on fresh tasks, repeat the whole run, and give the old method the same budget. Say clearly if the product or the improver got better.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why do more tasks in the test reduce the luck?
+
+<Answer>
+Over many tasks, good and bad luck cancel out. The scores of equally good versions lie closer together, so the best one is less far off.
+</Answer>
+</Question>
+
+<Question>
+A method uses 5,000 model calls and beats a method that uses 50. What do you ask?
+
+<Answer>
+How good the second method is with 5,000 calls, for example by [trying many times](#/learn/answers/many-tries) and picking one. Without that, you compare budgets and not methods.
+</Answer>
+</Question>
+
+<Question>
+What must a study do to show that the improver got better?
+
+<Answer>
+Give the old and the new improver the same starting agent and the same budget, and compare what they reach. A better final product is not enough.
+</Answer>
+</Question>

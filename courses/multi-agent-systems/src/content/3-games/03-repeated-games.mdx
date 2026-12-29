@@ -1,0 +1,152 @@
+import { RepeatedViz } from '../../viz/games/RepeatedViz'
+import { ShadowViz } from '../../viz/games/ShadowViz'
+
+export const meta = {
+  title: 'Meeting again',
+  summary: 'Agents that will meet again have a reason to be nice today. A simple rule, do what the other one did last time, goes a long way.',
+  goals: [
+    'Explain why cooperation can pay when agents meet again',
+    'Describe tit for tat and say why it does well',
+    'Compute from which chance of another round sharing is worth it',
+    'Name what a system must remember to make cooperation possible',
+  ],
+  notation: [
+    ['w', 'w', 'The chance that there is another round'],
+    ['\\frac{3}{1-w}', 'three over one minus w', 'Expected points if both keep sharing'],
+    ['5 + \\frac{w}{1-w}', 'five plus w over one minus w', 'Expected points if you hide from now on and the other one never shares again'],
+  ],
+  terms: [
+    ['Repeated game', 'The same players play the same game many times.', 'A shop and its regular customer'],
+    ['Strategy', 'A rule that says what to do in every round.', 'Always share'],
+    ['Tit for tat', 'Share first, and then copy the last move of the other player.', 'You hid, so I hide once'],
+    ['Reputation', 'What others know about how you behaved before.', 'Reviews of a seller'],
+  ],
+}
+
+In the prisoner's dilemma, hiding is always the best move. Yet people share all the time. Colleagues help each other and shops give refunds. What did the table leave out?
+
+It left out tomorrow.
+
+## The idea in plain words
+
+A tourist restaurant at a busy station can serve bad food. The guests will not return anyway. A restaurant in a small village cannot do that, because it lives from people who come back.
+
+If you meet once, cheating pays. If you meet again, today's cheating costs you tomorrow. A **repeated game** is the same game played many times by the same players.
+
+<RepeatedViz />
+
+<Callout type="try">
+
+1. Blue plays tit for tat and orange always hides. Blue loses only the first round, 9 to 14.
+2. Set blue to always share. Now orange takes everything, 0 to 50.
+3. Set both to tit for tat. Both get 30, the best total for the two together.
+4. Let blue slip once in round 4. The two now punish each other in turns, and the total falls from 60 to 53.
+5. Set both to forgive once, with the slip still on. One slip no longer starts a fight, and the total is 59.
+
+</Callout>
+
+## A simple rule that works
+
+**Tit for tat** has two lines. Share in the first round. After that, do what the other one did in the last round.
+
+Around 1980 Robert Axelrod held two [tournaments](https://plato.stanford.edu/entries/prisoner-dilemma/) in which computer programs played this game against each other. He reported on [the first](https://doi.org/10.1177/002200278002400101) and [the second](https://doi.org/10.1177/002200278002400301) in 1980. The second one had more than 60 entries. Tit for tat won both times, and it was one of the simplest programs. Axelrod named four reasons.
+
+- **It is nice.** It never hides first.
+- **It reacts.** Hiding is punished right away.
+- **It forgives.** One good move and the peace is back.
+- **It is clear.** The other player quickly understands how it works.
+
+It never beats the player on the other side, as step 1 shows. It wins tournaments because it does well with everyone who is willing to share.
+
+Its weak spot is noise. A message gets lost, or an agent misreads an answer, and two friendly players start to fight. A rule that forgives one mistake is safer in a noisy world. [Nowak and Sigmund (1992)](https://doi.org/10.1038/355250a0) found that a more generous version takes over in such a world.
+
+## How much tomorrow is enough?
+
+Suppose the other agent shares until you hide once, and never again after that. After every round there is another one with chance $w$. Should you share? [Friedman (1971)](https://doi.org/10.2307/2296617) answered this kind of question for games in general.
+
+Sharing gives 3 points in every round, which adds up to $\frac{3}{1-w}$. Hiding gives 5 points once and 1 point in each round after that, which adds up to $5 + \frac{w}{1-w}$.
+
+<ShadowViz />
+
+<Callout type="try">
+
+1. At 0.30 the future is short, and hiding is the better choice.
+2. Move to 0.50. Both choices are worth 6 points. This is the tipping point.
+3. Move to 0.80. Sharing is now worth 15 points and hiding only 9.
+
+</Callout>
+
+<Callout type="example">
+
+With $w = 0.8$ there are five rounds on average, because $1 / (1 - 0.8) = 5$.
+
+- **Keep sharing.** $3 / 0.2 = 15$ points.
+- **Start hiding.** $5 + 0.8 / 0.2 = 9$ points.
+
+The one-time gain of 2 points costs 8 points later.
+
+</Callout>
+
+## What this means for your agents
+
+A language model starts every conversation with an empty memory. It does not know that this partner cheated yesterday. For such an agent every meeting is the first and the last, and that is exactly the game in which cheating pays.
+
+So cooperation has to be built.
+
+- **Give agents fixed names.** An agent that can return under a new name has nothing to lose.
+- **Keep a record.** Store who delivered and who did not, and let agents read it.
+- **Let past behavior count.** Use the record when you choose the next partner.
+
+Together these make a [**reputation**](https://doi.org/10.1038/31225). It works even when two agents have never met, because others have.
+
+<Callout type="research">
+
+Cooperation is not always what you want. [Fish, Gonczarowski and Shorrer](https://arxiv.org/abs/2404.00806) let language models set prices for two competing shops, round after round. The models quickly settled on prices above the competitive level, and nobody had told them to. The shops did well and the customers paid. The lesson on [collusion](#/learn/multi-agent/collusion) covers this side.
+
+</Callout>
+
+<Callout type="warn">
+
+**Announcing the last round.** If both agents know that round 10 is the last, hiding pays in round 10. Then round 9 cannot build any trust, and so on back to the start. Keep the end open.
+
+</Callout>
+
+<Callout type="plain">
+
+Cheating pays when you never meet again. When agents are likely to meet again and remember each other, sharing pays. Start nice, react quickly, and forgive a mistake.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does tit for tat lose 9 to 14 against always hide, and still win tournaments?
+
+<Answer>
+It loses only the first round to a cheater, and it earns 3 points per round with everyone who shares. Cheaters earn 1 point per round with each other.
+</Answer>
+</Question>
+
+<Question>
+Your agents get a new random name for every job. What happens to cooperation?
+
+<Answer>
+It gets harder. Nobody can be recognized, so bad behavior has no cost later. Every meeting becomes a single round.
+</Answer>
+</Question>
+
+<Question>
+Two tit for tat agents share one unreliable network, and sometimes a "share" arrives as a "hide". What would you change?
+
+<Answer>
+Make the rule more forgiving, for example by punishing only after two hides in a row. Otherwise one lost message starts a long fight.
+</Answer>
+</Question>
+
+<Question>
+The chance of another round is 0.9. How many points does endless sharing give on average?
+
+<Answer>
+$3 / (1 - 0.9) = 30$ points, which is 3 points in each of 10 rounds on average.
+</Answer>
+</Question>

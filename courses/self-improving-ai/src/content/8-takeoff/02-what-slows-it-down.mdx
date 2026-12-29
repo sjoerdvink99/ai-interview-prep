@@ -1,0 +1,122 @@
+import { AmdahlViz } from '../../viz/takeoff/AmdahlViz'
+
+export const meta = {
+  title: 'What slows it down',
+  summary: 'A process is only as fast as its slowest part. Computers, experiments and decisions by people do not speed up just because coding does.',
+  goals: [
+    "Use Amdahl's law to compute the speedup of a project",
+    'Name four forces that slow down a loop',
+    'Explain why ideas get harder to find',
+    'Say why feeling faster is not the same as being faster',
+  ],
+  terms: [
+    ["Amdahl's law", 'The part you do not speed up sets a limit on the whole.', 'With 20% unchanged, at most 5 times faster'],
+    ['Bottleneck', 'The step that limits the speed of the whole.', 'Waiting for a training run'],
+    ['Compute', 'The computing power that is available.', '10,000 chips for a month'],
+  ],
+  papers: ['amdahl-1967', 'bloom-2020', 'chan-2026'],
+}
+
+AI writes your code ten times faster than before. Your project is finished at almost the same time. Where did the speed go?
+
+## The idea in plain words
+
+Your trip to another city takes an hour to the airport, an hour in the air and an hour from the airport. Someone invents a plane that needs one minute. You save an hour, and the trip still takes two.
+
+In 1967, [Gene Amdahl](https://doi.org/10.1145/1465482.1465560) made this argument about computers. The part that you cannot speed up sets the limit for the whole. This became known as **Amdahl's law**.
+
+<Breakdown
+  tex="\frac{1}{(1 - p) + \frac{p}{s}}"
+  parts={[
+    ['1 - p', 'share of the work that stays as slow as before'],
+    ['p', 'share of the work that gets faster'],
+    ['s', 'how many times faster that share gets'],
+  ]}
+/>
+
+<AmdahlViz />
+
+<Callout type="try">
+
+1. AI speeds up 80% of the work by a factor of 10. The project gets 3.6 times faster, not 10.
+2. Make AI 1,000 times faster. The project stays below 5 times.
+3. Now raise the share to 0.95. The limit jumps to 20. A larger share helps more than a faster AI.
+
+</Callout>
+
+The last point works in both directions. As long as people must do a small part, the loop stays slow. When the last part is automated, the limit is gone. Slow progress today is therefore no proof of slow progress later.
+
+## Four brakes
+
+[Chan et al. (2026)](https://arxiv.org/abs/2609.36054) name four forces that work against an explosion.
+
+| Brake | Example | What speaks against it |
+| --- | --- | --- |
+| Ideas get harder to find | Each step needs more researchers | AI may add researchers faster than ideas get harder |
+| Compute is limited | An experiment needs thousands of chips | Better software gets more out of each chip |
+| Some tasks are hard to automate | Choosing the right question | The share of such tasks is getting smaller |
+| Some steps take time | A training run of three months | Small experiments can replace some large ones |
+
+## Ideas get harder to find
+
+[Bloom et al. (2020)](https://doi.org/10.1257/aer.20180338) studied the first brake in many fields. Chips have become twice as dense every two years for decades, which sounds like steady progress. But the number of researchers needed for each doubling is now more than 18 times larger than in the early 1970s. They found the same pattern in farming and medicine. Progress was kept up by adding more and more people.
+
+AI could add "people" in a new way. That is why both sides can point to the same data.
+
+<Callout type="example">
+
+A research project takes 10 weeks. Coding takes 4, waiting for training runs takes 3, and thinking and discussing take 3.
+
+- AI makes the coding 10 times faster. The project takes $0.4 + 3 + 3 = 6.4$ weeks. That is 1.6 times faster.
+- With infinitely fast coding, it takes 6 weeks. That is 1.7 times faster.
+- If AI also halves the thinking, it takes $0.4 + 3 + 1.5 = 4.9$ weeks. That is twice as fast.
+
+</Callout>
+
+## Feeling faster
+
+People are bad at estimating this. In 2025, the research group [METR](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/) let experienced programmers work on their own projects, with and without AI. With AI, they needed 19% more time. They believed that they had been 20% faster. The tools have changed since then, and the lesson about self-reports still holds.
+
+<Callout type="warn">
+
+**Multiplying the speed of one task.** "AI writes code 10 times faster" does not mean "research goes 10 times faster". Ask what share of the whole work that task was.
+
+</Callout>
+
+<Callout type="research">
+
+As soon as the machine part is fast, the time of people becomes the bottleneck. This includes reading results, deciding and checking. Better interfaces for oversight then speed up research directly. How much can a person check per hour, and how could a good representation raise that?
+
+</Callout>
+
+<Callout type="plain">
+
+The slowest part sets the speed. Ideas get harder, chips are limited, and some steps need time or people. These brakes are real, and they can suddenly loosen when the last slow part is automated.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+AI makes half of your work infinitely fast. How much faster are you?
+
+<Answer>
+Twice as fast. The other half takes as long as before.
+</Answer>
+</Question>
+
+<Question>
+Why can both optimists and skeptics cite the study of Bloom et al.?
+
+<Answer>
+It shows that ideas get harder to find, which slows progress. It also shows that adding many researchers kept progress steady, and AI could add many more.
+</Answer>
+</Question>
+
+<Question>
+Why is 95% automation so different from 80%?
+
+<Answer>
+The limit goes from 5 times to 20 times faster. The remaining part shrinks from a fifth to a twentieth, and that part sets the limit.
+</Answer>
+</Question>

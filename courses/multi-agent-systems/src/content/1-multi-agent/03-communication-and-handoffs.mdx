@@ -1,0 +1,110 @@
+import { HandoffViz } from '../../viz/multi-agent/HandoffViz'
+
+export const meta = {
+  title: 'Communication and handoffs',
+  summary: 'Agents only know what they are told. Every message between them is a lossy compression, and the losses multiply along a chain.',
+  goals: [
+    'Explain why a handoff between agents loses information and estimate how much survives a chain',
+    'Compare free-text messages, schema-constrained messages and shared artifacts',
+    'Design a handoff payload: what must be in it, and what should be passed by reference',
+    'Contrast message passing with shared state and name the risks of each',
+  ],
+  notation: [
+    ['r', 'r', 'Retention, the chance a given fact survives one handoff'],
+    ['h', 'h', 'Number of handoffs between the agent that learned a fact and the agent that needs it'],
+    ['r^{h}', 'r to the h', 'Expected share of facts that survive h handoffs'],
+    ['F', 'F', 'Number of facts in the source context'],
+  ],
+}
+
+Inside one agent, information moves for free. Every step sees the whole context. Between agents it does not. The receiver sees only the message, so the sender has to decide what matters. That decision is a compression, and like any lossy compression it drops things. A constraint that a researcher agent found on page 12 ("the API rate limit is 10 requests per second") may never reach the coder agent that needs it.
+
+## How losses multiply
+
+If each handoff keeps any given fact with probability $r$, a fact that has to travel through $h$ handoffs arrives with probability $r^h$. Losses do not recover. Once a summary drops a detail, no later agent can put it back.
+
+With $r = 0.9$, sounds good, and $h = 4$, a short chain, $0.9^4 \approx 0.66$. A third of what the first agent knew is gone by the time the fifth agent acts. With $r = 0.8$ and $h = 6$, $0.8^6 \approx 0.26$.
+
+Worse, the losses are not random. Summaries keep what the sender thought was important and drop the caveats, edge cases and negative results ("I tried X and it did not work") that the receiver may need most.
+
+## Three ways to pass information
+
+- **Free text.** "Summarize your findings for the next agent." Flexible, short, and lossy in unpredictable ways.
+- **Schema-constrained messages.** The handoff is a structured object with required fields: goal, decisions made, constraints discovered, open questions, files touched, how to verify. A required field cannot be left out, although it can still be filled in badly, and the receiver knows where to look. This is also what makes handoffs testable.
+- **Shared artifacts by reference.** Instead of copying content into the message, write it to a file, database record or document, and pass a pointer. Nothing is lost, and the receiver reads what it needs. The cost is reading time and tokens, and you now have shared state, with all the [collision](#/learn/multi-agent/collisions) problems that brings.
+
+## See it
+
+<HandoffViz />
+
+<Callout type="try">
+  1. With free text, $r = 0.85$ and 4 hops, count the surviving critical facts (outlined columns). Rose outlines are needed facts that never arrived. 2. Raise
+  hops to 6. The survivors thin out quickly: $0.85^6 \approx 0.38$. 3. Switch to **Schema**. The critical columns survive every hop, because the figure assumes that each
+  required field is filled in well. Everything else still decays. 4. Switch to **Artifact**. Everything survives, and the last agent now reads all 24 facts instead of the handful that made it through.
+</Callout>
+
+## Message passing or shared state?
+
+|                        | message passing               | shared state ([blackboard](https://doi.org/10.1145/356810.356816), memory store, files) |
+| ---------------------- | ----------------------------- | ---------------------------------------------- |
+| what the receiver sees | exactly what the sender chose | everything written so far                      |
+| failure mode           | lost information              | collisions, stale reads, context overload      |
+| ordering               | explicit                      | needs versioning or locks                      |
+| auditing               | every message is a log entry  | needs change history                           |
+
+Most robust systems combine them. They use a short structured message that says what to do and why, plus pointers to artifacts for the details. Protocols for agent-to-agent communication standardize the envelope (who is asking, what task, what capabilities, what status), but none of them solve the content problem for you. Deciding what goes into the payload is still design work.
+
+## Designing a handoff
+
+A good handoff payload answers the questions the receiver would ask if it could:
+
+1. **Goal.** What outcome is this step for, in one sentence?
+2. **Done criteria.** How will we know it worked?
+3. **Constraints and decisions.** What has already been decided or ruled out, and why?
+4. **Context by reference.** Where are the full notes, files and data?
+5. **Return format.** What should come back, in which structure?
+
+A worker without done criteria can stop too early or wander too far.
+
+<Callout type="plain">
+  A handoff is a summary, and summaries lose things. Keep chains short, force the critical fields through with a schema, and pass big things by reference
+  instead of retelling them.
+</Callout>
+
+<Callout type="interview">
+  "Your multi-agent system gives inconsistent answers. Where do you look first?" At the handoffs. Log every message between agents, check whether the facts the
+  final agent needed were present in its input, and count how many hops they crossed. Fixes in order: fewer hops, structured payloads with required fields, pass
+  artifacts by reference, and a final step that checks the output against the original task rather than against the last summary.
+</Callout>
+
+<Callout type="prod">
+  The [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/handoffs/) represents a handoff as a tool call. The sending agent calls a function such as
+  `transfer_to_billing_agent`, and the receiver takes over the conversation. By default it sees the whole history. A filter can shorten that, with exactly the
+  trade-off shown above.
+</Callout>
+
+## Check yourself
+
+<Question>
+A fact must travel from a research agent through a planner and an implementer to a reviewer. Each handoff keeps it with probability 0.9. What is the chance the reviewer has it?
+
+<Answer>
+Research → planner → implementer → reviewer is 3 handoffs: $0.9^3 \approx 0.73$. More than a quarter of the time, the reviewer checks the work without knowing a fact the researcher found.
+</Answer>
+</Question>
+
+<Question>
+Why does adding a required "constraints discovered" field to a handoff schema help more than raising $r$ slightly by asking for longer summaries?
+
+<Answer>
+A longer free-text summary raises retention for everything a little, but still drops whatever the sender judged unimportant. A required field makes the sender answer for one class of critical information every time, which brings $r$ close to 1 for that field. It also gives the receiver a fixed place to look, and code can check that it is there. Whether the content is right still needs its own check.
+</Answer>
+</Question>
+
+<Question>
+When is passing the full transcript to the next agent a bad idea?
+
+<Answer>
+When the transcript is long. It costs tokens on every subsequent call, fills the receiver's context window with irrelevant detail, which degrades its attention to what matters, and undoes the main benefit of a separate agent, a fresh, focused context. Pass a structured summary plus a pointer to the transcript so it can be read on demand.
+</Answer>
+</Question>

@@ -1,0 +1,115 @@
+import { AmbiguityViz } from '../../viz/AmbiguityViz'
+
+export const meta = {
+  title: 'Ambiguity',
+  summary: 'When one string has two parse trees, it has two meanings. How ambiguity arises and how layered grammars remove it.',
+  plain: 'A grammar is ambiguous when the same sentence can be built in two different ways, so it has two possible meanings. Think of the headline "I saw the man with the telescope": who has the telescope? For a programming language this is a bug, and the usual cure is to rewrite the grammar so that only one way of building each sentence remains.',
+  terms: [
+    ['ambiguous grammar', 'A grammar in which at least one string has two or more different parse trees.'],
+    ['precedence', 'The convention that some operators group before others, such as multiplication before addition.'],
+    ['associativity', 'The convention for grouping a chain of the same operator: left-associative means from the left, as in (a − b) − c.'],
+    ['layered grammar', 'A grammar that uses one nonterminal per precedence level, so that each string has only one tree.'],
+    ['left recursion', 'A rule whose right side starts with the nonterminal it defines, such as E → E + T.'],
+    ['undecidable', 'Describes a question for which no computer program can always give the correct yes or no answer.'],
+    ['inherently ambiguous language', 'A language for which every possible grammar is ambiguous.'],
+  ],
+  goals: [
+    'Define an ambiguous grammar',
+    'Find two parse trees for a + b * c in the naive expression grammar',
+    'Rewrite an expression grammar into precedence levels',
+    'Distinguish an ambiguous grammar from an inherently ambiguous language',
+  ],
+  notation: [
+    ['\\exists w.\\ |\\text{trees}_G(w)| \\ge 2', 'some string has at least two trees', 'G is ambiguous'],
+    ['E \\to E + T \\mid T', 'left recursion', 'Makes + left-associative'],
+  ],
+}
+
+Lesson 2.3 showed that a parse tree carries the meaning of a string. So what if a string has *two* trees?
+
+## Two trees, two meanings
+
+Take the most obvious grammar for arithmetic:
+
+```
+E -> E + E | E * E | a | b | c
+```
+
+The string `a + b * c` can be built in two ways. Start with $E \to E + E$ and expand the right $E$ into `b * c`: that tree means $a + (b * c)$. Or start with $E \to E * E$ and expand the left $E$ into `a + b`: that tree means $(a + b) * c$. With $a = 1$, $b = 2$, $c = 3$, the first gives 7 and the second gives 9.
+
+A grammar is **ambiguous** if some string in its language has **two or more parse trees**. Since each tree matches exactly one leftmost derivation, this is the same as having two leftmost derivations. In symbols, "there exists a string $w$ with at least two trees":
+
+$$
+\exists w.\ |\text{trees}_G(w)| \ge 2
+$$
+
+For a compiler, ambiguity is a bug: two trees mean two possible meanings, and the program's behaviour would depend on which one the parser happened to pick.
+
+The figure draws every tree it finds for the input, with the reading of each tree as a title. The counter shows how many there are.
+
+<AmbiguityViz />
+
+Try `a + b + c` and `a * b + c * a` under the ambiguous grammar and watch the counter. The longer the expression, the more trees appear.
+
+## Removing ambiguity by layering
+
+The fix is to give each **precedence** level its own nonterminal. Precedence is the convention that `*` groups before `+`. Read the grammar below as three layers: an expression is a sum of terms, a term is a product of factors, a factor is an atom or a bracketed expression.
+
+$$
+\begin{aligned}
+E &\to E + T \mid T && \text{sums of terms} \\
+T &\to T * F \mid F && \text{products of factors} \\
+F &\to (E) \mid a \mid b \mid c && \text{atoms}
+\end{aligned}
+$$
+
+Two properties follow from the shape of these rules:
+
+- **Precedence**: a `+` can only be introduced at the $E$ level, which sits above every `*` in the tree. So `*` always groups first.
+- **Associativity** (how a chain of the same operator groups): $E \to E + T$ has the recursion on the *left* (this is called **left recursion**), so `a + b + c` can only group as $(a + b) + c$. Writing $E \to T + E$ instead would group to the right.
+
+Switch the figure to the layered grammar: one tree, every time. Brackets still let you override the grouping: `( a + b ) * c` has its one tree with the sum underneath.
+
+<Callout type="warn">
+Ambiguity is **undecidable** in general ([Cantor, 1962](https://doi.org/10.1145/321138.321145)). That means no computer program can take an arbitrary grammar and always answer correctly whether it is ambiguous. (Lesson 2.7 explains how such impossibility results work.) Parser generators sidestep the problem: when the LL or LR tables of lessons 3.3 and 3.5 contain a *conflict*, the grammar *may* be ambiguous, and the tool reports it before you ever run the parser.
+</Callout>
+
+## When every grammar is ambiguous
+
+Sometimes the ambiguity is in the language itself, not in a badly written grammar. A language is **inherently ambiguous** if *every* grammar for it is ambiguous. [Parikh (1966)](https://doi.org/10.1145/321356.321364) proved that such languages exist. The textbook example is
+
+$$
+\{a^i b^j c^k \mid i = j \text{ or } j = k\}
+$$
+
+read as "some a's, then b's, then c's, where the number of a's equals the number of b's, or the number of b's equals the number of c's". Strings of the form $a^n b^n c^n$, where all three counts are equal, qualify for both reasons. One can prove that any grammar for this language must build some of them in two different ways: once by matching a's with b's, once by matching b's with c's. Programming languages are designed to avoid this.
+
+<Callout type="lens">
+Natural-language requests to an AI are full of ambiguity ("show the top papers by year": sorted by year, or the top paper in each year?). A formal intermediate representation is useful precisely because it forces a single tree. Good human–AI systems often make the alternative trees *visible*, as this figure does, and let the person choose, rather than resolving the ambiguity silently. Whether and how to surface ambiguity is an interaction design decision in its own right.
+</Callout>
+
+## Check yourself
+
+<Question>
+How many parse trees does `a` have under the ambiguous grammar?
+
+<Answer>
+One: the root $E$ with a single child `a`. Ambiguity in this grammar needs at least two operators, so that there is a choice of which one to group first. Even `a + b` has only one tree.
+</Answer>
+</Question>
+
+<Question>
+How many parse trees does `a + b + c` have under the ambiguous grammar? Under the layered one?
+
+<Answer>
+Two under the ambiguous grammar: $(a+b)+c$ and $a+(b+c)$. One under the layered grammar: the left-associative $(a+b)+c$.
+</Answer>
+</Question>
+
+<Question>
+The classic *dangling else* problem ([Abrahams, 1966](https://doi.org/10.1145/365813.365821)): `if c then if d then s else t`. Which `if` owns the `else`?
+
+<Answer>
+A naive grammar allows both. Most languages choose "the nearest unmatched if", so the `else` belongs to `if d`. This is enforced either with a layered grammar (separate nonterminals for statements whose ifs all have elses, and statements that do not) or by telling an LR parser to prefer *shift* when it has a shift/reduce conflict (lesson 3.5).
+</Answer>
+</Question>

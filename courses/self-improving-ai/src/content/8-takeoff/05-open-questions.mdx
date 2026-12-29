@@ -1,0 +1,132 @@
+import { EvidenceViz } from '../../viz/takeoff/EvidenceViz'
+
+export const meta = {
+  title: 'What we do not know yet',
+  summary: 'The parts of the loop work. Whether they add up to lasting improvement of the improver has hardly been tested.',
+  goals: [
+    'Sum up what has been shown and what has not',
+    'Place a system on five levels of autonomy',
+    'Match a claim with the test it needs',
+    'Choose an open question to work on',
+  ],
+  terms: [
+    ['Autonomy', 'How much a system decides by itself.', 'It chooses its own training tasks'],
+    ['Compounding', 'Gains that make later gains larger.', 'Interest on interest'],
+  ],
+  papers: ['liu-2026', 'chen-2026'],
+}
+
+You have now seen systems that improve their answers, notes, prompts, weights and code. One question from the first lesson is still open. Do the gains build on each other?
+
+## The idea in plain words
+
+If you save 100 euros a year, you get richer. If you earn interest on interest, you get richer faster every year. The first is improvement. The second is **compounding**, and it is what people mean when they speak of recursive self-improvement.
+
+Most of the systems in this course save 100 euros a year. A few show signs of interest.
+
+## Five levels
+
+[Liu et al. (2026)](https://arxiv.org/abs/2609.11873) sort systems by their **autonomy**, which is how much of the loop they decide by themselves.
+
+| Level | The system decides | Example from this course |
+| --- | --- | --- |
+| 1 | How to carry out an update that people designed | [STaR](#/learn/training/learning-from-your-own-answers) |
+| 2 | Which strategy for improving to use | [GEPA](#/learn/prompts/evolving-prompts) |
+| 3 | Which experience to collect | [Absolute Zero](#/learn/tasks/playing-with-programs) |
+| 4 | How to adapt after release, in a world that changes | [ReasoningBank](#/learn/experience/what-to-remember) |
+| 5 | How the improvement process itself works | [Hyperagents](#/learn/code/improving-how-you-improve) |
+
+The levels are theirs. The examples are our own choice, and some would fit two levels. A higher level is not always better. It means that people decide less.
+
+## Which claim needs which test?
+
+<EvidenceViz />
+
+<Callout type="try">
+
+1. Click through the three claims. Each one is stronger than the one before and needs a harder test.
+2. Look at the bars. The stronger the claim, the fewer studies have done the test.
+
+</Callout>
+
+## What we know
+
+**Shown well.**
+
+- Loops with a reliable test improve answers, prompts, small programs and agents.
+- The test sets the limit. This has come back in every module.
+- Without checks, systems drift, forget and cheat.
+
+**Shown in part.**
+
+- A better improver found in one field can help in another. A few studies show this.
+- AI speeds up AI research. The measurements are new, and parts of them are not public.
+
+**Not shown.**
+
+- That gains keep compounding for many rounds. Most runs slow down or stop.
+- That a system can improve itself in fields without a good test.
+- How large $r$ is once AI does most of the research.
+
+<Callout type="example">
+
+Use what you know on this claim. "Our agent recursively improves itself and gets 15 points better in 10 rounds."
+
+- **What changes?** Its own prompts and tools. The model stays the same.
+- **What tests it?** 100 coding tasks, and the same ones are used for the report. Part of the gain may be luck.
+- **Is it recursive?** The improved agent also proposes the changes, so the design is recursive.
+- **Does it compound?** The gains per round were 6, 4, 2, 1 and then nearly nothing. They shrink, so there is no compounding here.
+
+</Callout>
+
+## Questions to work on
+
+1. **Tests for fields without answers.** How can you build a reliable signal for writing, design or research ideas?
+2. **Comparing improvers.** What would a standard benchmark for improvers look like?
+3. **Changes that people can read.** In which form should a system propose a change to itself?
+4. **Fixed and free parts.** Which parts of a loop must never be editable, and who decides that?
+5. **People in the loop.** Do people get better together with such a system, or do they lose skills?
+
+<Callout type="warn">
+
+**Taking sides too early.** "It will explode" and "it is all hype" are both easier to say than to show. The evidence supports neither. Ask what you would expect to see in the next two years if one of them were true.
+
+</Callout>
+
+<Callout type="research">
+
+Questions 3 and 4 are about representations and control. Every loop in this course has a place where a change is written down before it is tested. That place is a natural interface between people and the system. Whoever designs its language decides what people can see and stop.
+
+</Callout>
+
+<Callout type="plain">
+
+The loops work where the test is good. Lasting gains that build on each other have not been shown. The next steps are better tests, fair comparisons of improvers, and changes that people can read.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What would convince you that a system shows compounding?
+
+<Answer>
+Over many rounds, each round brings at least as much as the one before, on fresh tasks and in several runs. It would also need to beat the first improver from the same start with the same budget.
+</Answer>
+</Question>
+
+<Question>
+Why is a higher level of autonomy not simply better?
+
+<Answer>
+The system decides more, so people decide less. If the result is the same, the lower level is easier to check.
+</Answer>
+</Question>
+
+<Question>
+Name one sentence that sums up this course.
+
+<Answer>
+A system can improve itself as far as its test can tell better from worse.
+</Answer>
+</Question>

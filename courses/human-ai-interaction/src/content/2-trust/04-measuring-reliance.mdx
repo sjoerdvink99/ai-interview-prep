@@ -1,0 +1,113 @@
+import { RelianceViz } from '../../viz/trust/RelianceViz'
+
+export const meta = {
+  title: 'Measuring reliance',
+  summary: 'Following the AI is good when it is right and bad when it is wrong. You need two numbers to see the difference.',
+  goals: [
+    'Explain why agreement with the AI is a poor measure',
+    'Compute the share of good advice followed and of bad advice resisted',
+    'Say when a team can beat both of its members',
+    'Separate relying wrongly from not telling cases apart',
+  ],
+  terms: [
+    ['Overreliance', 'Following the AI when it is wrong.', 'Copying a wrong answer'],
+    ['Underreliance', 'Not following the AI when it is right.', 'Keeping your own wrong answer'],
+    ['Appropriate reliance', 'Following good advice and resisting bad advice.', 'You change your answer only when you should'],
+    ['Baseline', 'What you compare with.', 'How well the person does alone'],
+  ],
+  papers: ['schemmer-2023', 'guo-2024'],
+}
+
+Two doctors work with the same AI. Both agree with it in 80% of cases. One catches every mistake it makes. The other agrees at random. The number 80 does not show the difference.
+
+## The idea in plain words
+
+Think of a friend who gives you directions. A good listener follows when the friend is right and objects when the friend is wrong. If you only count how often someone says yes, a good listener and a yes-man can look the same.
+
+So split the cases in two. Look first at the advice that was right, and then at the advice that was wrong.
+
+## Two numbers
+
+[Schemmer et al. (2023)](https://arxiv.org/abs/2302.02187) use a simple setup. You answer first by yourself. Then you see the advice of the AI and give a final answer. Two groups of cases are interesting.
+
+- **You were wrong and the AI is right.** How often do you switch? This is the share of **good advice followed**.
+- **You were right and the AI is wrong.** How often do you stay with your answer? This is the share of **bad advice resisted**.
+
+The authors call the first one *relative AI reliance* and the second one *relative self-reliance*. The best possible point is where both are 100%.
+
+<RelianceViz />
+
+<Callout type="try">
+
+1. You start in the corner of someone who nearly always follows. The team scores 80%, just like the AI alone.
+2. Drag the point along the dashed line to the lower right. You follow less, and you resist more. You are only trading one error for the other.
+3. Drag it to the upper right. Now you can tell good advice from bad. At the green point the team reaches 94%, and neither of you could do that alone.
+
+</Callout>
+
+The dashed line is the most important part. Any change that moves you *along* it changes how much you follow. Only a move *away* from it means that you got better at telling cases apart.
+
+<Callout type="example">
+
+You answer 100 questions. You are right in 70 and the AI is right in 80. Suppose your mistakes are independent of each other.
+
+- In $0.3 \times 0.8 \times 100 = 24$ cases you are wrong and the AI is right.
+- In $0.7 \times 0.2 \times 100 = 14$ cases you are right and the AI is wrong.
+- In 56 cases you are both right, and in 6 you are both wrong.
+
+If you follow 20 of the 24 and resist 7 of the 14, the team scores $56 + 20 + 7 = 83$. The two numbers are 83% and 50%.
+
+</Callout>
+
+## Two reasons for a bad result
+
+[Guo et al. (2024)](https://arxiv.org/abs/2401.15356) ask what the best possible decision maker would do with the same information. The gap between that and real people has two parts.
+
+- People follow the AI too much or too little **overall**.
+- People follow it in the **wrong cases**.
+
+The cures differ. For the first, you can tell people how good the AI is. For the second, people need something that helps them see which answers are wrong.
+
+<Callout type="warn">
+
+**Reporting that people relied more on the AI, as if that were good.** If the AI was right in all the cases of your study, more reliance looks like progress. Include cases where the AI is wrong, and report them separately.
+
+</Callout>
+
+<Callout type="research">
+
+Ask people for their own answer before they see the advice in at least part of your study. Without it you cannot know who changed their mind. Be aware that this first answer also makes people think harder, as the lesson on [making people think](#/learn/trust/making-people-think) shows. The [AI Evaluation](/courses/ai-evaluation/#/learn/real-world/human-ai-teams) course goes further into team accuracy.
+
+</Callout>
+
+<Callout type="plain">
+
+Split the cases by whether the AI was right. Then count how often people followed good advice and how often they resisted bad advice. People tell cases apart better only when one goes up and the other does not go down.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A new design raises good advice followed from 60% to 80%, and lowers bad advice resisted from 60% to 40%. Did people get better?
+
+<Answer>
+No. They follow more overall. They did not get better at telling good advice from bad.
+</Answer>
+</Question>
+
+<Question>
+In 50 cases a person was wrong and the AI was right. They switched in 35. What is the share of good advice followed?
+
+<Answer>
+$35 / 50 = 70\%$.
+</Answer>
+</Question>
+
+<Question>
+Why must a study include wrong advice?
+
+<Answer>
+Without it, always following is the perfect strategy. You cannot see overreliance.
+</Answer>
+</Question>

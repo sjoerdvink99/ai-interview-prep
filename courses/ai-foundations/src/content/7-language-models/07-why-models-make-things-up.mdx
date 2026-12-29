@@ -1,0 +1,119 @@
+import { GuessingViz } from '../../viz/GuessingViz'
+
+export const meta = {
+  title: 'Why models make things up',
+  summary: 'A language model always has a likely next word, also when it does not know the answer. Training and tests often reward the guess.',
+  goals: [
+    'Explain why a false answer can sound as confident as a true one',
+    'Compute when guessing pays off under a scoring rule',
+    'Name three ways to reduce made-up answers',
+    'Decide which claims of a model you need to check',
+  ],
+  notation: [
+    ['t', 't', 'The confidence above which guessing is worthwhile'],
+    ['p', 'p', 'The probability that the guess is right'],
+    ['c', 'c', 'The penalty for a wrong answer'],
+  ],
+}
+
+Ask a model for a book on a rare topic, and it may invent a title, an author and a year. It all looks perfect, and the book does not exist. This is called a **hallucination**. With what you know now, you can explain where it comes from.
+
+## The idea in plain words
+
+A student takes an exam with multiple-choice questions. A wrong answer costs nothing. What do you do when you do not know the answer? You guess. Leaving it blank is certain to earn zero, and a guess might be lucky.
+
+Language models are in the same position. They were trained to continue text, and they are mostly tested in ways that reward a lucky guess and give nothing for "I don't know".
+
+## Three causes
+
+**1. The task is likely text.** In [pretraining](#/learn/language-models/pretraining) the model learned what usually comes next. After "The author was born on", a date comes next. If the model does not know the date, it still knows what dates look like. A made-up one is a likely text.
+
+**2. Rare facts leave little trace.** The birthday of a famous person appears thousands of times in the training data. The birthday of your neighbor may appear once, or never. There is no pattern from which to work it out, so the model can only have memorized it or be wrong ([Kandpal et al., 2022](https://arxiv.org/abs/2211.08411)).
+
+**3. The scoring rewards guessing.** Later training and most tests count right answers. A model that says "I don't know" gets the same score as one that is wrong. So the model that always guesses looks better. [Kalai et al. (2025)](https://arxiv.org/abs/2509.04664) argue that this is a main reason why the problem persists.
+
+## See it
+
+<GuessingViz />
+
+<Callout type="try">
+1. With penalty 0, the shaded area is gone. Guessing is never worse than "I don't know", even at 1% confidence.
+2. Set the penalty to 1. Now guessing pays only above 50%.
+3. Set it to 3. Guessing pays only above 75%. A better scoring rule makes honesty the best strategy.
+</Callout>
+
+<Breakdown
+  tex="\text{score of a guess} = p - (1 - p)\,c"
+  parts={[
+    ['p', 'the probability of being right, which earns 1 point'],
+    ['1 - p', 'the probability of being wrong'],
+    ['c', 'the penalty for a wrong answer'],
+  ]}
+/>
+
+<Callout type="example">
+A model is 60% sure, and a wrong answer costs 2 points.
+
+1. The guess scores $0.6 - 0.4 \cdot 2 = -0.2$ on average.
+2. "I don't know" scores 0. That is better, so the model should not answer.
+</Callout>
+
+In general, guessing is worth it only above a confidence of $t = c/(1 + c)$.
+
+## What helps
+
+- **Give it the source.** Put the document in the prompt and ask for an answer from that text ([Lewis et al., 2020](https://arxiv.org/abs/2005.11401)). This is the idea behind [retrieval](/courses/multi-agent-systems/#/learn/agents/retrieval).
+- **Give it tools.** A calculator does not guess, and a search engine can look things up ([Schick et al., 2023](https://arxiv.org/abs/2302.04761)).
+- **Reward honesty.** Train and test with rules under which "I don't know" beats a wrong answer.
+- **Ask more than once.** Real knowledge gives the same answer each time. Invented details tend to change ([Manakul et al., 2023](https://arxiv.org/abs/2303.08896)).
+
+None of these brings the number to zero.
+
+<Callout type="real">
+You can use this in daily life. Trust a model more on things that many people have written about. Check names, numbers, dates, quotes and references, especially about small or recent topics. Those are the places where a likely text and a true text differ most.
+</Callout>
+
+<Callout type="warn">
+A confident tone is no evidence. The model writes true and invented facts in the same style, because that is how facts are written in its training text.
+</Callout>
+
+<Callout type="plain">
+The model always has a next word. When it knows nothing, that word is a guess in a convincing style. Give it sources, let it say "I don't know", and check what matters.
+</Callout>
+
+## You made it
+
+You started with a line through a few dots and ended with models that reason. The core never changed. There is a formula with knobs, a loss, and a step downhill.
+
+Where to go from here depends on your question.
+
+- How do you look inside a model? [Math for Interpretability](/courses/interpretability/)
+- How do you run one for millions of users? [AI Systems Engineering](/courses/ai-systems/)
+- How do you find out if it is any good? [AI Evaluation](/courses/ai-evaluation/)
+- What can go wrong, and what does the law say? [AI Safety & Regulation](/courses/ai-safety/)
+
+## Check yourself
+
+<Question>
+A wrong answer costs 4 points and a right one earns 1. Above which confidence should a model answer?
+
+<Answer>
+Above $4/(1 + 4) = 0.8$, so 80%.
+</Answer>
+</Question>
+
+<Question>
+Which answer would you check first, "Water boils at 100 degrees at sea level" or "The village hall was built in 1874"?
+
+<Answer>
+The village hall. It is a rare fact that may appear only once in the training data, or not at all. The boiling point of water appears everywhere.
+</Answer>
+</Question>
+
+<Question>
+Why does setting the temperature to 0 not solve the problem?
+
+<Answer>
+It only makes the model pick its favorite answer every time. If the model does not know the fact, its favorite is still a guess.
+</Answer>
+</Question>

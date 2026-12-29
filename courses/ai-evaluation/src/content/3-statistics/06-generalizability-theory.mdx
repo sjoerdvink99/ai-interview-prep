@@ -1,0 +1,217 @@
+import { DStudyViz } from '../../viz/statistics/DStudyViz'
+
+export const meta = {
+  title: 'Generalizability theory',
+  summary: 'Noise has several sources. Measure each one, then spend your budget on the largest.',
+  goals: [
+    'Name the sources of noise in a graded eval',
+    'Split a small table of scores into variance components by hand',
+    'Predict the reliability of a design you have not run yet',
+    'Decide whether to add questions or graders',
+  ],
+  terms: [
+    ['Variance component', 'The part of all score differences that comes from one source.', 'Models, questions or graders'],
+    ['Interaction', 'An effect that depends on the combination of two things.', 'Model A is unusually good at question 3'],
+    ['G-study', 'A first study that measures how large each source of noise is.', '3 models, 4 questions, 2 graders'],
+    ['D-study', 'A calculation that uses those sizes to plan the real test.', 'How reliable are 10 questions with 5 graders?'],
+  ],
+}
+
+Five models write essays. Graders give points. You can afford 60 gradings per model.
+
+Do you want 60 questions with one grader, or 12 questions with five graders? The cost is the same. The quality of the result is not.
+
+## The idea in plain words
+
+Your house is cold. Warm air leaks through the windows, the door and the roof. You have money to fix one of them. Before you spend it, you want to know where most of the heat escapes.
+
+An eval leaks too. A model can get a low score because the questions happened to suit it badly, or because the grader happened to dislike its style. [Reliability](#/learn/statistics/reliability) puts all of that together and calls it noise. **Generalizability theory** ([Cronbach and colleagues, 1963](https://doi.org/10.1111/j.2044-8317.1963.tb00206.x)) splits the noise by source.
+
+It works in two steps.
+
+1. **G-study.** Run a small study and measure how large each leak is.
+2. **D-study.** Use those sizes to calculate how reliable other designs would be. The D stands for decision.
+
+The name comes from its main question. Would the result generalize to other questions and other graders?
+
+## See it
+
+The figure is a D-study. It contains two invented situations. In one, most noise comes from the questions. In the other, graders matter much more.
+
+<DStudyViz />
+
+<Callout type="try">
+
+1. Start with noise from questions, 10 questions and 1 grader. The reliability is 0.67.
+2. Add graders. With 5 of them you only reach 0.70. You pay five times as much for almost nothing.
+3. Go back to 1 grader and use 50 questions. That also costs 50 gradings, and now you reach 0.90.
+4. Switch to noise from graders. With 60 questions and 1 grader you get 0.76.
+5. Try 12 questions and 5 graders. The cost is the same 60 gradings, and the reliability is 0.90.
+
+</Callout>
+
+## Step 1. Where do score differences come from?
+
+Start with models and questions only. This is the table from the last lesson, with 0 to 10 points per answer.
+
+|         | Q1  | Q2  | Q3  | Q4  | Average |
+| ------- | --- | --- | --- | --- | ------- |
+| Model A | 9   | 7   | 8   | 4   | 7       |
+| Model B | 7   | 6   | 5   | 2   | 5       |
+| Model C | 5   | 2   | 5   | 0   | 3       |
+| Average | 7   | 5   | 6   | 2   | 5       |
+
+The scores differ for three reasons.
+
+- **Models.** A is better than C. This is what you want to measure.
+- **Questions.** Q4 is harder than Q1. It is hard for everyone, so it does not change the ranking.
+- **The rest.** Model C does worse on Q2 than its average and the difficulty of Q2 predict. A model being unusually good or bad at one question is an **interaction**. Pure luck also ends up here.
+
+## Step 2. Measure each part
+
+This is the G-study. First measure how far the averages lie apart. These numbers are called mean squares.
+
+<Breakdown
+  tex="\text{MS}_p = \frac{n_i \sum_p (\bar{x}_p - \bar{x})^2}{n_p - 1}, \qquad \text{MS}_i = \frac{n_p \sum_i (\bar{x}_i - \bar{x})^2}{n_i - 1}"
+  parts={[
+    ['p', 'a model (the letter comes from person, since the theory was made for people taking tests)'],
+    ['i', 'a question, also called an item'],
+    ['n_p,\\ n_i', 'the number of models and the number of questions'],
+    ['\\bar{x}_p', 'the average score of one model'],
+    ['\\bar{x}_i', 'the average score on one question'],
+    ['\\bar{x}', 'the average of all scores'],
+  ]}
+/>
+
+What the averages cannot explain is the rest.
+
+<Breakdown
+  tex="\text{MS}_{pi} = \frac{\sum_p\sum_i (x_{pi} - \bar{x}_p - \bar{x}_i + \bar{x})^2}{(n_p - 1)(n_i - 1)}"
+  parts={[
+    ['x_{pi}', 'the score of model p on question i'],
+    ['\\bar{x}_p + \\bar{x}_i - \\bar{x}', 'the score you would expect from how good the model is and how easy the question is'],
+    ['x_{pi} - \\bar{x}_p - \\bar{x}_i + \\bar{x}', 'the surprise, or real score minus expected score'],
+  ]}
+/>
+
+The mean square of the models still contains some of the rest, because luck also moves averages. So you subtract it.
+
+<Breakdown
+  tex="V_p = \frac{\text{MS}_p - \text{MS}_{pi}}{n_i}, \qquad V_i = \frac{\text{MS}_i - \text{MS}_{pi}}{n_p}"
+  parts={[
+    ['V_p', 'the variance component of models, or how much they really differ'],
+    ['V_i', 'the variance component of questions, or how much their difficulty differs'],
+    ['\\text{MS}_{pi}', 'the variance of the rest, which we call V with the letters pi'],
+  ]}
+/>
+
+<Callout type="example">
+
+Use the table above. The overall average is 5.
+
+1. **Models.** The averages 7, 5 and 3 are 2, 0 and −2 away from 5. The squares add up to 8. Multiply by 4 questions and divide by $3 - 1$ to get $\text{MS}_p = 16$.
+2. **Questions.** The averages 7, 5, 6 and 2 are 2, 0, 1 and −3 away. The squares add up to 14. Multiply by 3 models and divide by $4 - 1$ to get $\text{MS}_i = 14$.
+3. **The rest.** For model C on Q2 you expect $3 + 5 - 5 = 3$ points. It got 2, so the surprise is −1. The squares of all 12 surprises add up to 4. Divide by $2 \times 3 = 6$ to get $\text{MS}_{pi} = 0.67$.
+4. **Components.** $V_p = (16 - 0.67)/4 = 3.83$ and $V_i = (14 - 0.67)/3 = 4.44$. The rest is 0.67.
+
+Questions differ a lot in difficulty. That is harmless here, because every model answers the same questions. The noise that can change the ranking is only 0.67.
+
+</Callout>
+
+The reliability for four questions is $3.83 / (3.83 + 0.67/4) = 0.96$. This is exactly the Cronbach's alpha you computed in the last lesson. Alpha is the simplest case of this theory.
+
+## Step 3. Add graders
+
+Now several graders score every answer. There are new ways to be unlucky. The noise that can change a ranking has three parts.
+
+<Breakdown
+  tex="\sigma^2_{\text{noise}} = \frac{\sigma^2_{pi}}{n_i} + \frac{\sigma^2_{pr}}{n_r} + \frac{\sigma^2_{pir,e}}{n_i\,n_r}"
+  parts={[
+    ['\\sigma^2_{pi}', 'some models are unusually good or bad at some questions'],
+    ['\\sigma^2_{pr}', 'some graders like or dislike some models, for example their writing style'],
+    ['\\sigma^2_{pir,e}', 'everything else, including pure luck'],
+    ['n_i', 'the number of questions'],
+    ['n_r', 'the number of graders (r stands for rater)'],
+  ]}
+/>
+
+Look at what each part is divided by. **More questions shrink the first part. More graders shrink the second.** No number of questions can fix a grader who dislikes the style of a model.
+
+## Step 4. Predict the reliability
+
+This is the D-study. It puts the noise into the definition of reliability.
+
+<Breakdown
+  tex="G = \frac{\sigma^2_p}{\sigma^2_p + \sigma^2_{\text{noise}}}"
+  parts={[
+    ['G', 'the reliability of the design, from 0 to 1, called the generalizability coefficient'],
+    ['\\sigma^2_p', 'the real differences between models'],
+    ['\\sigma^2_{\\text{noise}}', 'the noise from the formula above, for the numbers of questions and graders you choose'],
+  ]}
+/>
+
+Take the second situation in the figure. The invented components are 1 for models, 0.5 for model and question, 0.3 for model and grader, and 0.8 for the rest.
+
+| Design                  | Noise                           | G              |
+| ----------------------- | ------------------------------- | -------------- |
+| 10 questions, 1 grader  | 0.5/10 + 0.3/1 + 0.8/10 = 0.43  | 1/1.43 = 0.70  |
+| 60 questions, 1 grader  | 0.5/60 + 0.3/1 + 0.8/60 = 0.32  | 1/1.32 = 0.76  |
+| 12 questions, 5 graders | 0.5/12 + 0.3/5 + 0.8/60 = 0.115 | 1/1.115 = 0.90 |
+
+You found the best design with a calculator, before paying for a single extra grading.
+
+So far every grading cost the same. In practice a new question also has to be written and checked, and a new grader has to be trained. Put your own prices next to the designs in the table before you choose. The method follows [chapter 5 of the Stanford textbook](https://aimsbook.org/src/chap5.html). [Brennan (2001)](https://doi.org/10.1007/978-1-4757-3456-0) is the standard book on it.
+
+<Callout type="warn">
+
+**Grading everything once.** Suppose a model fails a question it should have solved. Is that a weak spot, or would it pass on a second try? One score per answer cannot settle this, so both causes end up in the rest. In a G-study, let at least two graders score the same answers, and let the model answer the same question more than once.
+
+</Callout>
+
+<Callout type="research">
+
+This fits any study where people or models give ratings. Run a pilot with a few systems, about 10 prompts and 3 raters who all rate everything. Compute the components, then choose the design. You can treat different LLM judges or different prompts as graders. Reporting the components also helps others, because they can plan their own study with your numbers.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What is the difference between a G-study and a D-study?
+
+<Answer>
+A G-study collects data to measure how large each source of noise is. A D-study uses those sizes to calculate how reliable other designs would be. It needs no new data.
+</Answer>
+</Question>
+
+<Question>
+Some questions are much harder than others. Why does that not hurt the ranking?
+
+<Answer>
+All models answer the same questions, so a hard question lowers everyone's score by the same amount. It would hurt if each model got different questions.
+</Answer>
+</Question>
+
+<Question>
+The components are 2 for models, 1 for model and question, 0 for model and grader, and 1 for the rest. What is G with 10 questions and 1 grader?
+
+<Answer>
+The noise is 1/10 + 0 + 1/10 = 0.2. G is 2 divided by 2.2, which is 0.91.
+</Answer>
+</Question>
+
+<Question>
+Your G-study shows that the noise from model and grader is by far the largest. Someone offers you 500 extra questions for free. Do you take them?
+
+<Answer>
+They will not help much. Questions do not shrink that part of the noise. Ask for more graders, or give the graders clearer rules so they agree more.
+</Answer>
+</Question>
+
+<Question>
+You compare four chat interfaces. Each participant uses all four on several tasks and rates them. What plays the role of models, questions and graders?
+
+<Answer>
+The interfaces are the models, the tasks are the questions and the participants are the graders. The D-study then tells you whether to recruit more participants or to give each of them more tasks.
+</Answer>
+</Question>

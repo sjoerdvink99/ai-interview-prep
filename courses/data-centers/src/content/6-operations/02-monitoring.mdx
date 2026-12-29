@@ -1,0 +1,134 @@
+import { AlarmsViz } from '../../viz/operations/AlarmsViz'
+import { FanViz } from '../../viz/operations/FanViz'
+
+export const meta = {
+  title: 'Monitoring',
+  summary: 'Thousands of sensors watch a data center. The hard part is knowing which of their messages matters.',
+  goals: [
+    'Say what the building system and the data hall system each watch',
+    'Tell an alarm from a message that nobody has to act on',
+    'Find the cause in a flood of alarms',
+    'Explain the trade between early warnings and false alarms',
+  ],
+  terms: [
+    ['Sensor', 'A small device that measures one thing and sends the number on.', 'A thermometer on a rack door'],
+    ['BMS', 'Building management system. It watches and controls the machines of the building.', 'It starts a spare pump'],
+    ['DCIM', 'Data center infrastructure management. It keeps track of racks, power and space in the halls.', 'It shows that rack 14 uses 9 of its 12 kW'],
+    ['Alarm', 'A signal that something is wrong and that a person must act now.', 'Cold water pump 2 stopped'],
+    ['Alarm flood', 'More alarms than one person can handle. A common line is more than ten in ten minutes.', 'One dead pump that sets off thirty alarms'],
+    ['Threshold', 'The line a number must cross before an alarm goes off.', 'Warn when the air is above 27 °C'],
+  ],
+}
+
+It is 3 a.m. and one person sits in the control room. In under a minute, eleven red lines appear on the screen. Ten of them do not matter. Which one does?
+
+## The idea in plain words
+
+Think of the dashboard of a car. The speed is always there and you glance at it. The red oil light is different. It means you must stop now.
+
+A data center has a dashboard too, but with thousands of dials. Each dial gets its number from a **sensor**. Sensors measure air temperature, water flow, power, humidity, smoke and open doors.
+
+Two systems collect the numbers:
+
+- The **BMS**, short for building management system, looks after the building. It watches and controls pumps, fans, chillers and generators.
+- The **DCIM**, short for data center infrastructure management, looks after the halls. It knows which server is in which rack, and how much power each rack uses.
+
+## Which alarm comes first?
+
+An **alarm** is more than a message. It says that something is wrong and that a person must do something. "Battery test finished" is a message. "Pump stopped" is an alarm.
+
+Trouble starts when one fault sets off many alarms. A pump stops, so the water stops. Then the air gets warm, and then every rack complains. This is an **alarm flood**. In the process industry, [more than ten alarms in ten minutes](https://www.icheme.org/media/17392/lc-0151_21-lead-process-safety-metrics-alarm-rationalisation-final.pdf) counts as a flood, because one person cannot keep up with more.
+
+The first alarm is often not the cause. It is just the fastest sensor. Find the cause yourself.
+
+<AlarmsViz />
+
+<Callout type="try">
+
+1. Click the top line, rack 14. It came first, but it is not the cause. The sensor on a rack is simply fast.
+2. Read the list and ask "what could make this happen?" each time. Click the alarm you end up with.
+3. Now sort by cause. Eight alarms hang under the stopped pump like branches. Two stand on their own, and neither needs you.
+
+</Callout>
+
+Good systems do this sorting for you. They know which machine feeds which, so they show the pump first and fold the rest away.
+
+## Catching a fan before it breaks
+
+Alarms tell you what has gone wrong. The better trick is to see what is about to.
+
+A worn fan gives itself away. Its bearing gets rough, so it shakes more each day. A sensor on the fan can feel that weeks before you can hear it. The question is where to put the **threshold**, the line that sets off the alarm.
+
+<FanViz />
+
+<Callout type="try">
+
+1. Leave the line at 6. There are no false alarms, but the first real one comes on day 85. You have 5 days to act.
+2. Lower the line to 3. Still no false alarms, and now you have 16 days. That is enough to order a new fan.
+3. Lower it to 2. You get 27 false alarms in the healthy period. After a week of that, nobody looks up anymore.
+
+</Callout>
+
+The best line sits just above the normal noise. Many systems also watch the direction. A number that climbs every day is a warning, even when it is still low.
+
+<Callout type="example">
+
+A site has 5,000 sensors that can raise an alarm. Each one gives a false alarm only once a year.
+
+That sounds rare. But 5,000 a year is about 14 a day, or one every hour and three quarters, day and night. Cutting false alarms by 90% leaves about ten a week. These numbers are invented, but every large site has to do this sum.
+
+</Callout>
+
+<Callout type="warn">
+
+**Adding an alarm for everything.** It feels safe, but each useless alarm teaches people to ignore the next one. Before you add an alarm, write down what the person should do when it goes off. If there is no answer, it should be a line in a log.
+
+</Callout>
+
+<Callout type="field">
+
+On July 19, 2022, London was extremely hot. Several cooling systems that were meant to back each other up failed at the same time in a Google data center. [Google's report](https://status.cloud.google.com/incidents/fmEL9i2fArADKawkZAa2) shows the clock. Engineers were alerted at 6:33 a.m. Pacific time and were working on it by 7:02. At 10:05 they switched off part of the site to protect the machines. The cooling was repaired at 2:13 p.m.
+
+The alarm worked. It gave the team time to choose what to turn off, before the heat chose for them.
+
+</Callout>
+
+<Callout type="plain">
+
+Sensors measure, the BMS runs the building and the DCIM keeps track of the halls. An alarm should mean that a person must act. Look for the cause behind a flood, and set the line low enough to warn you early but above the normal noise.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What is the difference between a BMS and a DCIM?
+
+<Answer>
+The BMS watches and controls the machines of the building, such as pumps and chillers. The DCIM keeps track of what is in the halls, such as racks, servers and the power each one uses.
+</Answer>
+</Question>
+
+<Question>
+Ten racks report warm air, and at the same time one air handler reports low water flow. Where do you look first?
+
+<Answer>
+Look at the water. Warm racks are a result. Low flow can explain all ten at once, so follow it back to the pump or the valve.
+</Answer>
+</Question>
+
+<Question>
+Why not set every threshold as low as possible, to be warned as early as possible?
+
+<Answer>
+Normal noise would cross the line all the time. People get used to false alarms and stop reacting, so the real one is missed.
+</Answer>
+</Question>
+
+<Question>
+"Weekly battery test finished" appears in red on the alarm screen. What is wrong with that?
+
+<Answer>
+Nobody has to act on it. It belongs in a log. On the alarm screen it only hides the lines that matter.
+</Answer>
+</Question>

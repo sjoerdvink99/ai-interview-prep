@@ -1,0 +1,154 @@
+import { GridDayViz } from '../../viz/resources/GridDayViz'
+import { GridShareViz } from '../../viz/resources/GridShareViz'
+import { GridViz } from '../../viz/resources/GridViz'
+
+export const meta = {
+  title: 'The grid',
+  summary: 'The scarce thing for a new data center is often a connection to the electricity grid. A grid is built for its busiest hour, and a data center that can turn down in that hour is much easier to connect.',
+  goals: [
+    'Tell gigawatts from terawatt-hours and turn one into the other',
+    'Say how much electricity data centers use in the world, in the US and in Ireland',
+    'Explain why a grid is built for its busiest hour',
+    'Describe how a flexible data center helps the grid and what it gives up',
+  ],
+  terms: [
+    ['Grid', 'All the power plants and wires that bring electricity to everyone in a region.', 'The network behind your wall socket'],
+    ['Capacity', 'The most power a grid can safely supply at one moment.', '21 GW in the invented region of this lesson'],
+    ['Peak', 'The moment when people use the most power.', 'A hot day at 6 pm'],
+    ['Gigawatt (GW)', 'A billion watts of power. About one large power plant.', 'The size of the largest AI sites'],
+    ['Terawatt-hour (TWh)', 'A billion kWh of energy.', '1 GW for 1,000 hours'],
+    ['Curtailment', 'Using less power for a short time because the grid is full.', 'A training run that slows down for two hours'],
+    ['Behind the meter', 'On the customer’s side of the electricity meter, so the power does not come through the grid.', 'Gas turbines next to a data center'],
+    ['Power purchase agreement', 'A long contract to buy the electricity of a power plant at an agreed price.', 'A tech company that buys the output of a wind farm for 15 years'],
+  ],
+}
+
+For years, the scarce thing in AI was chips. More and more, it is a place to plug them in. Companies now choose a site by how soon they can get power there, and some build their own power plant next door.
+
+## The idea in plain words
+
+Think of a road into a city. It is wide enough for rush hour. At night it is almost empty, but nobody can use the empty lanes of 3 am at 6 pm.
+
+A **grid**, all the power plants and wires of a region, works the same way. It must make exactly as much electricity as people use, at every second. So it is built for its busiest moment, the **peak**. The most it can safely supply is its **capacity**.
+
+<GridDayViz />
+
+A data center is like a convoy of trucks that joins the road and never leaves. It wants a lot of power, at every hour. It can also be built in one to two years, while new power plants and long power lines take longer. That is why projects wait in line for a connection.
+
+## Gigawatts and terawatt-hours
+
+You know that watts and watt-hours are [different things](#/learn/basics/electricity-from-scratch). At the size of a country, the same two units get bigger names.
+
+- A **gigawatt** (GW) is a billion watts. It says how much power flows at one moment.
+- A **terawatt-hour** (TWh) is a billion kWh. It says how much energy was used, usually in a year.
+
+A year has 8,760 hours. A load of 1 GW that runs all year uses 8.76 TWh.
+
+<Callout type="example">
+
+How large is a campus of 1 GW?
+
+- **In a year.** At full load it uses 1 GW × 8,760 hours = **8.76 TWh**.
+- **In homes.** A US home uses about 10,500 kWh a year. The campus uses as much as about 830,000 homes.
+- **Next to a country.** All data centers in Ireland together used about 7.7 TWh in 2025. One such campus would use more.
+- **Next to the world.** All data centers used 415 TWh in 2024. Divided by 8,760 hours, that is about 47 GW on average, day and night.
+
+</Callout>
+
+## How big it is
+
+| Where | Data centers used | Share of electricity | Source |
+| --- | --- | --- | --- |
+| World, 2024 | 415 TWh | 1.5% | [IEA, 2025](https://www.iea.org/reports/energy-and-ai/energy-demand-from-ai) |
+| World, 2025 | 485 TWh | | [IEA, 2026](https://www.iea.org/reports/key-questions-on-energy-and-ai/executive-summary) |
+| World, 2030, expected | 950 TWh | about 3% | [IEA, 2026](https://www.iea.org/reports/key-questions-on-energy-and-ai/executive-summary) |
+| US, 2023 | 176 TWh | 4.4% | [Berkeley Lab, 2024](https://eta-publications.lbl.gov/sites/default/files/2024-12/lbnl-2024-united-states-data-center-energy-usage-report_1.pdf) |
+| US, 2028, expected | 325 to 580 TWh | 6.7 to 12% | [Berkeley Lab, 2024](https://eta-publications.lbl.gov/sites/default/files/2024-12/lbnl-2024-united-states-data-center-energy-usage-report_1.pdf) |
+| Ireland, 2024 | 7.0 TWh | 22% | [CSO Ireland, 2025](https://www.cso.ie/en/releasesandpublications/ep/p-dcmec/datacentresmeteredelectricityconsumption2024/keyfindings/) |
+| Ireland, 2025 | 7.7 TWh | 23% | [CSO Ireland, 2026](https://www.cso.ie/en/releasesandpublications/ep/p-dcmec/datacentresmeteredelectricityconsumption2025/keyfindings/) |
+
+<GridShareViz />
+
+For the world, data centers are still a small slice. The slice grows fast, by about 15% a year between 2024 and 2030 according to the International Energy Agency (IEA). The US and China account for nearly 80% of that growth. The load also sits close together. Ireland shows what that looks like, with almost a quarter of its electricity.
+
+Nobody knows the far future well. For 2035, the IEA gives a range from about 700 to 1,700 TWh. Read each number as one possible story.
+
+## Where new power comes from
+
+- **The grid itself.** This is often the cheapest choice, but a connection can take years.
+- **Gas next door.** Some sites build gas turbines **behind the meter**, on their own side of the electricity meter. As of October 2026, companies had announced more than 100 such plants for US data centers. About 4.9 GW was running and 15.8 GW was being built, [MIT Technology Review reports](https://www.technologyreview.com/2026/11/24/1149622/data-centers-natural-gas) from Cleanview data.
+- **Nuclear.** Tech companies have signed deals to restart closed reactors and to buy from small new ones. A restart takes a few years. Most new reactors come in the 2030s.
+- **Wind and sun with batteries.** Companies buy this through a **power purchase agreement**, a long contract for the output of a plant. The energy is cheap, but it is not there at every hour.
+
+Each choice also changes the [carbon](#/learn/resources/carbon) and the [water](#/learn/resources/water) of the site.
+
+## Turning down for a few hours
+
+The grid is full for only a few hours a year. A data center that uses less in those hours does not need new power plants. Using less on request is called **curtailment**.
+
+<GridViz />
+
+<Callout type="try">
+
+1. Start with 2.5 GW and no cut. The region is over its capacity for 1.8 hours.
+2. Raise the cut to 25%. The rose area is gone. The site gives up only 0.9% of its energy that day.
+3. Set the site to 4 GW and the cut to 0. The region is over for 3.8 hours.
+4. Raise the cut until the rose is gone. You need 51%, and the site loses 4.9% of its energy that day.
+
+</Callout>
+
+This is the worst day of the year. On most days there is no problem at all.
+
+Some work can wait. A training run can [save its progress](#/learn/datacenters/failures-at-scale) and slow down. A chat cannot, because someone is waiting for the answer. For short gaps, [batteries](#/learn/power/ups-and-batteries) and [generators](#/learn/power/generators) can carry the site.
+
+<Callout type="warn">
+
+**Judging the problem by the world average.** A share of 1.5% sounds harmless. A power line does not see the world average. It sees the one region where ten sites want to connect at the same time.
+
+</Callout>
+
+<Callout type="field">
+
+Researchers at Duke University [estimated in 2025](https://democrats-energycommerce.house.gov/sites/evo-subsites/democrats-energycommerce.house.gov/files/evo-media-document/witness-testimony_norris_eng_electricity_03.05.2025.pdf) how much the US grid could take if new large users turned down at the right moments. Giving up 0.25% of their yearly energy would make room for 76 GW, about 10% of the US peak. Giving up 0.5% makes room for 98 GW, and 1% for 126 GW. This is a calculation of what is possible, and it is not a forecast.
+
+</Callout>
+
+<Callout type="plain">
+
+A grid is built for its busiest hour, and a data center adds a large load to every hour. Data centers use about 1.5% of the world's electricity, but close to a quarter in Ireland. A site that turns down for a few hours a year is much easier to connect.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A data center of 300 MW runs at 80% of its maximum on average. How much energy does it use in a year?
+
+<Answer>
+0.8 × 300 = 240 MW. Times 8,760 hours gives about 2.1 TWh.
+</Answer>
+</Question>
+
+<Question>
+Data centers use about 1.5% of the world's electricity. Why do some regions still worry?
+
+<Answer>
+The load sits close together and arrives fast. In Ireland it is almost a quarter of all electricity. A grid must cover its local peak, so a few large sites in one region can be too much for the plants and wires there.
+</Answer>
+</Question>
+
+<Question>
+Giving up 0.25% of the yearly energy sounds like nothing. Why does it help so much?
+
+<Answer>
+The grid is short of capacity only in a few peak hours. A site that turns down in those hours does not add to the peak, so nobody has to build for it. In total it gives up as much energy as about 22 hours at full power, spread over more hours of partly turning down.
+</Answer>
+</Question>
+
+<Question>
+Which AI work is easiest to turn down, and which is hardest?
+
+<Answer>
+Training is easiest, because it can save its progress and slow down. Jobs that may finish tomorrow are easy too. Chat is hardest, because people wait for the answer. Batteries can bridge a short gap for any kind of work.
+</Answer>
+</Question>

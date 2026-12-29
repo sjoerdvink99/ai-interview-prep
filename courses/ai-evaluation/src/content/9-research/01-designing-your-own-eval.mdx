@@ -1,0 +1,148 @@
+import { PlanViz } from '../../viz/research/PlanViz'
+
+export const meta = {
+  title: 'Designing your own evaluation',
+  summary: 'Work backward from the sentence you want to write. It decides the task, the comparison, the size and the budget.',
+  goals: [
+    'Write the target sentence before you build anything',
+    'Follow eight steps from decision to report',
+    'Split a budget between more questions and more runs',
+    'Run a pilot that can prove your plan wrong',
+  ],
+  terms: [
+    [
+      'Target sentence',
+      'The claim you hope to make, written before you have results.',
+      '"With tool X, reviewers find more errors than without it"',
+    ],
+    ['Pilot', 'A small first version that tests the method.', '20 questions, 2 models, 2 people grading'],
+    ['Smallest difference that matters', 'The gap below which you would not change your decision.', '5 points'],
+    ['Preregistration', 'Publishing your plan with a date before you collect data.', 'A page on the Open Science Framework'],
+  ],
+}
+
+You have an idea for an evaluation. The tempting first step is to collect questions.
+
+Three months later you have 2,000 questions, a table of scores, and no clear idea of what they show. This lesson puts the steps in a better order.
+
+## The idea in plain words
+
+An architect does not start with bricks. They start with who will live in the house. That decides the rooms, the rooms decide the walls, and only then do you count bricks.
+
+In an evaluation, the questions are the bricks. Start with the sentence you want to be able to write at the end. This is your **target sentence**.
+
+> With highlighted sources, lawyers catch more wrong AI answers than without them.
+
+This one sentence already tells you a lot. You need lawyers. You need AI answers, and some must be wrong. You need two conditions. You count how many wrong answers people catch. A set of 2,000 multiple-choice questions would not have helped.
+
+## Eight steps
+
+| Step               | Question to answer                                         | Lesson                                                                    |
+| ------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 1. Decision        | Who will do something different because of the result?     | [What evaluation is for](#/learn/foundations/what-evaluation-is-for)      |
+| 2. Target sentence | What do I want to be able to say?                          | [From score to claim](#/learn/foundations/from-score-to-claim)            |
+| 3. Skill           | What counts as doing it well?                              | [Defining the skill](#/learn/building/defining-the-skill)                 |
+| 4. Items           | Which cases represent it?                                  | [Writing and sampling items](#/learn/building/writing-and-sampling-items) |
+| 5. Comparison      | Better than what?                                          | [Human baselines](#/learn/building/human-baselines)                       |
+| 6. Grading         | Who decides what is right, and how often do graders agree? | [Human raters](#/learn/judges/human-raters)                               |
+| 7. Size            | How small a difference must I be able to see?              | [How many questions](#/learn/statistics/how-many-questions)               |
+| 8. Threats         | How could a high score be misleading?                      | [Shortcuts](#/learn/validity/shortcuts)                                   |
+
+Do them in this order. Each answer limits the next one. If you get stuck at step 5, go back to step 2, because your sentence is probably unclear.
+
+## See it
+
+Step 7 in numbers. You compare two models. Writing a question costs money, and so does every run. More runs per question remove luck from each answer. More questions cover more ground. You cannot have both.
+
+<PlanViz />
+
+<Callout type="try">
+
+1. Start with the default values. One run per question gives you 227 questions. You can detect a gap of 12.4 points.
+2. Raise **Runs per question** to 6. You can afford only 156 questions, and yet you now detect a gap of 9.2 points.
+3. Set the cost of writing a question to 0, as if you reuse an existing dataset. One run is now best, with 2,500 questions and a gap of 3.7 points.
+4. Go back to a cost of 20 and set the budget to 20,000. Four times the money cuts the gap only in half, from 9.2 to 4.6 points.
+
+</Callout>
+
+The rule is simple. **If questions are expensive, run each one several times. If questions are cheap, use more questions.** The formula comes from [Miller (2024)](https://arxiv.org/abs/2411.00640).
+
+Now compare the gap you can detect with the **smallest difference that matters** to you. If you care about 3 points and can detect only 9, stop. Find more money, ask a different question, or make a smaller claim.
+
+## Start with a pilot
+
+A **pilot** is a small version of the whole evaluation. Its goal is to find out what is wrong with your method. The scores do not matter yet.
+
+<Callout type="example">
+
+An invented pilot for the lawyer study, with 20 AI answers and 4 lawyers.
+
+- Two lawyers disagree on whether 5 of the 20 answers are wrong. **The grading rule is unclear.** Rewrite it.
+- All four catch 9 of the 10 wrong answers without any help. **The task is too easy.** There is no room to improve.
+- One lawyer opens a search engine. **The rules did not say if that is allowed.** Decide.
+
+Three problems, found in one afternoon. In a full study each of them would have ruined the result.
+
+</Callout>
+
+Also run three cheap checks before you scale up.
+
+1. **An empty baseline.** Score a system that does nothing or guesses. [Zhu and colleagues](https://arxiv.org/abs/2507.02825) found that an agent that returns empty answers gets 38% on one part of [τ-bench](https://arxiv.org/abs/2406.12045).
+2. **A clear winner.** Compare a strong and a weak system. If your test cannot tell them apart, it will not see smaller differences.
+3. **A person.** Let someone who knows the field take the test. Every question they get "wrong" may be a mistake in your answer key.
+
+## Write the plan down
+
+Put your target sentence, main measure, size and analysis on one page. Date it and publish it. This is called **preregistration** ([Nosek and colleagues, 2018](https://doi.org/10.1073/pnas.1708274114)). It protects you from yourself. After you have seen the data, it is very easy to believe that you always meant to look at the one comparison that worked.
+
+You may still explore. Label it as exploring.
+
+<Callout type="warn">
+
+**Building the dataset first and looking for the claim later.** You will end up with a claim that fits the data you happen to have. A paper that begins with "we collected 2,000 questions" and ends with "models lack reasoning" often skipped the steps in between.
+
+</Callout>
+
+<Callout type="research">
+
+Treat the target sentence as a small formal object. Fill in five slots.
+
+> For **[population]**, **[system]** leads to **[change in outcome]** compared with **[baseline]** under **[conditions]**.
+
+Medicine uses [a similar set of slots](https://doi.org/10.7326/ACPJC-1995-123-3-A12) for clinical questions. An empty slot is a hole in your study. If two authors fill in a slot differently, you have found a disagreement before it became expensive.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why write the target sentence before collecting questions?
+
+<Answer>
+It tells you which people, cases, comparison and measure you need. Without it you collect data that may not support any claim you care about.
+</Answer>
+</Question>
+
+<Question>
+Each question costs \$50 to write and each run costs a few cents. Should you use one run or several?
+
+<Answer>
+Several. Runs are almost free compared with questions, so repeating them is a cheap way to remove noise.
+</Answer>
+</Question>
+
+<Question>
+Your plan can detect a gap of 9 points, and you expect a real gap of 3. What do you do?
+
+<Answer>
+Do not run it as planned. You would most likely miss the difference. Raise the size, reduce the noise, or change the question.
+</Answer>
+</Question>
+
+<Question>
+In your pilot, a strong and a weak model get the same score. What does that tell you?
+
+<Answer>
+The test probably cannot measure the difference you care about. It may be too easy, too hard, or graded badly. Fix it before you scale up.
+</Answer>
+</Question>

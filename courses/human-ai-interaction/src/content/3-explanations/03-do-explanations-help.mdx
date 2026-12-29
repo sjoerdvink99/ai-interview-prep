@@ -1,0 +1,110 @@
+import { PersuasionViz } from '../../viz/explanations/PersuasionViz'
+
+export const meta = {
+  title: 'Do explanations help people decide?',
+  summary: 'Explanations were meant to help people catch mistakes. In many studies they made people agree more, also when the AI was wrong.',
+  goals: [
+    'Describe the main finding of Bansal and colleagues',
+    'Separate persuasion from insight',
+    'Explain why a simple model can hide its mistakes',
+    'Say why even experts misuse explanation tools',
+  ],
+  terms: [
+    ['Persuasion', 'People agree more, whether the AI is right or wrong.', 'A confident salesperson'],
+    ['Insight', 'People agree more with right answers and less with wrong ones.', 'You see that the step is wrong'],
+    ['Black box', 'A model that shows its answer and not how it works.', 'You see a price, and no reason'],
+  ],
+  papers: ['bansal-2021', 'poursabzi-2021', 'kaur-2020'],
+}
+
+A waiter recommends the fish. You are not sure. "It came in fresh this morning," they add. Now you order it. Did you learn something about the fish, or did you hear a sentence that sounded like a reason?
+
+## The idea in plain words
+
+A good explanation should work like a glass door. You see what is behind it and can decide whether to go in. In practice many explanations work like a nice sign on a closed door. It looks open, and you still have not seen anything.
+
+There are two things that an explanation can do.
+
+- **Persuade.** You agree more with everything.
+- **Give insight.** You agree more when the AI is right and less when it is wrong.
+
+Only the second makes a team of equals better.
+
+## See it
+
+<PersuasionViz />
+
+<Callout type="try">
+
+1. Raise **it persuades** to 0.25. The person accepts more right answers and more wrong ones. The team stays at 86%.
+2. Set it back to 0 and raise **it gives insight** to 0.25. The bars move apart, and the team reaches 94%.
+3. If a study reports only that people accepted the AI more often, which of the two did they see? You cannot tell.
+
+</Callout>
+
+## What the studies found
+
+[Bansal et al. (2021)](https://arxiv.org/abs/2006.14779) built a fair test. Earlier studies often used an AI that was much better than the people, so that agreeing was always smart. This one used an AI that was about as good as the people. Then the team has room to win.
+
+The team did beat both of its members. But explanations did **not** add to that. They made people more likely to accept the advice, whether it was right or wrong.
+
+[Poursabzi-Sangdeh et al. (2021)](https://arxiv.org/abs/1802.07810) looked at a different promise. They showed 3,800 people the price of an apartment as predicted by a model. Some saw a clear model with two features and its weights. Others saw a black box. People could predict the clear model better. But in three of the four experiments they were *less* able to notice when it made a big mistake. The authors think that too much information was the reason. A short note that pointed to the unusual apartments removed the difference.
+
+## Even experts
+
+You could hope that experts do better. [Kaur et al. (2020)](https://doi.org/10.1145/3313831.3376219) watched 11 data scientists use popular explanation tools and asked 197 more. Many trusted the charts too much and could not say correctly what they showed. A nice picture from a known tool felt like proof.
+
+<Callout type="example">
+
+A model reads a scan and says "no fracture". It colors the area that it looked at.
+
+- The doctor sees the color on the right bone and thinks "good, it looked at the right place".
+- But looking at the right place does not mean seeing the crack.
+
+The color raised trust and gave no way to check the answer. A view that puts a similar scan with a fracture next to it would give the doctor something to compare.
+
+</Callout>
+
+<Callout type="warn">
+
+**Asking people if the explanation was helpful.** They usually say yes. The persuasive kind feels helpful too. Measure how often they catch a wrong answer.
+
+</Callout>
+
+<Callout type="research">
+
+This result has not ended the research. It has moved it. The question is no longer *do explanations help?* but *when do they help people catch a mistake?* The next lesson gives the best answer so far.
+
+</Callout>
+
+<Callout type="plain">
+
+Explanations often persuade more than they inform. They help only if people can use them to tell right answers from wrong ones. Test that directly.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+With an explanation, people accept 90% of right advice instead of 75%, and 60% of wrong advice instead of 40%. Persuasion or insight?
+
+<Answer>
+Mostly persuasion. Both numbers went up, and the wrong one went up by more.
+</Answer>
+</Question>
+
+<Question>
+Why did Bansal and colleagues use an AI that was about as good as the people?
+
+<Answer>
+If the AI is much better, always agreeing is the best strategy. Then you cannot see if the person adds anything.
+</Answer>
+</Question>
+
+<Question>
+What did the short note in the apartment study do?
+
+<Answer>
+It pointed people to unusual cases. With it, those who saw the clear model noticed big mistakes as well as the others.
+</Answer>
+</Question>

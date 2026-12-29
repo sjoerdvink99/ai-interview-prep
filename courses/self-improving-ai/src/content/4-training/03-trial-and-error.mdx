@@ -1,0 +1,121 @@
+import { ReinforceViz } from '../../viz/training/ReinforceViz'
+import { RangeViz } from '../../viz/training/RangeViz'
+
+export const meta = {
+  title: 'Learning to reason by trial and error',
+  summary: 'Reward right answers and nothing else, and a model starts to think longer and check itself. Whether it learns new abilities or uses old ones more often is an open debate.',
+  goals: [
+    'Explain how GRPO decides which answers to reinforce',
+    'Say what DeepSeek-R1-Zero learned without examples',
+    'Explain the argument that this training narrows a model',
+    'Name the conditions under which the method works',
+  ],
+  terms: [
+    ['Reinforcement learning', 'Learning by trying actions and getting a reward.', 'Points for a right answer'],
+    ['GRPO', 'A method that compares each answer with the average of a group of answers to the same question.', '3 of 8 are right, so those 3 are reinforced'],
+    ['Advantage', 'How much better an answer is than the average of its group.', '$1 - 0.375 = 0.625$'],
+    ['Base model', 'The model before the training in question.', 'DeepSeek-V3-Base'],
+  ],
+  papers: ['shao-2024', 'deepseek-2025', 'yue-2025'],
+}
+
+"Wait, wait. Wait. That's an aha moment I can flag here." A model wrote this in the middle of a math problem and then went back to correct itself. Nobody had taught it to do that. It had only been told which final answers were right.
+
+## The idea in plain words
+
+You learn to ride a bicycle by trying. Nobody can give you the exact movements. You fall, or you do not fall, and that is enough.
+
+**Reinforcement learning** works like this. The model tries many times. What led to a reward becomes more likely, and what did not becomes less likely. STaR from [the first lesson of this module](#/learn/training/learning-from-your-own-answers) learned only from successes. Here, the failures count as well.
+
+<ReinforceViz />
+
+<Callout type="try">
+
+1. In round 0, the model mostly guesses and gets 25% right.
+2. Go to round 5. The two careful ways grow, and guessing nearly disappears.
+3. Go to round 20. Checking the answer has taken over. The reward never mentioned checking.
+
+</Callout>
+
+## Compare with your own average
+
+How much credit does a right answer deserve? If the question is easy, not much. [Shao et al. (2024)](https://arxiv.org/abs/2402.03300) introduced a simple method called **GRPO**. The model answers the same question several times. Each answer is compared with the average of its group. The difference is the **advantage**.
+
+<Callout type="example">
+
+A model answers one question 8 times, and 3 answers are right. The average reward is $3/8 = 0.375$.
+
+- A right answer has the advantage $1 - 0.375 = +0.625$. It becomes more likely.
+- A wrong answer has $0 - 0.375 = -0.375$. It becomes less likely.
+
+If all 8 are right, every advantage is 0, and nothing changes. The same happens if all 8 are wrong. The model learns only from questions that it sometimes gets right. The full method also divides by the spread of the rewards.
+
+</Callout>
+
+## DeepSeek-R1-Zero
+
+[DeepSeek-AI (2025)](https://arxiv.org/abs/2501.12948) took a base model and gave it rewards for right final answers and the right format. They showed it no worked solutions. On problems from the American math competition AIME of 2024, its score rose from 15.6% to 77.9%.
+
+During training, the answers grew longer, and the model began to try other ways and to check itself. It also became hard to read and mixed English with Chinese. The reward had asked for right answers, and nothing in it asked for clear ones.
+
+The lesson [Reasoning models](/courses/ai-foundations/#/learn/language-models/reasoning-models) covers how such models are built.
+
+## New abilities or better aim?
+
+[Yue et al. (2025)](https://arxiv.org/abs/2504.13837) asked a sharp question. Does the training teach something new? They let the base model and the trained model answer each question many times and counted how many questions were solved at least once.
+
+<RangeViz />
+
+<Callout type="try">
+
+1. With one try, the trained model is far ahead.
+2. Move to 10 and then to 100 tries. The base model catches up and passes.
+3. The trained model gives up on some hard problems, because it no longer tries unusual ways.
+
+</Callout>
+
+In their experiments, the base model won when both had many tries. The authors conclude that the training makes the model choose its good ideas more often, and that it does not add new ones. In Go, self-improvement went far beyond the starting point, and here it has not been shown yet. Not everybody agrees, and results may differ with longer training and other methods.
+
+<Callout type="warn">
+
+**Rewarding what is easy to count.** The model improves exactly what the reward measures. If the test can be passed by a trick, the model will find the trick. [Reward hacking](#/learn/limits/reward-hacking) covers this.
+
+</Callout>
+
+<Callout type="research">
+
+When you read that a model learned to reason, ask for the curve over many tries. If the base model reaches the same problems with 100 tries, the training improved the choice among known ideas. That is useful, and it is a different claim.
+
+</Callout>
+
+<Callout type="plain">
+
+Reward right answers, compare each answer with the average of its group, and a model learns to think longer and check itself. This surely makes good answers more frequent. Whether it creates new abilities is still disputed.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+In a group of 4 answers, 1 is right. What are the advantages?
+
+<Answer>
+The average is 0.25. The right answer gets $+0.75$, and each wrong one gets $-0.25$.
+</Answer>
+</Question>
+
+<Question>
+Why did DeepSeek-R1-Zero mix languages?
+
+<Answer>
+The reward looked at the final answer and the format. Mixing languages cost nothing, so nothing stopped it.
+</Answer>
+</Question>
+
+<Question>
+A trained model solves 60% with one try, and its base model 30%. With 200 tries, the base model solves 85% and the trained one 75%. What did the training do?
+
+<Answer>
+It made the right answer come up much more often. It also lost some answers that the base model finds with patience, so its range got narrower.
+</Answer>
+</Question>

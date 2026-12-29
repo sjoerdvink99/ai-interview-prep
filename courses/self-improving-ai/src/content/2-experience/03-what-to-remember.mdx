@@ -1,0 +1,111 @@
+import { MemoryFormsViz } from '../../viz/experience/MemoryFormsViz'
+
+export const meta = {
+  title: 'What to remember',
+  summary: 'An agent can store the full log, the routine or the advice. The more general the memory, the more tasks it helps and the easier it is to get wrong.',
+  goals: [
+    'Compare a log, a routine and a piece of advice as forms of memory',
+    'Explain the trade between detail and reach',
+    'Say why failures are worth storing',
+    'Name the three steps of any memory system',
+  ],
+  terms: [
+    ['Trajectory', 'The full record of what an agent saw and did in one task.', 'A log with 30 clicks'],
+    ['Workflow', 'A routine with blanks, taken from one or more trajectories.', 'Search for {item}, then add to cart'],
+    ['Insight', 'A piece of general advice.', 'Check availability first'],
+    ['Retrieval', 'Finding the memories that fit the task at hand.', 'The three most similar notes'],
+  ],
+  papers: ['zhao-2023', 'wang-2024', 'ouyang-2025'],
+}
+
+After a year, a web agent has done 10,000 tasks. Its logs are longer than any model can read. What should it take along to task 10,001?
+
+## The idea in plain words
+
+You came back from a trip and a friend asks for tips. You could hand over your diary, you could give a route, or you could say "book the museum early". The diary has everything and nobody will read it. The tip is short, and it helps with other cities too.
+
+Memory for agents has the same three levels. The full log is called a **trajectory**. A routine with blanks is a **workflow**. A piece of advice is an **insight**.
+
+<MemoryFormsViz />
+
+<Callout type="try">
+
+1. Read the full log. How much of it would help you to buy a book in the same shop?
+2. Switch to **Routine**. The shoes became a blank, and the slow page is gone.
+3. Switch to **Advice**. It is the shortest and helps with the most tasks. It also no longer tells you how to use this shop.
+
+</Callout>
+
+## Three systems
+
+| System | What it stores | What the paper found |
+| --- | --- | --- |
+| ExpeL, [Zhao et al. (2023)](https://arxiv.org/abs/2308.10144) | Insights, together with successful examples | The agent gets better as it collects more experience |
+| Agent Workflow Memory, [Wang et al. (2024)](https://arxiv.org/abs/2409.07429) | Workflows from web tasks | 51.1% more tasks solved on WebArena, relative to the best earlier agent |
+| ReasoningBank, [Ouyang et al. (2025)](https://arxiv.org/abs/2509.25140) | Short strategies from successes and failures | Up to 20% more success, relative to other agents, with 16% fewer steps |
+
+"Relative" matters here. A relative gain of 50% can mean from 20 to 30 tasks out of 100.
+
+## Failures count too
+
+Many systems keep only what worked. ReasoningBank also learns from what did not work. The agent judges its own attempts, and a failed one becomes a warning, such as "do not rely on the first search result".
+
+This is useful because successes and failures teach different things. A success shows one way that works. A failure shows where a way ends that looked good.
+
+<Callout type="example">
+
+Each task gives the agent a log of 3,000 words, and its prompt has room for 6,000 words.
+
+- With full logs, it can remember 2 tasks.
+- With routines of 60 words, it can remember 100.
+- With advice of 12 words, it can remember 500.
+
+Even then, reading 500 pieces of advice is slow, and most of them have nothing to do with the task. The agent must pick a few, which is called **retrieval**.
+
+</Callout>
+
+So every memory system has three steps. It **extracts** something from the experience, it **stores** it, and it **retrieves** the right part later. If a system fails, look at the steps one by one.
+
+<Callout type="warn">
+
+**Making the advice too general.** "Be careful" fits every task and helps with none. Good advice names a situation and an action. "Check stock before you compare prices" does.
+
+</Callout>
+
+<Callout type="research">
+
+This is a question about representations. What is the right unit of experience, and what are its blanks? A workflow with typed blanks, such as a product or a date, can be checked before it runs. That may matter more than the choice of retrieval method.
+
+</Callout>
+
+<Callout type="plain">
+
+Store less than the full log. A routine helps with similar tasks, and advice helps with many tasks. Learn from failures as well, and load only what fits the task.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Your agent does the same tax form every week. Which form of memory fits best?
+
+<Answer>
+A routine. The task is always similar, so the exact steps help, and only the numbers change.
+</Answer>
+</Question>
+
+<Question>
+A paper reports a relative improvement of 25%, and the old success rate was 40%. What is the new rate?
+
+<Answer>
+50%, because $40 \times 1.25 = 50$. In percentage points, the gain is 10.
+</Answer>
+</Question>
+
+<Question>
+Your agent has a perfect piece of advice in memory and makes the mistake anyway. Which step failed?
+
+<Answer>
+Probably retrieval. The advice was stored and was not in front of the model at the right moment.
+</Answer>
+</Question>

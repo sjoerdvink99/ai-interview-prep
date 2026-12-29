@@ -1,0 +1,114 @@
+import { TimelineViz } from '../../viz/foundations/TimelineViz'
+
+export const meta = {
+  title: 'Replace people or help them?',
+  summary: 'Since 1960 there have been two dreams about smart machines. One does the work for you. The other makes you better at it.',
+  goals: [
+    'Tell the two old dreams about smart machines apart',
+    'Explain what Licklider meant by symbiosis',
+    'Say why the fields of AI and human-computer interaction grew apart',
+    'Recognize which dream a new product follows',
+  ],
+  terms: [
+    ['Man-computer symbiosis', "Licklider's idea of a close partnership in which people and computers think together.", 'You ask, the computer plots, you see the pattern'],
+    ['Augmentation', 'Making a person more able, instead of doing the work without them.', 'A map that helps you find your own way'],
+    ['Automation', 'Letting a machine do work that a person used to do.', 'A dishwasher'],
+    ['Agency', 'Being the one who decides and acts.', 'Choosing which suggestion to accept'],
+  ],
+  papers: ['licklider-1960', 'engelbart-1962', 'grudin-2009', 'heer-2019'],
+}
+
+You have to write a difficult letter. One tool writes it for you. Another tool asks what you want to say and shows you where the letter is unclear. Both use the same AI. Which one would you rather have?
+
+People have argued about this question for more than sixty years. It is the best place to start, because almost every later lesson comes back to it.
+
+## The idea in plain words
+
+Compare a taxi with a bicycle. A taxi takes you there, and you do nothing. A bicycle also gets you there faster than walking, but you still pedal and steer. The taxi is **automation**. The bicycle is **augmentation**, which means that the tool makes you more able.
+
+Neither is better in general. You want a taxi to the airport and a bicycle for exercise. The mistake is to build a taxi for someone who wanted to learn the way.
+
+## Two dreams
+
+In 1960 the psychologist J.C.R. Licklider kept track of how he spent his working hours. He found that about 85% of his thinking time went into getting ready to think. He was looking things up, plotting graphs and converting numbers.
+
+His answer was [man-computer symbiosis](https://doi.org/10.1109/THFE2.1960.4503259). The word comes from biology, where two species live together and both gain. People would set the goals, ask the questions and judge the results. Computers would do the routine work that prepares a decision. Together they would think in a way that neither could alone.
+
+Two years later [Engelbart (1962)](https://www.dougengelbart.org/content/view/138) turned this into a research program called **augmenting human intellect**. He wanted to raise what a person can understand and solve.
+
+The other dream was a machine that thinks by itself. That dream became the field of artificial intelligence.
+
+<TimelineViz />
+
+<Callout type="try">
+
+1. Click the dots from left to right. The upper row wants to help people think. The lower row wants to do the work for them.
+2. Look at 1997 and 1999. First the two sides debate, and then one paper combines them. The next lessons cover both.
+3. Click 2022. With a language model, handing over a whole task takes one sentence. The old question is back.
+
+</Callout>
+
+## Two fields that did not talk
+
+You might expect the study of smart machines and the study of people using machines to be one field. They were not. [Grudin (2009)](https://doi.org/10.1609/aimag.v30i4.2271) describes why. AI had long-term dreams and needed expensive computers. Human-computer interaction, or HCI, improved ordinary products that people already used. The two competed for money and talent. HCI did well in the periods when AI lost its funding.
+
+This changed when AI became part of ordinary products. **Human-AI interaction** is the field where the two meet. It studies how people use AI, what it does to them, and how to design it well.
+
+## A middle road
+
+[Heer (2019)](https://doi.org/10.1073/pnas.1807184115) argues that the choice between the two dreams is false. A system can do a lot by itself and still leave you in charge. His examples suggest a next step while you work. You accept it, change it or ignore it. He calls this **agency plus automation**. The lesson on [shared representations](#/learn/language-models/shared-representations) shows how it works.
+
+<Callout type="example">
+
+Take one task, translating a contract.
+
+- **Automation.** The system returns a finished translation. It is fast, and you will not notice a wrong clause unless you check every line.
+- **Augmentation.** The system suggests the next words while you translate. You decide on each one. It is slower, and you know what the contract says.
+
+The right choice depends on what a mistake costs, and on whether you need to understand the result.
+
+</Callout>
+
+<Callout type="warn">
+
+**Thinking that more automation is always progress.** A tool can save time and still take away the part you needed to do yourself. Ask what the person must understand or decide at the end. Leave that part with them.
+
+</Callout>
+
+<Callout type="research">
+
+When you read a paper about a new AI system, ask which dream it follows. Then look at how it is evaluated. Systems that replace work are often judged on speed. Systems that help people think should also be judged on what people understood, decided or learned.
+
+</Callout>
+
+<Callout type="plain">
+
+One dream is a machine that does the work. The other is a machine that makes people better at it. Human-AI interaction studies how to combine them, so that the machine does a lot and people still decide.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What did Licklider find when he studied his own work?
+
+<Answer>
+About 85% of his thinking time went into preparation, such as finding and plotting data. He wanted computers to take over that part, so that people could spend their time on thinking.
+</Answer>
+</Question>
+
+<Question>
+A tool reads your essay and marks the sentences that are hard to follow. Is this automation or augmentation?
+
+<Answer>
+Augmentation. You still write and decide, and the tool helps you see something you missed.
+</Answer>
+</Question>
+
+<Question>
+Why did AI and HCI stay apart for so long?
+
+<Answer>
+They had different goals, time scales and equipment, and they competed for the same money. AI aimed at the far future, while HCI improved products that people already used.
+</Answer>
+</Question>

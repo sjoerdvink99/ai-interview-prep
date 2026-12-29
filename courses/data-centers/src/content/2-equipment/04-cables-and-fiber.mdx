@@ -1,0 +1,150 @@
+import { CableAirViz } from '../../viz/equipment/CableAirViz'
+import { CableTripViz } from '../../viz/equipment/CableTripViz'
+import { FiberBounceViz } from '../../viz/equipment/FiberBounceViz'
+import { ReachViz } from '../../viz/equipment/ReachViz'
+
+export const meta = {
+  title: 'Cables and fiber',
+  summary: 'Copper carries data over a few meters and glass carries it across oceans. Light stays inside a fiber by bouncing off its walls.',
+  goals: [
+    'Explain how light stays inside a glass fiber',
+    'Choose between copper and fiber for a given distance and speed',
+    'Follow a message from a home through a meet-me room and under the sea',
+    'Explain how a mess of cables makes cooling worse',
+  ],
+  terms: [
+    ['Optical fiber', 'A thread of glass that carries data as flashes of light.', 'The cable between two halls'],
+    ['Core', 'The inner part of a fiber, where the light travels.', 'About a tenth as thick as a hair in single-mode fiber'],
+    ['Transceiver', 'A small plug that turns electrical signals into light and back.', 'One at each end of a fiber'],
+    ['Multimode fiber', 'Fiber with a wider core. Cheaper to use, for shorter distances.', 'Up to about 100 m at 800 Gb/s'],
+    ['Single-mode fiber', 'Fiber with a very thin core. For longer distances.', 'Between buildings and across oceans'],
+    ['Meet-me room', 'A room in a data center where networks of different companies are joined by short cables.', 'Where your internet provider meets a cloud company'],
+    ['Amplifier', 'A device that makes weak light in a fiber bright again.', 'Every few dozen kilometers in a sea cable'],
+    ['Raised floor', 'A floor of loose tiles on legs, with space below for cold air and cables.', 'Common in older server rooms'],
+  ],
+}
+
+Look behind a rack and you see hundreds of cables. Some are thick and black, and others are thin and yellow. The thick ones may be only a meter long. The thin ones could cross an ocean. This lesson explains why.
+
+## The idea in plain words
+
+Imagine you want to send a message to a friend at night. Next to you, a whisper is enough. Across a valley you use a flashlight, because light travels far and sound fades.
+
+Copper is the whisper. It carries data as electricity. That is cheap and simple, but the signal fades within meters when it is very fast. Glass is the flashlight. An **optical fiber** is a thread of glass that carries data as flashes of light, billions of them every second. [Kao and Hockham (1966)](https://doi.org/10.1049/piee.1966.0189) proposed glass fibers for this.
+
+## How light stays in the glass
+
+A fiber has two layers. The light travels in the **core**, the inner part. Around it lies a second layer of slightly different glass. When light hits the border between them at a shallow angle, it bounces back completely. You can see the same effect under water in a pool. Look up at a flat angle, and the surface acts as a mirror.
+
+<FiberBounceViz />
+
+<Callout type="try">
+
+1. Start at 6 degrees. The light bounces from wall to wall and arrives.
+2. Go up to 8 degrees. It bounces more often but still arrives.
+3. Go to 8.5 degrees or more. The light goes through the wall and is lost. That also happens when you bend a fiber too sharply.
+
+</Callout>
+
+The numbers fit a common [fiber made by Corning](https://www.corning.com/media/worldwide/coc/documents/Fiber/product-information-sheets/PI-1424-AEN.pdf). Its light loses so little strength that after 10 km about two thirds is left. In the thinnest cores light acts more like a wave than like a ball, but the bounce is still the right picture for why it stays inside.
+
+## Copper or fiber
+
+Fiber sounds better in every way, but it has a price. Computers work with electricity. Each end of a fiber needs a **transceiver**, a small plug that turns electrical signals into light and back. It costs money, uses power and can break. A simple copper cable needs none.
+
+So the rule is to use copper as far as it reaches. That is not far. The faster the signal, the shorter the reach. The [goals for 800 Gb/s Ethernet](https://www.ieee802.org/3/df/proj_doc/objectives_P802d3df_221117.pdf) ask for just 2 m of copper.
+
+For longer links there are two kinds of fiber. **Multimode fiber** has a wider core and cheaper plugs, and it works up to about 100 m. **Single-mode fiber** has a very thin core and goes much farther.
+
+<ReachViz />
+
+<Callout type="try">
+
+1. Choose Rack. Copper is enough, and the signal needs about 10 billionths of a second.
+2. Choose Hall. Copper stops far too early. Multimode fiber gets there.
+3. Choose Ocean. No link does this in one go. The light needs amplifiers on the way, and about 33 ms to cross.
+
+</Callout>
+
+The reach of the first three bars comes from that same document. The 40 km bar is a [goal for the next standard](https://grouper.ieee.org/groups/802/3/dj/projdoc/objectives_P802d3dj_240314.pdf), written in 2024. The time assumes that light in glass travels at about 204,000 km per second, two thirds of its speed in empty space.
+
+## Leaving the building
+
+Somewhere the network of the data center has to meet the rest of the world. That happens in a **meet-me room**, a locked room where the cables of many companies come together. If your internet provider and a cloud company are both there, one short cable joins them.
+
+<CableTripViz />
+
+The cables on the seabed carry nearly all traffic between continents. They are about as thick as a garden hose in deep water. An **amplifier** every few dozen kilometers makes the light bright again. In MAREA, a cable from Virginia to Spain, [they are 56 km apart](https://www.submarinenetworks.com/en/systems/trans-atlantic/marea).
+
+<Callout type="example">
+
+You are in Spain and your data is in Virginia. MAREA is 6,644 km long.
+
+- **One way:** 6,644 / 204,000 ≈ 0.033 seconds, or **33 ms**.
+- **There and back:** about **65 ms**, before any computer has done any work.
+
+A blink of an eye takes a few hundred ms, so this seems short. But a page that asks ten questions one after the other waits 0.65 seconds. No faster computer can fix that. The only cure is a data center closer to you.
+
+</Callout>
+
+## Messy cables block the air
+
+Many older rooms have a **raised floor**, a floor of loose tiles on legs. Cold air flows underneath and comes up in front of the racks. Cables often run in the same space. When a server leaves, its old cable often stays behind.
+
+<CableAirViz />
+
+At 1,800 cables, half of the space is gone. A [guide from the US Department of Energy](https://www.energy.gov/sites/default/files/2024-07/best-practice-guide-data-center-design.pdf) warns that packed cables can sharply cut the air flow and cause hot spots. It advises removing dead cables regularly, which it calls cable mining. Many newer buildings hang the cables above the racks instead.
+
+<Callout type="warn">
+
+**Thinking that fiber is faster because light is faster.** Signals in copper also travel at more than half the speed of light. Fiber wins because the signal stays clear over a long distance, so it can carry far more data far away.
+
+</Callout>
+
+<Callout type="field">
+
+The NVL72 rack joins its 72 GPUs with [more than 5,000 copper cables](https://developer.nvidia.com/blog/nvidia-contributes-nvidia-gb200-nvl72-designs-to-open-compute-project). Copper works here because everything sits in one rack. [The Register reported in 2024](https://www.theregister.com/on-prem/2024/03/21/a-closer-look-at-nvidias-120kw-dgx-gb200-nvl72-rack-system/912087) that they add up to more than 3 km, and that the parts needed for fiber would have added another 20 kW, as much as ten kettles, to a rack of 120 kW.
+
+Sea cables break often. [TeleGeography counts](https://www2.telegeography.com/submarine-cable-faqs-frequently-asked-questions) roughly 200 faults a year, and two thirds come from fishing boats and anchors. You rarely notice, because traffic moves to another cable.
+
+</Callout>
+
+<Callout type="plain">
+
+Copper is cheap and good for a few meters. Glass fiber keeps light inside by bouncing it, so it works from the next row to the next continent. Distance always costs time, and old cables in the way of the air cost cooling.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Two switches in the same rack are 1 m apart and need 800 Gb/s. Copper or fiber?
+
+<Answer>
+Copper. It reaches 2 m at this speed, costs less and needs no transceivers that use power.
+</Answer>
+</Question>
+
+<Question>
+Why does a sharp bend in a fiber cause trouble?
+
+<Answer>
+The light then hits the wall of the core at a steeper angle. Beyond a certain angle it no longer bounces back but leaks out.
+</Answer>
+</Question>
+
+<Question>
+A company moves its servers from 100 km away to 5,000 km away. How much longer does a round trip take, at 204,000 km per second?
+
+<Answer>
+The path is 4,900 km longer each way, so 9,800 km for the round trip. That adds 9,800 / 204,000 ≈ 0.048 seconds, or 48 ms.
+</Answer>
+</Question>
+
+<Question>
+Why would a cooling engineer care about old network cables?
+
+<Answer>
+Under a raised floor they fill the space that cold air needs. Less air reaches the racks, and hot spots appear. Taking out dead cables helps the cooling.
+</Answer>
+</Question>

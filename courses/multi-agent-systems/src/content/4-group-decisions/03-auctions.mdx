@@ -1,0 +1,134 @@
+import { AuctionViz } from '../../viz/group-decisions/AuctionViz'
+
+export const meta = {
+  title: 'Auctions',
+  summary: 'An auction finds out who needs something most. One small change to the price makes honesty the best plan for every bidder.',
+  goals: [
+    'Explain what an auction finds out that a manager cannot know',
+    'Compute the gain of a bid in a first-price and a second-price auction',
+    'Explain why honest bids are best in a second-price auction',
+    'Name cases in which this honesty breaks down',
+  ],
+  notation: [
+    ['v', 'v', 'What the job is worth to you'],
+    ['b', 'b', 'Your bid'],
+    ['r', 'r', 'The best bid of the others'],
+    ['v - b', 'v minus b', 'What you gain when you win at the first price'],
+    ['v - r', 'v minus r', 'What you gain when you win at the second price'],
+  ],
+  terms: [
+    ['Value', 'The most that something is worth to a bidder.', '60 coins'],
+    ['First-price auction', 'The highest bid wins and pays that bid.', 'Sealed offers for a house'],
+    ['Second-price auction', 'The highest bid wins and pays the second highest bid. Also called a Vickrey auction.', 'You bid 60, the next one 40, and you pay 40'],
+    ['Mechanism design', 'Choosing the rules of a game so that selfish players do what you want.', 'Picking the price rule of an auction'],
+  ],
+}
+
+One fast GPU is free tonight, and six agents want it. You ask each one how urgent its job is. All six say "very urgent". What now?
+
+## The idea in plain words
+
+Talk is free, so everyone says "urgent". An **auction** makes the claim cost something. Each agent has a budget and offers part of it. An agent with a small job will not spend much.
+
+So an auction does more than sell. It finds out who needs the thing most, and no manager could know that beforehand.
+
+What an agent would pay at most is its **value**. The question is whether it will tell you that number.
+
+## Two rules for the price
+
+Everyone hands in one secret bid, and the highest bid wins. What does the winner pay?
+
+- **First price.** The winner pays its own bid.
+- **Second price.** The winner pays the highest bid of the others. William Vickrey [analyzed this rule in 1961](https://doi.org/10.1111/j.1540-6261.1961.tb02789.x).
+
+The second rule sounds generous. Look at what it does to the bids.
+
+<AuctionViz />
+
+<Callout type="try">
+
+1. Start with the second price. The job is worth 60 to you, you bid 60, and the best rival bids 40. You pay 40 and gain 20.
+2. Move your bid to 45 and then to 95. Your gain stays at 20, because your bid does not set the price.
+3. Move the rival to 75 with your bid at 95. You win and lose 15. Bidding above your value can hurt you.
+4. Set the rival back to 40 and choose the first price. A bid of 60 now gains nothing. A bid of 45 gains 15, if you dare.
+
+</Callout>
+
+## Why honest bids are best
+
+In a second-price auction, your bid decides only **whether** you win. The others decide what you pay. That leaves two ways to go wrong.
+
+- **Bid below your value.** You may lose to a rival at 50, although you would have gained 10.
+- **Bid above your value.** You may win against a rival at 75 and pay more than the job is worth.
+
+Bidding exactly your value avoids both. You do not have to guess what the others do. In the words of the first [games lesson](#/learn/games/games-and-payoffs), honesty is a dominant move.
+
+<Callout type="example">
+
+The job is worth 60 to you. There is one rival, and every bid from 0 to 100 is equally likely.
+
+- **Second price, honest bid of 60.** You win 60% of the time. The rival then bids 30 on average, so you gain 30 on average. That is $0.6 \cdot 30 = 18$ coins per auction.
+- **First price, honest bid of 60.** You win just as often and gain nothing.
+- **First price, bid of 30.** You win 30% of the time and gain 30. That is $0.3 \cdot 30 = 9$ coins, and no other bid does better.
+
+Against this rival, you have to hide half of your value at the first price. Other bidders hide part of theirs too, so the bids no longer show the true values. A bidder that guesses wrong about its rivals can lose a job that it needs most.
+
+</Callout>
+
+## Designing the rules
+
+This way of thinking has a name, **mechanism design**. Game theory takes the rules and asks how players behave. Mechanism design takes the behavior you want and asks for rules that lead to it.
+
+It suits agents well, as [Nisan and Ronen (2001)](https://doi.org/10.1006/game.1999.0790) argued for computers on a network. You often cannot look inside an agent, and you cannot rely on its good will. You can choose the rules that it meets.
+
+<Callout type="research">
+
+Honesty can still break down. If the same bidders meet every day, they can agree to keep all bids low. [Fish, Gonczarowski and Shorrer](https://arxiv.org/abs/2404.00806) looked at language models that set prices and also at models that bid against each other in repeated first-price auctions. Prices ended above the competitive level. In the auctions, one of two instructions led to bids well below the value.
+
+</Callout>
+
+<Callout type="warn">
+
+**Bidding with money that is not scarce.** If budgets are filled up again whenever they run out, a high bid costs nothing and says nothing. You are back at "very urgent". Give each agent a fixed budget for the week. That has a price too. A coin spent today is gone tomorrow, so an agent whose budget runs out early [can do better with lower bids](https://arxiv.org/abs/1706.07151). Honest bids are the best plan for one auction on its own.
+
+</Callout>
+
+<Callout type="plain">
+
+An auction finds out who needs something most. If the winner pays the second highest bid, honesty is the best plan for everyone. Good rules beat good intentions.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Bids are 80, 65 and 30. Who wins and what does the winner pay, at the first and at the second price?
+
+<Answer>
+The bidder of 80 wins both times. It pays 80 at the first price and 65 at the second price.
+</Answer>
+</Question>
+
+<Question>
+In a second-price auction, the job is worth 50 to you. Why not bid 70 to be sure?
+
+<Answer>
+The extra 20 matters only if the best rival is between 50 and 70. Then you win and pay more than 50, so you lose money.
+</Answer>
+</Question>
+
+<Question>
+Your agents all bid their full budget for every job. What do you check first?
+
+<Answer>
+Whether the budget is really limited. If it is refilled for free, a bid has no cost, and it cannot show who needs the job most.
+</Answer>
+</Question>
+
+<Question>
+How does an auction differ from the contract net?
+
+<Answer>
+In the contract net, the manager looks for the agent that does a task for the lowest price or time. In this auction, agents compete for something they want, and the highest bid wins. Both use bids to find out what a manager cannot see.
+</Answer>
+</Question>

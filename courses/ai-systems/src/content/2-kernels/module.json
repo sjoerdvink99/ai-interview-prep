@@ -1,0 +1,4 @@
+{
+  "title": "Kernels & compilers",
+  "blurb": "How work is mapped onto thousands of threads, and why fusing it makes models fast."
+}

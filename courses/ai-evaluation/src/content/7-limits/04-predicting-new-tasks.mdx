@@ -1,0 +1,137 @@
+import { PredictViz } from '../../viz/limits/PredictViz'
+
+export const meta = {
+  title: 'Predicting new tasks',
+  summary: 'You can never test everything. Known scores predict a new one well when the tasks are alike, and badly when they are not.',
+  goals: [
+    'Explain when one score can predict another',
+    'Give a prediction with a range instead of a single number',
+    'Explain how the choice of metric can make a skill seem to appear suddenly',
+    'Check a prediction method on models and tasks it has not seen',
+  ],
+  terms: [
+    ['Correlation', 'How closely two sets of numbers move together, from −1 to 1.', 'Height and shoe size'],
+    ['Prediction range', 'The range in which a new value will probably fall.', '54 to 78, with 95% confidence'],
+    ['Extrapolation', 'Predicting outside the range you have seen.', 'Guessing the height of an adult from data about children'],
+    ['Emergent ability', 'A skill that small models seem to lack and large models suddenly have.', 'Adding long numbers'],
+  ],
+}
+
+A new model comes out on Monday. Your task is not in any benchmark, and testing it properly takes three weeks. What can you say on Monday?
+
+More than nothing. How much more depends on how closely your task is related to the ones that were tested.
+
+## The idea in plain words
+
+A student has high grades in algebra. You would guess that geometry goes well too. You would be less sure about chemistry, and you would not guess anything about swimming.
+
+You use two things for this. You know the student's **grades**, and you know from many other students which subjects **go together**. Without the second part, the grades would not help you.
+
+It works the same for models. Collect older models that took both the known test and the new task. See how the two scores move together. Then use that pattern for the new model.
+
+## See it
+
+<PredictViz />
+
+<Callout type="try">
+
+1. The tests have a correlation of 0.9 and the new model scores 75 on the known test. The prediction is 66, with a range from 54 to 78.
+2. Lower the correlation to 0.5. The range grows to 35 to 83. That is hardly useful, although 0.5 sounds like a decent link.
+3. Raise it to 0.99. The margin shrinks to 4 points.
+4. Set the correlation to 0. The prediction becomes 50, the average of all older models. The known score no longer adds anything.
+
+</Callout>
+
+## When it works
+
+[Ruan and colleagues](https://arxiv.org/abs/2405.10938) tried this on about 100 public models. They found that many benchmark scores can be described by a few shared abilities. From simpler tests without any agent they could closely predict how well GPT-4 does as an agent.
+
+This works because scores are related. The lesson on [factor models](#/learn/models/factor-models) shows how to find the shared abilities. The lesson on [predicting results](#/learn/models/predicting-results) does the math, including predictions for questions that no model has answered yet.
+
+## When it breaks
+
+- **The new task needs something the old tests did not touch.** No pattern in the old scores can show it.
+- **The new model is outside the range.** If all older models scored between 40 and 80, a prediction for one that scores 95 is extrapolation.
+- **The new model was built in another way.** The old pattern came from the old kind of model.
+- **The known test has leaked.** The high score then reflects memory, and the prediction is too high.
+- **One benchmark stands in for all.** In [one comparison](https://arxiv.org/abs/2107.07002) the ranking on a single vision task had an average rank correlation of about 0.6 with the ranking on the full set. Another choice of tasks can crown another winner.
+
+## Do abilities appear out of nowhere?
+
+Some skills seem to be [absent in small models and then suddenly present in large ones](https://arxiv.org/abs/2206.07682). That would make prediction hopeless.
+
+Part of the surprise comes from the metric. Suppose a task needs 10 correct digits in a row, and only a fully correct answer counts.
+
+<Callout type="example">
+
+The chance of a correct digit grows steadily from model to model. We assume that the digits are independent. The model sizes are invented.
+
+| Model      | One digit right | All 10 digits right |
+| ---------- | --------------- | ------------------- |
+| Small      | 50%             | 0.1%                |
+| Medium     | 70%             | 3%                  |
+| Large      | 90%             | 35%                 |
+| Very large | 98%             | 82%                 |
+
+The middle column rises steadily. The last column stays near zero and then shoots up. Both columns describe the same models.
+
+</Callout>
+
+[Schaeffer and colleagues](https://arxiv.org/abs/2304.15004) found this pattern in real results. In [one large benchmark](https://arxiv.org/abs/2206.04615), more than 92% of the sudden jumps appeared under just two strict metrics. When they graded the same GPT-3 answers with a metric that gives partial credit, the jumps became smooth lines.
+
+So measure with a metric that gives partial credit if you want to see a skill coming. Report the strict metric too, because a user who needs the right number is not helped by nine correct digits.
+
+## How to check your prediction method
+
+1. Take a model whose scores you know, and hide its score on the new task.
+2. Predict that score from the other models.
+3. Compare the prediction with the truth.
+4. Repeat for every model, and also for whole families of models at once.
+
+Hide whole families because models from one maker resemble each other. If you hide one and keep its siblings, the test is too easy.
+
+<Callout type="warn">
+
+**Giving a prediction without a range.** "The model will score 66" sounds like a measurement. "Between 54 and 78, based on 30 older models" tells the reader what you know and how well you know it.
+
+</Callout>
+
+<Callout type="research">
+
+Before you run a large study, write down your prediction and its range. If the result falls inside, your new benchmark may add little to the existing ones. If it falls far outside, you have measured something new, or something is broken. Both are worth knowing.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What do you need, besides the known score, to predict a new one?
+
+<Answer>
+Data from other models that took both tests. It tells you how the two scores move together.
+</Answer>
+</Question>
+
+<Question>
+Two tests correlate at 0.5. Is one a good replacement for the other?
+
+<Answer>
+No. The square of 0.5 is 0.25, so one score explains only a quarter of the variation in the other. The range stays wide.
+</Answer>
+</Question>
+
+<Question>
+A model gets each step right 90% of the time. A task has 10 independent steps and only a perfect run counts. What does it score?
+
+<Answer>
+0.9 multiplied by itself ten times is 0.35, so about 35%. The strict metric makes a strong model look weak.
+</Answer>
+</Question>
+
+<Question>
+Why should you hide a whole model family when you test your prediction method?
+
+<Answer>
+Models from one family behave alike. If the siblings stay in the data, you test how well you copy a sibling, not how well you predict something new.
+</Answer>
+</Question>

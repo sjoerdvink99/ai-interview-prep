@@ -1,0 +1,115 @@
+import { InboxViz } from '../../viz/foundations/InboxViz'
+
+export const meta = {
+  title: 'Do it yourself or let an agent do it?',
+  summary: 'In 1997 two researchers debated whether software should act for you or stay under your hands. Every AI agent brings the debate back.',
+  goals: [
+    'Give the best argument for each side of the debate',
+    'Explain what an interface agent is',
+    'Count the hidden work that remains after an agent has finished',
+    'Say when delegating is worth it',
+  ],
+  terms: [
+    ['Interface agent', 'Software that knows your habits and acts for you without being told each step.', 'A program that sorts your mail'],
+    ['Delegation', 'Giving a task to someone else and accepting that you will not control every step.', 'Asking a colleague to book the hotel'],
+    ['Predictable', 'You know what the system will do before it does it.', 'A file goes where you drop it'],
+  ],
+  papers: ['shneiderman-maes-1997'],
+}
+
+Your inbox has 4,000 messages. You could sort them yourself with good filters and a fast interface. Or you could let a program learn what you care about and do it for you. In 1997 this was a public debate between [Ben Shneiderman and Pattie Maes](https://doi.org/10.1145/267505.267514).
+
+## The idea in plain words
+
+Think of a personal assistant. A good one saves you hours, because they know what you like and do not ask about every detail. But you must trust them, and some days you find out too late that they threw away the wrong letter.
+
+A workbench is the opposite. It does nothing by itself. All tools lie in view, and you know exactly what each one does. You are fast because you are skilled, and every mistake is your own.
+
+Maes defended the assistant. Shneiderman defended the workbench.
+
+## The two sides
+
+**Maes** said that the world of software has become too big for one person to handle by hand. There is too much information, and it changes all the time. An **interface agent** watches what you do, learns your habits and acts for you. You delegate, as busy people have always done.
+
+**Shneiderman** said that people want to feel in control and want credit for their work. Software should be **predictable**. He worried that agents hide what they do, and that nobody is responsible when they go wrong. Better displays and faster controls would let people do the work themselves.
+
+They agreed on more than you might expect. Maes said that agents still need a good interface, so that people can see and correct them. Both wanted the user to stay responsible.
+
+## See it
+
+<InboxViz />
+
+<Callout type="try">
+
+1. Sort the inbox by hand. Throw away what you do not need, and press **Show mistakes**.
+2. Switch to **Agent did it**. The work is done. Press nothing yet. Can you see from the list which messages are wrong?
+3. Fix what you find, and look at the number of decisions. If you check everything and repair two mistakes, the agent has cost you 11 decisions instead of 8.
+4. Now press **Show mistakes** to see what you missed. The agent had thrown away a message from your sister and kept a scam.
+
+</Callout>
+
+The agent saves work only if you do not check everything. That means that you accept some mistakes, or that the interface shows you the few messages worth checking.
+
+## When delegating pays
+
+| Delegating works well when | Doing it yourself works well when |
+| --- | --- |
+| there is far more work than time | the task is small or enjoyable |
+| a mistake is cheap or easy to undo | a mistake is expensive or final |
+| you can describe what you want | you find out what you want while you do it |
+| checking is faster than doing | checking means doing it all again |
+
+The last row decides many cases. The lesson on [explanations you can check](#/learn/explanations/explanations-you-can-check) returns to it.
+
+<Callout type="example">
+
+Two tasks for a modern agent.
+
+- **Rename 300 photos by date.** Easy to describe, easy to check, easy to undo. Delegate it.
+- **Choose which 20 photos go in the wedding album.** You know a good photo when you see it, and you cannot say why in advance. An agent can make a first selection. You should do the choosing, with all photos in view.
+
+</Callout>
+
+<Callout type="warn">
+
+**Counting only the time the agent saves.** The work of an agent includes telling it what you want, watching it, checking the result and repairing mistakes. Measure the whole job, from the first wish to a result you trust.
+
+</Callout>
+
+<Callout type="research">
+
+The debate gives you two conditions for a study. Compare an agent with a well-designed interface for the same task, and not with an old and clumsy one. Many papers show that AI beats a weak baseline. Shneiderman would ask how a good interface without AI would have done.
+
+</Callout>
+
+<Callout type="plain">
+
+An agent saves effort and takes away control. A good interface keeps control and asks for effort. Delegate when mistakes are cheap and checking is quick. In all other cases, keep people close to the work.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What was Shneiderman's main objection to agents?
+
+<Answer>
+They are hard to predict and hide what they do. People lose control, and it becomes unclear who is responsible.
+</Answer>
+</Question>
+
+<Question>
+What was the main argument for agents?
+
+<Answer>
+There is too much information and too many tasks for one person to handle by hand. People need to delegate, and a program can learn their habits.
+</Answer>
+</Question>
+
+<Question>
+An agent books your flights. It is right 95% of the time, and a wrong booking costs 400 euros. What would you change?
+
+<Answer>
+Let it prepare the booking and ask before it pays. One quick check removes most of the risk, because the mistake is expensive and easy to see.
+</Answer>
+</Question>

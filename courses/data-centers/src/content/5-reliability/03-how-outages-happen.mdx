@@ -1,0 +1,141 @@
+import { CascadeViz } from '../../viz/reliability/CascadeViz'
+import { CausesViz } from '../../viz/reliability/CausesViz'
+import { WhysViz } from '../../viz/reliability/WhysViz'
+
+export const meta = {
+  title: 'How outages happen',
+  summary: 'Power is the most common trigger, but one trigger is rarely the whole story. Follow one leaking pipe in Paris until it stops a whole cloud region, and see how a good report looks for causes and never for a guilty person.',
+  goals: [
+    'Name the main causes of outages and their rough shares',
+    'Follow a cascade from a small fault to a large outage',
+    'Explain why human error is a place to start asking, and not an answer',
+    'Describe what a postmortem without blame contains',
+  ],
+  terms: [
+    ['Outage', 'A period in which a service does not work.', 'A bank app that is gone for an hour'],
+    ['Transfer switch', 'A switch that moves the building from the grid to the generators and back.', 'It must act within seconds of a power cut'],
+    ['Cascade', 'One failure that causes the next, which causes the next.', 'A leak, then a fire, then a dark building'],
+    ['Hidden fault', 'Something that is already wrong but does no harm until another thing breaks.', 'A spare battery that has been empty for months'],
+    ['Human error', 'An action by a person that turns out badly. It has causes of its own.', 'A step skipped at 4 in the morning'],
+    ['Postmortem', 'A written report after an outage that says what happened, why, and what will change.', 'The public report on the Paris outage'],
+    ['Blameless', 'Looking for causes in the system and not for a guilty person.', 'Asking why the wrong button was so easy to press'],
+  ],
+}
+
+On an April night in Paris, a water pipe starts to leak. It looks like a job for a plumber. A few hours later, cloud services stop in three buildings, and two of those buildings never had a drop of water.
+
+## The idea in plain words
+
+Think of a row of dominoes. The first one is small. What matters is how close the others stand.
+
+An **outage** is a period in which a service does not work. Most large ones need two things. There is a trigger, such as a leak or a power cut. And there is something that was already wrong and that nobody had seen.
+
+## What sets it off
+
+The Uptime Institute asks operators about this every year. This is what they said in [its 2025 survey](https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2025.Annual.Survey.Report.pdf) about the main cause of their latest outage that mattered.
+
+<CausesViz />
+
+<Callout type="try">
+
+1. Start with power. It covers 45 squares, more than the next three causes together.
+2. Click cooling. With 14 squares it comes second.
+3. Compare fire suppression with fire. The system that fights fires caused three times as many outages as fire itself. The [next lesson](#/learn/reliability/fire) explains how.
+
+</Callout>
+
+It may seem odd that power leads, when every site has batteries and generators. The trouble sits in the handover between them. In a [second Uptime survey](https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2026.AnnualOutageAnalysis.pdf), from early 2026, operators named the most common causes of their large power outages. They could pick up to three.
+
+- The UPS, the battery system that fills the first seconds, failed (39%).
+- The **transfer switch**, which moves the building from the grid to the generators, failed (34%).
+- A generator failed (28%).
+
+These parts wait for most of the year and then have to work at once. That is why sites [test them on purpose](#/learn/operations/testing-before-opening).
+
+## One leak, step by step
+
+A **cascade** is one failure that causes the next. Google published a detailed report on one of them. Click through it and watch the copies of the database, drawn as violet disks.
+
+<CascadeViz />
+
+The trigger was water. The reason it became a regional outage was a **hidden fault**. That is something already wrong that does no harm until another thing breaks. The database had three copies for three buildings, and two of them stood in the same one. You tried exactly this layout [in the last lesson](#/learn/reliability/redundancy-and-tiers).
+
+<Callout type="example">
+
+Use the times in [Google's report](https://status.cloud.google.com/incidents/dS9ps52MUnxQfyDGPfkY) to see where the hours went. Its clock is on US Pacific time, so 16:46 on April 25 was 01:46 on April 26 in Paris.
+
+- Leak to smoke took 2 hours and 28 minutes, from 16:46 to 19:14.
+- Smoke to a dark building took 3 hours and 50 minutes, from 19:14 to 23:04.
+- Dark building to a working region took 19 hours and 56 minutes, from 23:04 to 19:00 the next day.
+
+That last part alone costs 0.23% of a year. If nothing else went wrong all year, the region reached **99.77%**. With one copy in each building, the same leak and the same fire would have left the database running.
+
+</Callout>
+
+## The person at the end of the chain
+
+In the 2026 survey, 92% of operators said that human error played at least a small part in their large outages. The most common form, at 59%, was staff who did not follow a procedure.
+
+It is tempting to stop there. But a person who skips a step has a reason. The procedure may be wrong or 40 pages long. There may be one person on a shift that needs two. **Human error** is a place to start asking.
+
+<Callout type="field">
+
+In November 2025, trading on the exchanges of CME stopped for 11 hours. The [Uptime report](https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2026.AnnualOutageAnalysis.pdf) lists the cause as a mistake in a procedure during cooling maintenance at a CyrusOne data center, which made the chillers fail. Chillers are the machines that make cold water. No storm and no broken grid were involved, only planned work.
+
+</Callout>
+
+## Writing it down without blame
+
+After an outage, good teams write a **postmortem**. It says what happened, what it did to users, why it happened and what will change.
+
+The best ones are **blameless**. They look for causes in the system and not for a guilty person. [Google's handbook on reliability](https://sre.google/sre-book/postmortem-culture/) gives the reason. If people are punished for mistakes, they stop reporting them. It also notes that the habit comes from hospitals and aviation, where mistakes can kill.
+
+A simple method is to keep asking why until you reach something you can repair.
+
+<WhysViz />
+
+<Callout type="warn">
+
+**Ending the report with "be more careful".** Nobody can test or measure that. "Check every week that each building holds one copy" is a change you can see. In the Uptime survey of 2025, 87% of operators with a recent outage said that better management, processes or settings would have prevented it.
+
+</Callout>
+
+<Callout type="plain">
+
+Power is the most common trigger, often at the moment when the backup has to take over. A small trigger becomes a large outage when it meets a fault that was already there. A good report ends with a repair to the system and not with a name.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A power cut lasts two seconds, yet a whole site goes dark for three hours. How can that be?
+
+<Answer>
+The cut was only the trigger. If the UPS or the transfer switch fails at that moment, the servers lose power. Then every server, disk and network must be started and checked, and that takes hours.
+</Answer>
+</Question>
+
+<Question>
+In the Paris outage, why did the two dry buildings fail?
+
+<Answer>
+They relied on a database that needed two of its three copies. Two copies stood in the building that was switched off, so one was left. The services in the other buildings could not go on without that database.
+</Answer>
+</Question>
+
+<Question>
+A report says "the technician opened the wrong breaker". Name two better questions.
+
+<Answer>
+Examples are why the two breakers looked the same, why the procedure had no second person to check, and why one breaker could take down both sides. Each of them leads to something you can change.
+</Answer>
+</Question>
+
+<Question>
+Why is a hidden fault more dangerous than one that shows itself?
+
+<Answer>
+A visible fault gets repaired. A hidden one waits, and your spare is gone without anyone knowing. You find out on the day you need it. Regular tests turn hidden faults into visible ones.
+</Answer>
+</Question>

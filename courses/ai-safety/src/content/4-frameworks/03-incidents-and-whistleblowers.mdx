@@ -1,0 +1,130 @@
+import { IncidentFunnelViz } from '../../viz/frameworks/IncidentFunnelViz'
+
+export const meta = {
+  title: 'Incidents and whistleblowers',
+  summary:
+    'What happens after something goes wrong. What counts as an AI incident, the public databases that collect them, the legal duties to report them in the EU, California and New York, what aviation and medicine learned about near misses and blame, and the protections for insiders who raise the alarm.',
+  goals: [
+    'Define an AI incident, a serious incident and a near miss',
+    'Describe the AI Incident Database and the OECD AI Incidents Monitor and what they can and cannot show',
+    'State the incident-reporting duties under the EU AI Act, California’s SB 53 and New York’s RAISE Act, with their deadlines',
+    'Explain why blameless reporting and near misses matter, using lessons from aviation and medicine',
+    'Describe whistleblower protections for AI and the 2024 “right to warn” letter',
+  ],
+  terms: [
+    ['AI incident', 'An event where the development or use of an AI system led to actual harm', 'A chatbot giving a customer a refund policy that does not exist, which a tribunal then enforces'],
+    ['Near miss', 'An event that could have caused harm but did not, because it was caught or by luck', 'An agent tries to delete a production database and is stopped by a permission check'],
+    ['Serious incident', 'EU AI Act: an incident leading to death or serious harm to health, serious and irreversible disruption of critical infrastructure, breach of fundamental-rights law, or serious harm to property or the environment', 'A medical triage system misroutes a patient who is seriously harmed'],
+    ['Critical safety incident', 'California SB 53 and New York’s RAISE Act: a defined set of frontier-model events, such as weight theft or loss of control that causes death or injury, harm from a catastrophic risk, or a model deceiving its developer in a way that raises that risk', 'Stolen weights used in an attack that injures people'],
+    ['Blameless reporting', 'A reporting system that focuses on fixing causes rather than punishing the person who reports', 'NASA’s Aviation Safety Reporting System for pilots'],
+    ['Whistleblower', 'An insider who reports wrongdoing or danger to authorities or the public', 'An employee telling a regulator that safety tests were skipped'],
+  ],
+}
+
+The [frontier safety frameworks](#/learn/frameworks/frontier-safety-frameworks) and [risk-management standards](#/learn/frameworks/risk-management-standards) are about preventing harm. No prevention is perfect, so mature safety fields also invest in the other end: noticing when something went wrong, telling the people who need to know, and making sure it does not happen again. For AI, this machinery is new. Public incident collections started around 2020, and the first AI-specific legal duties to report incidents took effect in 2025 and 2026.
+
+## The idea in plain words
+
+You cannot fix what you do not hear about. Most failures are never reported: nobody notices them, or the person who notices fears blame, or the report goes into a drawer. A good reporting system widens each of those narrow points: it detects more, makes reporting safe and easy, and makes sure someone acts.
+
+Two lessons from older safety fields carry over. First, **near misses** are far more common than disasters and share their causes, so they are the cheapest way to learn. Second, people only report their own mistakes if reporting does not get them punished. And when the organisation itself is the problem, insiders need a protected way to go **outside** it.
+
+## What counts as an incident
+
+An **AI incident** is an event in which an AI system caused actual harm; a **near miss** (sometimes “AI hazard”) is one that could have. The public collections show the range:
+
+- The [**AI Incident Database**](https://incidentdatabase.ai/) (AIID, [McGregor, 2020](https://arxiv.org/abs/2011.08512)), started in 2020 and run by the Responsible AI Collaborative, collects incidents reported in the media, with thousands of reports covering wrongful arrests after face-recognition matches, deepfake fraud, chatbot harms and more.
+- The [**OECD AI Incidents Monitor**](https://oecd.ai/en/incidents) (AIM), launched in 2023, scans news sources automatically and classifies incidents by sector, harm type and AI principle.
+
+Both are invaluable for spotting patterns, and both have the same blind spot: they see what journalists see. Internal failures caught in time, and harms nobody connects to AI, mostly never appear. Counts in these databases measure attention as much as harm.
+
+## Legal reporting duties
+
+As of late 2026, three jurisdictions have laws that require AI incident reports to a public authority:
+
+| regime | who must report | what | deadline |
+| --- | --- | --- | --- |
+| [**EU AI Act, Art. 73**](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) | providers of high-risk AI systems | serious incidents, to the market surveillance authority | at most 15 days after becoming aware; shorter for deaths and for widespread or critical-infrastructure incidents |
+| **EU AI Act, Art. 55** | providers of GPAI models with systemic risk | serious incidents and corrective measures, to the AI Office | without undue delay; the [Code of Practice](https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai) sets concrete timelines |
+| [**California SB 53**](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB53) | frontier developers | critical safety incidents, to the Office of Emergency Services (Cal OES) | 15 days; 24 hours, to an appropriate authority, if there is an imminent risk of death or serious injury |
+| [**New York RAISE Act**](https://www.nysenate.gov/legislation/bills/2025/S8828) | frontier developers | critical safety incidents, to a new office in the Department of Financial Services | 72 hours; 24 hours, to an appropriate authority, if there is an imminent risk of death or serious injury |
+
+Timing matters. The GPAI duty has applied since August 2025 and been enforceable since August 2026; SB 53 has applied since 1 January 2026; RAISE takes effect on 1 January 2027; and Article 73 applies together with the high-risk rules, which the [Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) pushed back to December 2027 and August 2028 (see [frontier model laws](#/learn/us/frontier-model-laws) and [high-risk systems](#/learn/eu/high-risk-systems)). California’s law also has Cal OES publish anonymised summaries of the reports it receives, so the public sees patterns without the details that would help an attacker.
+
+The state definitions are narrow. Theft of model weights or loss of control counts only if it results in death or bodily injury. A model that deceives its developer also counts, outside of tests, if this materially raises catastrophic risk.
+
+Notice what all of these have in common: they cover **serious** incidents only. Near misses, which are where most of the learning lies, are left to the organisation.
+
+## What aviation and medicine learned
+
+- **Aviation.** Since 1976, NASA has run the [**Aviation Safety Reporting System**](https://asrs.arc.nasa.gov/) for the US Federal Aviation Administration: pilots, controllers and mechanics report errors and close calls confidentially, and a timely report generally protects them from penalties for unintentional violations. Well over a million reports have fed back into procedures, checklists and design. The principle is that a report is worth more than a punishment.
+- **Medicine.** The US Institute of Medicine’s report [*To Err Is Human*](https://doi.org/10.17226/9728) (1999) argued that most medical errors come from faulty systems, not bad people, and that a culture of blame drives errors underground. Hospitals moved, slowly and unevenly, towards incident reporting and root-cause analysis.
+- **The near-miss pyramid.** Heinrich’s 1931 rule of thumb said that for each serious injury there are many minor ones and hundreds of no-injury events. The exact ratios are disputed, but the shape holds widely: near misses vastly outnumber disasters, so a system that only hears about disasters learns slowly.
+
+AI labs have started to borrow these ideas, for example with internal channels for reporting safety concerns and post-incident reviews, but there is no shared, confidential, cross-industry system like aviation’s for AI.
+
+## Whistleblowers
+
+When the organisation is the problem, internal reporting is not enough. In June 2024, current and former employees of OpenAI and Google DeepMind published an open letter, [**“A Right to Warn about Advanced Artificial Intelligence”**](https://righttowarn.ai/), endorsed by Yoshua Bengio, Geoffrey Hinton and Stuart Russell. It asked companies not to enforce agreements that stop employees criticising them over risk, to provide an anonymous channel to the board, regulators and independent experts, to support a culture of open criticism, and not to retaliate against employees who go public after other channels have failed. It came shortly after reports that OpenAI’s departing employees risked losing vested equity if they did not sign non-disparagement agreements, which OpenAI then said it would not enforce.
+
+The law has since moved:
+
+- **California SB 53** protects employees responsible for assessing or managing risk who report, to authorities or internally, that their employer’s activities pose a specific and substantial danger from catastrophic risk or violate the law, and requires large frontier developers to offer an anonymous internal reporting process.
+- **The EU AI Act** (Article 87) brings breaches of the Act under the [EU Whistleblower Directive (2019/1937)](https://eur-lex.europa.eu/eli/dir/2019/1937/oj), with protection against retaliation applying from August 2026, and the AI Office opened its own [reporting channel for insiders](https://digital-strategy.ec.europa.eu/en/policies/ai-act-whistleblower-tool) in late 2025.
+
+## See it
+
+<IncidentFunnelViz />
+
+<Callout type="try">
+1. With the defaults, about 7 or 8 of the 10 serious incidents a year are never reported, and fewer than 3 lessons are learned in total. Turn on the legal duty: serious reports jump, but total learning rises only to about 5.
+2. Now turn on blameless, confidential reporting. The near-miss column wakes up and total lessons roughly quadruple: most of the learning signal was in the near misses all along.
+3. Turn on “someone owns the follow-up”. Reports without action are just paperwork; this doubles the result again.
+4. Lower monitoring coverage to 0.2. Every later stage shrinks with it: no reporting culture can report what nobody noticed. Then set near misses per serious incident to 1, as if every failure were a disaster, and see how little there is to learn from.
+</Callout>
+
+<Callout type="plain">
+An AI incident is a real harm caused by an AI system; a near miss is one that almost happened. Public databases collect incidents from the news, which shows patterns but misses most failures. Since 2025–26, EU, California and New York law require reports of serious incidents within days or hours. Older safety fields teach that most learning comes from near misses and only happens if reporting is safe, and that insiders need legal protection when their own employer is the problem.
+</Callout>
+
+<Callout type="debate">
+Should near misses be reportable to regulators too? **For:** that is how aviation became safe; a regulator who sees only disasters cannot spot trends early; and companies under competitive pressure under-invest in internal learning. **Against:** mandatory near-miss reporting would swamp authorities that already lack staff, make companies reluctant to look for problems they would then have to report, and risk leaking details that help attackers. A middle path, used in aviation, is a confidential system run by a trusted third party with protection for reporters, which nobody has built for AI yet.
+</Callout>
+
+<Callout type="practice">
+Inside a company, the funnel shows up as an incident process: a place to report, a severity scale, an owner, a deadline, a post-incident review that asks “what made this possible?” rather than “who did this?”, and a check that fixes were made. For agents, logs of every tool call make incidents investigable; without them, the “noticed” stage starves. The [practice module](#/learn/practice/ai-governance-in-an-organisation) shows where this fits.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why are counts from the AI Incident Database a poor measure of how often AI causes harm?
+
+<Answer>
+They collect incidents that were reported in the media, so they reflect what journalists notice and find newsworthy. Internal failures, near misses and harms nobody attributes to AI rarely appear, and rising counts can mean more attention rather than more harm.
+</Answer>
+</Question>
+
+<Question>
+A frontier developer learns that an outsider stole its model weights and used them in an attack that injured several people. The danger has passed. Under which US laws must it report, to whom, and how fast? Would the theft alone have been enough?
+
+<Answer>
+California SB 53: a critical safety incident, to Cal OES within 15 days. New York’s RAISE Act, from 1 January 2027: to the Department of Financial Services within 72 hours. If there were an imminent risk of death or serious injury, both laws require telling an appropriate authority, such as law enforcement, within 24 hours. The theft alone would not have been enough, because both laws count access to weights only when it results in death or bodily injury.
+</Answer>
+</Question>
+
+<Question>
+Why does aviation protect pilots who report their own errors, and why does that matter for AI?
+
+<Answer>
+Because errors share causes with accidents and are far more frequent, so they are the best source of learning, and people hide errors when reporting brings punishment. AI organisations face the same incentive: an engineer who caused a near miss with an agent’s permissions will only report it if doing so is safe. Legal duties alone capture serious incidents, not the near misses that come before them.
+</Answer>
+</Question>
+
+<Question>
+What did the 2024 “right to warn” letter ask for, and what has changed in law since?
+
+<Answer>
+It asked AI companies not to enforce agreements that silence risk-related criticism, to provide anonymous channels to the board, regulators and independent experts, to support open criticism and not to retaliate against those who go public when other channels fail. Since then, California’s SB 53 protects covered employees who report catastrophic risks or violations and requires anonymous internal channels, and the EU AI Act extends the Whistleblower Directive to breaches of the Act, with the AI Office offering its own channel.
+</Answer>
+</Question>

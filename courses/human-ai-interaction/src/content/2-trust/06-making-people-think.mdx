@@ -1,0 +1,109 @@
+import { ForcingViz } from '../../viz/trust/ForcingViz'
+
+export const meta = {
+  title: 'Making people think first',
+  summary: 'If you must give your own answer before you see the advice, you rely less on wrong advice. You also like the system less.',
+  goals: [
+    'Explain fast and slow thinking in AI help',
+    'Describe three cognitive forcing functions',
+    'Read the results of the study by Buçinca and colleagues',
+    'Discuss the conflict between what helps people and what they like',
+  ],
+  terms: [
+    ['Cognitive forcing function', 'A small obstacle in the interface that makes you think at the right moment.', "You must answer before you see the AI's answer"],
+    ['Need for Cognition', 'How much a person enjoys thinking hard.', 'Doing puzzles for fun'],
+    ['Overreliance', 'Following the AI when it is wrong.', 'Clicking accept without reading'],
+  ],
+  papers: ['bucinca-2021'],
+}
+
+You solve a puzzle in a book. The solution is printed upside down at the bottom of the page. That small trick is a design decision. Someone knew that you would look too early.
+
+## The idea in plain words
+
+Your mind works in two ways. Most of the time it takes the quick road and goes with what looks right. Sometimes it slows down and works things out.
+
+Advice from an AI invites the quick road. The answer is there, it looks good, and agreeing takes one click. Even an explanation does not help much. People see that there *is* an explanation and take that as a sign of quality.
+
+[Buçinca, Malaya and Gajos (2021)](https://arxiv.org/abs/2102.09692) asked what happens if the interface makes the quick road a little harder. They took an idea from medicine, where checklists make doctors pause before they decide. Such an obstacle is called a **cognitive forcing function**.
+
+## Three small obstacles
+
+People in the study saw pictures of meals and had to find the ingredient with the most carbohydrates, and then replace it. An AI gave advice, and some of it was wrong. There were three versions with an obstacle.
+
+- **On demand.** You see the advice only if you ask for it.
+- **Answer first.** You decide, then you see the advice, and then you may change your mind.
+- **Wait.** The advice appears after 30 seconds.
+
+<ForcingViz />
+
+<Callout type="try">
+
+1. Look at **All meals**. Both kinds of AI help beat working alone, and they are about equal.
+2. Switch to **AI was wrong**. People alone found the right ingredient in 49% of the meals. With explained advice this fell to 8%.
+3. Look at **Think first**. It reached 27%. The obstacles repaired part of the damage, and not all of it.
+
+</Callout>
+
+Step 2 is worth remembering. Good people with bad advice did much worse than the same kind of people with no advice at all.
+
+## The price
+
+Among the versions with AI, people gave the *lowest* ratings to the ones that reduced overreliance the most. They also found them more complex.
+
+The benefit was also not equal for everyone. People who enjoy thinking hard gained more from the obstacles. This trait is called **Need for Cognition**. A design that helps on average can leave out those who needed help most.
+
+<Callout type="example">
+
+A tool suggests a diagnosis to a doctor.
+
+- **Now.** The suggestion is at the top of the page, before the doctor has looked at the patient's data.
+- **Change.** The doctor first types their own guess in one line. Then the suggestion appears. If the two differ, the tool shows them side by side.
+
+This costs ten seconds. It is worth it for a diagnosis and too much for a routine refill. Use the obstacle where a wrong answer is expensive.
+
+</Callout>
+
+<Callout type="warn">
+
+**Asking users which version they prefer, and shipping that one.** Here the favorite was not the best. Measure decisions as well as opinions, and look at both when you choose.
+
+</Callout>
+
+<Callout type="research">
+
+This study gives you a pattern to reuse. It has a condition without AI, a condition with explained advice, and one with the new design. It has cases where the AI is wrong on purpose. And it checks who benefits. Without the condition without AI, you would never see the drop from 49% to 8%.
+
+</Callout>
+
+<Callout type="plain">
+
+Advice makes people stop thinking. A small obstacle at the right moment brings some of the thinking back. People do not enjoy it, so use it where mistakes are expensive.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does it help to give your own answer first?
+
+<Answer>
+You have to think about the case. When the advice differs, you notice it and have a reason to compare.
+</Answer>
+</Question>
+
+<Question>
+Explained advice was as good as thinking first over all meals. Why prefer thinking first?
+
+<Answer>
+It did better in the cases where the AI was wrong, 27% against 8%. Those are the cases where people are needed.
+</Answer>
+</Question>
+
+<Question>
+Which people gained most from the obstacles?
+
+<Answer>
+Those with a high Need for Cognition, who enjoy thinking hard. So check that a design also works for others.
+</Answer>
+</Question>

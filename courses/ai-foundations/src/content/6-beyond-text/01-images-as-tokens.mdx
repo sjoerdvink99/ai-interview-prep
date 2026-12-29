@@ -1,0 +1,101 @@
+import { PatchViz } from '../../viz/PatchViz'
+
+export const meta = {
+  title: 'Images as tokens',
+  summary: 'Cut a picture into squares, turn each square into a vector, and a transformer can read it like a sentence.',
+  goals: [
+    'Explain how a picture becomes a sequence of tokens',
+    'Compute the number of tokens for a given image and patch size',
+    'Explain the trade-off between small and large patches',
+    'Describe how the same recipe works for sound and video',
+  ],
+  notation: [
+    ['P', 'P', 'The width of one square patch, in pixels'],
+    ['N = (S/P)^2', 'N equals S over P, squared', 'The number of patches in a square image of S by S pixels'],
+  ],
+}
+
+A transformer does not know what a word is. It takes a list of vectors and lets them exchange information. So if you can turn something into a list of vectors, a transformer can work with it. For pictures this turns out to be easy.
+
+## The idea in plain words
+
+Cut a photo into square pieces, like a jigsaw puzzle with straight edges. Lay the pieces in a row, left to right and top to bottom. Write on the back of each piece where it came from. Now read the row like a sentence, with every piece as a word.
+
+This is a **vision transformer**, or ViT ([Dosovitskiy et al., 2020](https://arxiv.org/abs/2010.11929)).
+
+## Step by step
+
+1. **Cut** the image into patches of, say, $16 \times 16$ pixels.
+2. **Flatten** each patch into one long list. Every pixel has a red, a green and a blue value, so that is $16 \times 16 \times 3 = 768$ numbers.
+3. **Embed.** Multiply the list by a learned matrix. The result is the token vector. This step replaces the lookup table that text uses.
+4. **Add the position**, so that the model knows where each patch was.
+5. **Run the transformer.** There is no causal mask, because the whole picture is available at once.
+
+<Callout type="example">
+A picture of $224 \times 224$ pixels with patches of 16 pixels.
+
+1. Each row has $224 / 16 = 14$ patches.
+2. The picture has $14 \times 14 = 196$ patches, so the transformer reads 196 tokens.
+</Callout>
+
+## See it
+
+<PatchViz />
+
+<Callout type="try">
+1. Click the roof of the house, then the sun. Each square is one token.
+2. Go from 56 to 8 pixels. The patches show more detail, and the number of tokens explodes.
+3. Watch **pairs in attention**. Halving the patch size gives 4 times as many tokens and 16 times as many pairs.
+</Callout>
+
+## Compared with convolutions
+
+[Convolutions](#/learn/structure/convolutions) assume that nearby pixels belong together. A vision transformer does not. From the first layer on, a patch in one corner can look at a patch in the opposite corner.
+
+That freedom has a price. The model must learn from data what a convolution gets for free. In the original study, vision transformers did worse than convolutional networks when trained on about a million images, and better when trained on hundreds of millions.
+
+## Beyond pictures
+
+The recipe is always the same. Cut it up, turn each piece into a vector, add the position. It has been used for [sound](https://arxiv.org/abs/2104.01778), [video](https://arxiv.org/abs/2103.15691) and [proteins](https://doi.org/10.1073/pnas.2016239118).
+
+| Input | One token is |
+| --- | --- |
+| Text | a piece of a word |
+| Picture | a square of pixels |
+| Sound | a short slice of time |
+| Video | a square of pixels over a few frames |
+| Protein | one amino acid |
+
+<Callout type="real">
+Many chat models that can look at photos do this. The image is turned into tokens, and these are placed in the same sequence as the words of your question. Attention lets a word such as *roof* look at the patches that show the roof. This is also why a large photo uses up part of the context.
+</Callout>
+
+<Callout type="plain">
+Cut anything into pieces, turn the pieces into vectors, and a transformer can read it.
+</Callout>
+
+## Check yourself
+
+<Question>
+How many tokens does an image of $448 \times 448$ pixels give with patches of 14 pixels?
+
+<Answer>
+$448 / 14 = 32$ per side, so $32 \times 32 = 1{,}024$ tokens.
+</Answer>
+</Question>
+
+<Question>
+A model has to read small print on a scanned page. Would you make the patches smaller or larger?
+
+<Answer>
+Smaller. With large patches, several letters are squeezed into one vector and details get lost. The cost is many more tokens.
+</Answer>
+</Question>
+
+<Question>
+Why does a vision transformer usually have no causal mask?
+
+<Answer>
+The mask hides the future from a model that writes in order. A picture is there all at once, and a patch at the bottom can help to understand one at the top.
+</Answer>
+</Question>

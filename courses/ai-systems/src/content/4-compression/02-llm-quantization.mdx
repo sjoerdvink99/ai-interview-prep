@@ -1,0 +1,122 @@
+import { SmoothQuantViz } from '../../viz/compression/SmoothQuantViz'
+
+export const meta = {
+  title: 'Quantizing LLMs',
+  summary: 'Weight-only or weights and activations, INT or FP, 8 or 4 bits: which scheme speeds up which workload, and how methods like GPTQ, AWQ and SmoothQuant deal with outliers.',
+  goals: [
+    'Distinguish weight-only (W4A16) from weight-and-activation (W8A8, FP8) quantization and say which workload each speeds up',
+    'Explain where activation outliers come from and why they make activations harder to quantize than weights',
+    'Carry out the SmoothQuant rescaling and explain why it leaves the layer output unchanged',
+    'Describe in one sentence each what GPTQ and AWQ do',
+    'Size a 70B model under each format and estimate its decode speed bound',
+  ],
+  notation: [
+    ['\\text{W}x\\text{A}y', 'W x A y', 'Weights stored in x bits, activations in y bits (W4A16, W8A8)'],
+    ['X_j', 'X j', 'Column j of the activations: input channel j'],
+    ['W_j', 'W j', 'Row j of the weight matrix: the weights that multiply channel j'],
+    ['s_j', 's j', 'SmoothQuant scale for channel j'],
+    ['\\alpha', 'alpha', 'Migration strength: how much of the difficulty moves from activations to weights'],
+    ['XW = (X\\,\\mathrm{diag}(s)^{-1})(\\mathrm{diag}(s)\\,W)', 'X W equals X divided by s times s times W', 'Rescaling channels leaves the product unchanged'],
+  ],
+}
+
+The [previous lesson](#/learn/compression/quantization-basics) quantized a list of numbers. A real LLM layer computes $Y = XW$, and both $X$ (activations) and $W$ (weights) could be quantized. Which ones you quantize decides what gets faster.
+
+## Two families
+
+**Weight-only (for example W4A16).** Weights are stored in 4 bits and dequantized to BF16 inside the matmul kernel, right before the multiply. The math still runs in BF16. You save bytes, not FLOPs. That is exactly what helps [memory-bound](#/learn/gpus/roofline) decode at small batch, where the time is spent reading weights.
+
+**Weights and activations (W8A8, FP8, FP4).** Both operands are low-precision, so the matmul runs on low-precision tensor cores. On an H100, FP8 and INT8 tensor cores have twice the BF16 peak. You save both bytes and FLOPs, which helps compute-bound work: prefill and large-batch decode.
+
+| format | 70B weight bytes | batch-1 decode bound on one H100 | helps most |
+| --- | --- | --- | --- |
+| BF16 | 141 GB | does not fit | baseline |
+| FP8 / INT8 (W8A8) | 71 GB | about 47 tokens/s | prefill and large batches: 2× tensor-core FLOPs |
+| INT4 weight-only (W4A16, $g = 128$) | 36 GB | about 92 tokens/s | small-batch decode |
+
+The decode bound is weight bytes divided by 3.35 TB/s, ignoring the KV cache: $71 \text{ GB} / 3.35 \text{ TB/s} = 21$ ms per step, and $36.4 \text{ GB} / 3.35 \text{ TB/s} = 10.9$ ms. Real kernels stay well below these bounds at batch 1. [One study](https://arxiv.org/abs/2605.30571) with standard PyTorch kernels measured 27% of peak bandwidth on an H100 at batch 1, because launching hundreds of short kernels took more than half of each step.
+
+## Why activations are harder: outliers
+
+Weights are well behaved: roughly bell-shaped, fixed, and you can study them offline. Activations change with every input, and in large transformers a few **channels** (columns of $X$) consistently carry values tens to hundreds of times larger than the rest. They show up in the same channels for almost every token.
+
+That is a disaster for per-tensor or per-token INT8. The grid has to reach the outlier, so a typical channel gets only a handful of levels. Per-channel scales for activations would fix it, but they do not fit the matmul: the scale would have to be applied inside the sum over channels, not to the output.
+
+Weight-only schemes sidestep the problem by keeping activations in BF16. W8A8 schemes have to deal with it.
+
+## SmoothQuant: move the difficulty into the weights
+
+SmoothQuant ([Xiao et al., 2022](https://arxiv.org/abs/2211.10438)) starts from an identity. Multiplying channel $j$ of $X$ by $1/s_j$ and row $j$ of $W$ by $s_j$ does not change the product, since the two factors meet in the same term of the sum:
+
+$$
+Y = \sum_j X_{:,j} W_{j,:} = \sum_j \left(\frac{X_{:,j}}{s_j}\right)\left(s_j W_{j,:}\right).
+$$
+
+Pick $s_j$ large for outlier channels and the activations become flat, at the price of making those weight rows larger. Weights tolerate it well, since they have plenty of headroom. The rule balances the two with a strength $\alpha$:
+
+<Breakdown
+  tex="s_j = \frac{\max|X_j|^{\alpha}}{\max|W_j|^{1-\alpha}}"
+  parts={[
+    ['\\max|X_j|', 'largest activation seen in channel j on calibration data'],
+    ['\\max|W_j|', 'largest weight in row j'],
+    ['\\alpha = 0', 'weights become perfectly flat; activations keep their outliers'],
+    ['\\alpha = 0.5', 'both sides end up with the same per-channel maximum, √(max|X_j| · max|W_j|)'],
+    ['\\alpha = 1', 'activations become perfectly flat; weights take all the outliers'],
+  ]}
+/>
+
+The division by $s_j$ is folded into the previous LayerNorm's weights offline, so it costs nothing at run time.
+
+<SmoothQuantViz />
+
+<Callout type="try">
+1. At $\alpha = 0$, a typical activation channel gets only about 3 INT8 levels, while the weights are perfectly flat and use all 127.
+2. Slide to $\alpha = 0.5$. Both sides now have the same shape and about 20 levels each: neither is great, both are workable.
+3. Push to $\alpha = 1$. The activations are flat, but the outliers have moved into the weights.
+</Callout>
+
+## The weight-only methods
+
+**GPTQ** ([Frantar et al., 2022](https://arxiv.org/abs/2210.17323)) quantizes a weight matrix one column at a time. After rounding a column it updates the not-yet-quantized columns to compensate for the error, using second-order information (the Hessian of the layer's output error, computed from calibration activations). The rounding errors partly cancel instead of adding up.
+
+**AWQ** (activation-aware weight quantization, [Lin et al., 2023](https://arxiv.org/abs/2306.00978)) observes that a small fraction of weights matter most: the ones multiplying large-activation channels. It scales those weight rows up before quantization (and the activations down, the same trick as SmoothQuant), so they get relatively finer grids.
+
+Both need only a few hundred calibration samples and no retraining. **LLM.int8()**, an earlier approach, kept outlier channels in FP16 and the rest in INT8, which is accurate but, by [its own paper](https://arxiv.org/abs/2208.07339), can slow down models below 6.7B parameters. **Quantization-aware training** ([Liu et al., 2023](https://arxiv.org/abs/2305.17888)) goes further and trains with quantization in the loop, for the most aggressive formats.
+
+<Callout type="plain">
+Quantize weights to save bytes for decode; quantize activations too to save FLOPs for prefill. Activations have outlier channels, so either leave them in 16 bits or shift the outliers into the weights first.
+</Callout>
+
+<Callout type="interview">
+"You need to serve a 70B model on one GPU. What quantization do you choose?" Ask about the workload. Low-concurrency chat: INT4 weight-only, which fits in 36 GB and leaves room for the KV cache. High-throughput batch serving: FP8 W8A8 for the 2× tensor-core throughput, possibly on two GPUs. Always add: evaluate on your task, because averages hide regressions on reasoning and long-context tasks, and quantize the [KV cache](#/learn/inference/kv-cache) separately if long contexts dominate memory.
+</Callout>
+
+<Callout type="prod">
+Hopper-class GPUs compute in FP8 (E4M3) directly. [A large study](https://arxiv.org/abs/2411.02355) of Llama 3.1 found FP8 weights and activations effectively lossless, and DeepSeek-V3 was [released in FP8](https://huggingface.co/deepseek-ai/DeepSeek-V3). Blackwell adds block-scaled FP4 (NVFP4, MXFP4) tensor cores, and several open models are now released with 4-bit weights trained in. KV-cache quantization to FP8 is a separate, common switch in vLLM and SGLang.
+</Callout>
+
+## Check yourself
+
+<Question>
+At batch 1, a W8A8 model and a W8A16 (weight-only 8-bit) model have the same weight bytes. Which decodes faster, and which prefills faster?
+
+<Answer>
+Decode at batch 1 is bound by weight bytes, which are the same, so they decode at roughly the same speed. Prefill is compute-bound, so W8A8 is faster there: its matmuls run on INT8/FP8 tensor cores at twice the BF16 rate.
+</Answer>
+</Question>
+
+<Question>
+Activation channel $j$ has $\max|X_j| = 64$ and the weight row has $\max|W_j| = 0.25$. With $\alpha = 0.5$, what is $s_j$, and what are the new maxima?
+
+<Answer>
+$s_j = \sqrt{64}/\sqrt{0.25} = 8/0.5 = 16$. New activation max: $64/16 = 4$. New weight max: $0.25 \times 16 = 4$. Both equal $\sqrt{64 \times 0.25} = 4$.
+</Answer>
+</Question>
+
+<Question>
+Why can't you just use a separate INT8 scale for each activation channel?
+
+<Answer>
+In $Y = XW$ each output sums over all channels $j$. With integer math, the products $q^X_{ij} q^W_{jk}$ are added up inside the tensor core, so the scales must be factored out of the sum: one per row of $X$ (token) and one per column of $W$ (output channel) works, but one per channel $j$ would have to be applied to each term before summing, which integer tensor cores cannot do.
+</Answer>
+</Question>

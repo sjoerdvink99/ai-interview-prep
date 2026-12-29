@@ -1,0 +1,119 @@
+import { DoublingViz } from '../../viz/takeoff/DoublingViz'
+
+export const meta = {
+  title: 'The argument for an explosion',
+  summary: 'If AI does AI research, progress could feed on itself. Whether it speeds up or fades depends on one number.',
+  goals: [
+    'State the argument for an intelligence explosion in three steps',
+    'Explain what the number r means',
+    'Say what happens above and below r = 1',
+    'Judge how well r is known',
+  ],
+  terms: [
+    ['Intelligence explosion', 'AI improves AI faster and faster.', "Good's prediction of 1965"],
+    ['Returns to research (r)', 'How often the quality of software doubles each time the total research effort doubles.', 'r = 2 means two doublings'],
+    ['Diminishing returns', 'Each further step costs more effort than the last.', 'The easy ideas are found first'],
+  ],
+  papers: ['good-1965', 'yudkowsky-2013', 'eth-2025', 'chan-2026'],
+}
+
+A company has a program that is as good as its best AI researcher. It can run a million copies. The copies build a better program, and a million copies of that one start working. What does the calendar look like after a year?
+
+## The idea in plain words
+
+A snowball rolls down a hill. It picks up snow and gets larger, and a larger ball picks up more snow. On a long slope, it becomes huge. But if the snow gets thinner on the way down, it stops growing.
+
+The argument from [Good (1965)](https://doi.org/10.1016/S0065-2458(08)60418-0) is the snowball. The question is how thick the snow is.
+
+1. AI becomes good enough to do AI research.
+2. This gives much more research, because programs can be copied and never sleep.
+3. More research gives better AI, and it starts again.
+
+[Yudkowsky (2013)](https://intelligence.org/files/IEM.pdf) turned this into a question of economics. How much more intelligence do you get for each unit of intelligence you invest? If the return is large enough, the loop runs away.
+
+## One number
+
+New ideas get harder to find. The first improvements are easy, and later ones cost more. These are **diminishing returns**. They work against the snowball.
+
+[Eth and Davidson (2025)](https://www.forethought.org/research/will-ai-r-and-d-automation-cause-a-software-intelligence-explosion) put both forces into one number, **r**. It says how many times the quality of the software doubles when the total research effort doubles. Better software means more or faster AI researchers on the same computers. So if AI does all research, then
+
+- with $r > 1$, each doubling takes less time than the one before,
+- with $r = 1$, every doubling takes the same time, and
+- with $r < 1$, each doubling takes longer.
+
+<DoublingViz />
+
+<Callout type="try">
+
+1. At $r = 1$, every doubling takes 12 months. That is still fast growth.
+2. Raise $r$ to 1.5. The seventh doubling takes only 3 months.
+3. Lower $r$ to 0.7. The seventh takes almost 6 years. The snow has run out.
+
+</Callout>
+
+<Breakdown
+  tex="\frac{\text{next}}{\text{last}} = 2^{\frac{1 - r}{r}}"
+  parts={[
+    ['\\text{next}', 'time that the next doubling takes'],
+    ['\\text{last}', 'time that the last doubling took'],
+    ['r', 'doublings of quality per doubling of total research'],
+  ]}
+/>
+
+<Callout type="example">
+
+Suppose $r = 2$ and the last doubling took 12 months. The next one takes $2^{(1-2)/2} = 2^{-0.5} = 0.71$ times as long, which is 8.5 months. Then come 6 months, 4.2 months and 3 months.
+
+If this went on forever, all further doublings together would take less than two and a half years. That cannot be literally true. At some point, there is a limit, and nobody knows where it is.
+
+</Callout>
+
+## How large is r?
+
+Nobody knows this well. Eth and Davidson look at how fast AI software has improved compared with the number of researchers. They consider it likely that $r$ is above 1, with a lot of uncertainty. [Chan et al. (2026)](https://arxiv.org/abs/2609.36054), a group of researchers who describe the evidence and the risks, cite estimates between 1.2 and 1.9 for three areas of AI research. They call the evidence early and mixed.
+
+There is also a problem with using the past. In the past, research effort and computing power grew together. If AI does the research and the number of chips stays the same, $r$ may be lower. The [next lesson](#/learn/takeoff/what-slows-it-down) is about that.
+
+<Callout type="warn">
+
+**Treating the curve as a forecast.** The formula shows what follows *if* AI does all research, *if* $r$ stays the same and *if* nothing else holds it up. Each of these may fail. The formula is useful because it shows what you have to measure.
+
+</Callout>
+
+<Callout type="research">
+
+The argument talks about "quality" and "effort" as if each were one number. In practice, abilities are uneven. What would change if $r$ were above 1 for writing code and below 1 for choosing questions?
+
+</Callout>
+
+<Callout type="plain">
+
+If AI does AI research, its progress feeds back into itself. Above $r = 1$, this speeds up, and below it fades. Estimates lie on both sides of 1, with more of them above, and all of them are uncertain.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+The research effort in a field doubled, and the software got four times better. What is r?
+
+<Answer>
+Four times better is two doublings. One doubling of effort gave two doublings of quality, so $r = 2$.
+</Answer>
+</Question>
+
+<Question>
+Does $r < 1$ mean that progress stops?
+
+<Answer>
+No. Each doubling takes longer than the last, so progress goes on and slows down. It does not run away.
+</Answer>
+</Question>
+
+<Question>
+Why does the argument need AI that can do all of the research?
+
+<Answer>
+If people still have to do a part, that part limits the speed. The loop then waits for them.
+</Answer>
+</Question>

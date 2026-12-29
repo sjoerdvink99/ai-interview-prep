@@ -1,0 +1,107 @@
+import { ScalingViz } from '../../viz/ScalingViz'
+
+export const meta = {
+  title: 'Scaling laws',
+  summary: 'More compute gives a lower loss, along a curve you can predict. The curve also tells you how large to make the model.',
+  goals: [
+    'State what a scaling law predicts',
+    'Estimate the compute for a training run from its size and its data',
+    'Explain why a model can be too large for its budget',
+    'Say what a lower loss does and does not tell you',
+  ],
+  notation: [
+    ['N', 'N', 'The number of parameters'],
+    ['D', 'D', 'The number of tokens the model is trained on'],
+    ['C \\approx 6ND', 'C is about six N D', 'The compute for training, counted in arithmetic operations'],
+    ['L', 'L', 'The loss after training'],
+  ],
+}
+
+Training a large model can cost many millions of dollars, and you can do it only once. How do you know beforehand that it will work? The surprising answer is that the loss follows a smooth curve ([Kaplan et al., 2020](https://arxiv.org/abs/2001.08361)). You can train a few small models, draw the curve, and read off how the big one will do.
+
+## The idea in plain words
+
+Baking a larger cake takes more flour **and** more eggs. If you only add flour, you soon run short of eggs, and the extra flour helps little.
+
+A language model has two ingredients too, the number of **parameters** and the number of **training tokens**. More of either lowers the loss, but each one helps less and less if the other stays the same. A budget has to be split between them.
+
+## The formula
+
+<Breakdown
+  tex="L(N, D) = E + \frac{A}{N^{0.35}} + \frac{B}{D^{0.37}}"
+  parts={[
+    ['L(N, D)', 'the predicted loss'],
+    ['E', 'the part that never goes away, because text is not fully predictable'],
+    ['\\frac{A}{N^{0.35}}', 'the loss from being too small: it shrinks when you add parameters'],
+    ['\\frac{B}{D^{0.37}}', 'the loss from having read too little: it shrinks when you add tokens'],
+  ]}
+/>
+
+The letters $A$ and $B$ are constants that are measured. The numbers here come from [Besiroglu et al. (2024)](https://arxiv.org/abs/2404.10102). The small powers mean that progress is slow. Ten times more parameters divide the middle term by only $10^{0.35} \approx 2.2$.
+
+The cost of training is simple. Every parameter is used about 6 times per token, twice on the way forward and four times on the way back.
+
+<Callout type="example">
+How much compute does a model with 70 billion parameters need for 1.4 trillion tokens?
+
+$$
+C \approx 6 \cdot (70 \times 10^{9}) \cdot (1.4 \times 10^{12}) \approx 5.9 \times 10^{23}
+$$
+
+That is 590,000 billion billion operations.
+</Callout>
+
+## See it
+
+<ScalingViz />
+
+<Callout type="try">
+1. The budget starts at $10^{23}$, and the orange model has about 320 billion parameters. It is too large. It can afford only 53 billion tokens.
+2. Slide the model size down until the orange dot meets the green one. A model ten times smaller gets a lower loss for the same price.
+3. Keep going down to 1 billion. The loss rises again. Now the model is too small to use all that text.
+4. Raise the budget. The whole curve drops, and the best size moves to the right.
+</Callout>
+
+## What this changed
+
+In 2020 the common advice was to put most of the budget into size. [GPT-3](https://arxiv.org/abs/2005.14165) had 175 billion parameters and read 300 billion tokens. That is fewer than two tokens per parameter.
+
+In 2022 a team at DeepMind measured the trade-off again ([Hoffmann et al., 2022](https://arxiv.org/abs/2203.15556)). They found that size and data should grow **together**, with roughly 20 tokens per parameter. To prove it they trained **Chinchilla**. It had 70 billion parameters and read 1.4 trillion tokens. It beat [Gopher](https://arxiv.org/abs/2112.11446), which had cost about the same but had 280 billion parameters and four times less data.
+
+<Callout type="real">
+Many models today are trained on far more than 20 tokens per parameter. The reason is what happens afterwards. Training happens once, but people use the model millions of times a day. A smaller model that has read more costs a bit extra to train and is much cheaper to run ([Sardana et al., 2023](https://arxiv.org/abs/2401.00448)).
+</Callout>
+
+<Callout type="warn">
+The curve predicts the **loss**. It does not say what the model will be able to do. A small drop in the loss can hide a big jump in one skill and no change in another ([Wei et al., 2022](https://arxiv.org/abs/2206.07682)). AI Evaluation looks at these [uneven abilities](/courses/ai-evaluation/#/learn/limits/uneven-abilities).
+</Callout>
+
+<Callout type="plain">
+More compute gives a predictably lower loss. Split it well between a bigger model and more text, because too much of either is wasted.
+</Callout>
+
+## Check yourself
+
+<Question>
+A model has 1 billion parameters. About how many tokens should it read according to the rule of 20?
+
+<Answer>
+About 20 billion.
+</Answer>
+</Question>
+
+<Question>
+You double both the parameters and the tokens. What happens to the compute?
+
+<Answer>
+It becomes four times as large, because $C \approx 6ND$ and both factors double.
+</Answer>
+</Question>
+
+<Question>
+The model runs on a phone and may have at most 3 billion parameters. You have a huge training budget. What do you do?
+
+<Answer>
+Train it on far more than 60 billion tokens. The size is fixed, so extra data is the only way left to lower the loss, even if that is not the most efficient use of compute.
+</Answer>
+</Question>

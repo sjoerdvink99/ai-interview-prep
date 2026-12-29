@@ -1,0 +1,122 @@
+import { SignalViz } from '../../viz/foundations/SignalViz'
+
+export const meta = {
+  title: 'How good must the test be?',
+  summary: 'A loop improves only when its test is right more often than its ideas are wrong. This one rule explains most successes and failures in the field.',
+  goals: [
+    'Compute how accurate a test must be for a loop to improve',
+    'Rank the common sources of feedback by how far you can trust them',
+    'Explain why math and code improved first',
+    'Combine weak checks into a stronger one',
+  ],
+  terms: [
+    ['Verifier', 'Anything that says if a result is good.', 'A test suite, a proof checker or a second model'],
+    ['Ground truth', 'The correct answer, known from outside the system.', 'The answer key of an exam'],
+    ['Rubric', 'A list of criteria to score work that has no single right answer.', 'Names the diagnosis, gives a dose, warns about side effects'],
+  ],
+  papers: ['saad-falcon-2025', 'gunjal-2025'],
+}
+
+You ask a friend to check your translations. The friend is right 70% of the time. Will your translations get better if you follow the advice every time?
+
+## The idea in plain words
+
+It depends on you. If half of your changes are good, a friend who is right 70% of the time helps. If nine out of ten changes are bad, the friend will let so many bad ones through that you go backward.
+
+Bad ideas are common, so there are many chances to be fooled. A test has to be good enough for the number of bad ideas it must stop. Anything that gives such a judgment is called a **verifier**.
+
+## The rule
+
+Suppose a share $p$ of the ideas is good, and the test is right with chance $q$. A good idea that is kept adds one point. A bad idea that is kept costs one point. The average change per round is
+
+<Breakdown
+  tex="pq - (1-p)(1-q)"
+  parts={[
+    ['pq', 'the idea is good and the test says so'],
+    ['(1-p)(1-q)', 'the idea is bad and the test misses it'],
+  ]}
+/>
+
+This is above zero exactly when $q > 1 - p$. In words, **the test must be right more often than the ideas are wrong**.
+
+<SignalViz />
+
+<Callout type="try">
+
+1. At the start, 20% of the ideas are good and the test is right 70% of the time. The system loses points.
+2. Raise the accuracy of the test to 0.80. The system stands still. Above that, it improves.
+3. Set the share of good ideas to 0.50. Now any test that is better than a coin works.
+
+</Callout>
+
+<Callout type="example">
+
+A model improves its own prompts. One idea in ten is good, so 90% are wrong. Its test is a second model that is right 85% of the time.
+
+The test needs more than 90%, so this loop makes the prompt worse. In 100 rounds, the average change is $100 \times (0.1 \times 0.85 - 0.9 \times 0.15) = -5$ points. A test suite that is right 98% of the time gives $100 \times (0.1 \times 0.98 - 0.9 \times 0.02) = +8$ points.
+
+</Callout>
+
+## Where the signal comes from
+
+| Source | Example | How far can you trust it |
+| --- | --- | --- |
+| A formal checker | A proof assistant | Almost completely, for what it checks |
+| Running the code | Unit tests | Well, if the tests cover the task |
+| A known answer | The answer key of a math set | Well, but a wrong method can give the right answer |
+| Agreement | The answer that most tries give | Only if the model is usually right |
+| Another model | A judge with a **rubric** | It depends on the task, and it can be fooled |
+| The model itself | "Is this correct?" | Least, because it repeats its own mistakes |
+
+This table explains the history of the field. Math and code come with strong checks, so models improved there first. Writing, advice and research do not, and progress there is slower.
+
+## Making a weak signal stronger
+
+Two ideas help when there is no strong check.
+
+- **Combine weak checks.** [Saad-Falcon et al. (2025)](https://arxiv.org/abs/2506.18203) take many imperfect judges and give more weight to the ones that are right more often. Their system Weaver estimates these weights mostly without labeled answers.
+- **Split the judgment.** [Gunjal et al. (2025)](https://arxiv.org/abs/2507.17746) write a short rubric for every question. A judge then answers many small questions, such as "does the answer name a dose", instead of one large one.
+
+<Callout type="warn">
+
+**Improving the ideas when the test is the problem.** If a loop does not work, people often reach for a stronger model to propose changes. Look at the test first. A better model may also be better at finding answers that fool a weak test.
+
+</Callout>
+
+<Callout type="research">
+
+The rule assumes that good ideas gain as much as bad ideas cost. In your own system, these differ. Measure three numbers before you build a loop. How often are the ideas good, how often is the test right on good ideas, and how often is it right on bad ones?
+
+</Callout>
+
+<Callout type="plain">
+
+The test must be right more often than the ideas are wrong. Strong tests exist for math and code, which is why AI improves itself there first. Where the test is weak, spend your effort on the test.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+30% of the ideas are good, and the test is right 75% of the time. Does the loop improve?
+
+<Answer>
+Yes, slowly. The ideas are wrong 70% of the time, and 75% is more than 70%.
+</Answer>
+</Question>
+
+<Question>
+Why can a stronger model make a loop with a weak test worse?
+
+<Answer>
+It may find more answers that look good to the test and are not. The test then lets more bad changes through.
+</Answer>
+</Question>
+
+<Question>
+You want a loop that improves summaries of medical records. Which signal would you start with?
+
+<Answer>
+A rubric written with a doctor, such as whether all medicines are named. It turns one vague judgment into small checks that are easier to get right.
+</Answer>
+</Question>

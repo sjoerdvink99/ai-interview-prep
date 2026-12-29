@@ -1,0 +1,133 @@
+import { TaskStateViz } from '../../viz/coordination/TaskStateViz'
+
+export const meta = {
+  title: 'Agent protocols',
+  summary: 'Agents from different companies need the same rules for finding each other and passing work along. A2A is an open set of rules for this.',
+  goals: [
+    'Explain what a protocol fixes and what it leaves to you',
+    'Tell A2A and MCP apart with an example of each',
+    'Say what an agent card contains and who reads it',
+    'Follow a task through its states and name the final ones',
+  ],
+  terms: [
+    ['Protocol', 'A set of rules for how two programs talk to each other.', 'HTTP, the rules of the web'],
+    ['A2A', 'Agent2Agent, an open protocol for one agent that gives work to another.', 'A travel agent asks a hotel agent for a room'],
+    ['MCP', 'Model Context Protocol, an open protocol between an agent and its tools.', 'An agent reads a calendar'],
+    ['Agent card', 'A small public file in which an agent says who it is, what it can do and how to reach it.', 'A business card'],
+    ['Artifact', 'A result that a task delivers.', 'A PDF or a table'],
+  ],
+}
+
+Your travel agent wants to book a hotel. The hotel has an agent too. Another company built it, with another model, on another continent. How does yours find out what the other one can do?
+
+## The idea in plain words
+
+Two people who do not speak the same language can still trade if they agree on a few signs. A **protocol** is such an agreement for programs. It fixes the form of the messages. It says nothing about whether the content is wise. The idea is older than language models. [KQML](https://doi.org/10.1145/191246.191322) was such a language for agents in the 1990s.
+
+Inside one team you do not need this. You wrote all the agents, so you can pass messages any way you like. You need it when the other agent belongs to somebody else.
+
+## Two protocols for two jobs
+
+The [tools lesson](#/learn/agents/tool-use) introduced [**MCP**](https://modelcontextprotocol.io/specification/2026-07-28), which connects an agent to its tools. **A2A** connects an agent to another agent. The two work side by side.
+
+| | MCP | A2A |
+| --- | --- | --- |
+| Who is on the other side | a tool | an agent |
+| What you send | a function name and values | a goal in a message |
+| Who decides the steps | you | the other agent |
+| How long it takes | mostly seconds | seconds to days |
+| Everyday picture | using a calculator | hiring an accountant |
+
+The accountant uses a calculator too. In the same way, the hotel agent may use MCP behind the scenes. You never see that, and you do not need to.
+
+## The agent card
+
+An agent that speaks A2A describes itself in a small file, its **agent card**. A public agent usually puts it on a fixed place on its website, at `/.well-known/agent-card.json`. Cards can also be listed in a [registry or shared directly](https://a2a-protocol.org/latest/topics/agent-discovery/). In short it looks like this.
+
+```json
+{
+  "name": "Harbor Hotel agent",
+  "description": "Finds and books rooms at Harbor Hotel",
+  "skills": [
+    { "id": "book-room", "name": "Book a room", "description": "Books a room for given dates" }
+  ]
+}
+```
+
+A full card also says where to send messages and how to prove who you are. Your agent reads the card before it sends any work.
+
+## The life of a task
+
+Your agent sends a message, and the hotel agent opens a **task**. The task then moves through a few states. Both sides always know where it stands, even if the work takes a week.
+
+<TaskStateViz />
+
+<Callout type="try">
+
+1. Let the agent start, and then let it ask a question. The task waits for you and is not lost.
+2. Answer the question and let the agent finish. The task is completed.
+3. Send a new task, let the agent start, and let something break. You cannot go back from here, so a second try is a new task.
+
+</Callout>
+
+Four states are final. They are completed, failed, canceled and rejected. Results come back as **artifacts**, such as a booking in a file.
+
+<Callout type="research">
+
+These details follow the [A2A specification](https://a2a-protocol.org/latest/specification/), version 1.0 of March 2026. The latest release as of December 2026 is [1.0.1](https://github.com/a2aproject/A2A/releases), a small patch. The Linux Foundation has [hosted the project](https://www.linuxfoundation.org/press/linux-foundation-launches-the-agent2agent-protocol-project-to-enable-secure-intelligent-communication-between-ai-agents) since June 2025, and since August 2026 it is part of the foundation's [Agentic AI Foundation](https://aaif.io/blog/a2a-joins-aaif). Google started it.
+
+</Callout>
+
+## What the rules do not solve
+
+The protocol gets your message to the right place in the right form. Three hard questions stay with you.
+
+- **Did I say enough?** A vague request in perfect form is still vague.
+- **Is the answer true?** A completed task only means that the other agent thinks it is done.
+- **Can I trust the other side?** Its answer is text from a stranger, and it can contain [hidden orders](#/learn/production/prompt-injection-and-sandboxing) for your agent.
+
+<Callout type="warn">
+
+**Believing the agent card.** The card is written by the agent's owner. It tells you what the agent claims. Check who runs it, start with a task that can do no harm, and look at the result.
+
+</Callout>
+
+<Callout type="plain">
+
+MCP connects an agent to tools, and A2A connects it to other agents. A card says what an agent offers, and a task has clear states from start to end. The rules carry the message, and judging the answer is still your job.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Your agent needs the current exchange rate from a function that always works the same way. MCP or A2A?
+
+<Answer>
+MCP. There is no goal to discuss and nothing to decide on the other side. It is a tool.
+</Answer>
+</Question>
+
+<Question>
+All five of your agents run in one program that you wrote. Do you need A2A?
+
+<Answer>
+No. You control both sides of every message. A2A helps when agents have different owners or run on different systems.
+</Answer>
+</Question>
+
+<Question>
+A task is in the state "input required". Has it failed?
+
+<Answer>
+No. The other agent has a question and waits for your answer. After that, it goes back to work on the same task.
+</Answer>
+</Question>
+
+<Question>
+Why does a task need states, when a function call does not?
+
+<Answer>
+A task can take hours or days and can stop for a question. Both sides need to know where it stands in the meantime. A function call simply returns.
+</Answer>
+</Question>

@@ -1,0 +1,139 @@
+import { MatrixViz } from '../../viz/models/MatrixViz'
+
+export const meta = {
+  title: 'The response matrix',
+  summary: 'Put every model in a row and every question in a column. This one table holds far more than the average score.',
+  goals: [
+    'Build a response matrix from evaluation results',
+    'Read difficulty from the columns and ability from the rows',
+    'Spot a broken question by comparing strong and weak models',
+    'Say what an average throws away',
+  ],
+  terms: [
+    [
+      'Response matrix',
+      'A table with one row per model, one column per question, and the result in each cell.',
+      '12 models and 20 questions give 240 cells',
+    ],
+    ['Row total', 'The number of questions one model got right.', 'Model A has 9 of 20'],
+    ['Column total', 'The number of models that got one question right.', 'Question 5 was solved by 1 of 12 models'],
+    ['Statistical model', 'A simple formula that says how likely each result is.', 'Strong models are more likely to solve hard questions'],
+  ],
+}
+
+Two models both score 60%. One solved the easy questions. The other missed easy ones and solved hard ones. The average says they are equal. The table of single answers says they are not.
+
+## The idea in plain words
+
+A teacher marks a class test and writes the marks in a grid. Each student is a row. Each question is a column. A mark means the answer was right.
+
+Most people only look at the total at the end of each row. A careful teacher also looks down the columns. A question that nobody solved is very hard, or it has a mistake in it. A question that only the weakest students solved is strange, and worth a second look.
+
+AI evaluations give you the same grid. It is called the **response matrix**. Every statistical model in this module starts from it. [Rodriguez and colleagues](https://doi.org/10.18653/v1/2021.acl-long.346) show what such models add to a leaderboard.
+
+## See it
+
+<MatrixViz />
+
+<Callout type="try">
+
+1. Look at the table **As collected**. It is hard to see any pattern.
+2. Switch to **Sorted**. Strong models move to the top and easy questions to the left. The filled cells now gather in the top left corner.
+3. Click question 20. It has 6 right answers, all from the six strongest models. That is a healthy question.
+4. Click question 17. It also has 6 right answers, but only 1 comes from a strong model and 5 come from weak ones. Its answer key is probably wrong.
+
+</Callout>
+
+Questions 17 and 20 have the same average. Only the full table shows that one of them is broken.
+
+## What the table tells you
+
+| Look at                         | You learn                                       | An average of all cells hides it |
+| ------------------------------- | ----------------------------------------------- | -------------------------------- |
+| A row                           | How able the model is, and where it fails       | Yes                              |
+| A column                        | How hard the question is                        | Yes                              |
+| A column against the row totals | Whether the question separates strong from weak | Yes                              |
+| Two similar columns             | Whether two questions test the same thing       | Yes                              |
+
+Real tables are much larger. The Stanford textbook lists these sizes. For SWE-bench Verified, a row is a model together with its agent software.
+
+| Benchmark          | Models | Questions |
+| ------------------ | ------ | --------- |
+| [MMLU-Pro](https://arxiv.org/abs/2406.01574) | 48     | 12,257    |
+| [LiveCodeBench](https://arxiv.org/abs/2403.07974) | 72     | 1,055     |
+| [BigCodeBench](https://arxiv.org/abs/2406.15877) | 153    | 1,140     |
+| [SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/) | 134    | 500       |
+
+[Read chapter 2 of the textbook](https://aimsbook.org/src/chap2.html)
+
+## From a table to a model
+
+The pattern in the sorted table suggests a simple story. Each model has some ability. Each question has some difficulty. When ability is well above difficulty, the answer is usually right.
+
+A **statistical model** turns that story into a formula. The formula gives the chance of a right answer in every cell. You then choose the abilities and difficulties that fit the real table best. The rest of this module builds that formula step by step.
+
+| Lesson                                                                    | What it adds                                          |
+| ------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [The Rasch model](#/learn/models/the-rasch-model)                         | One ability per model and one difficulty per question |
+| [Two and three parameters](#/learn/models/two-and-three-parameter-models) | Questions of different quality, and lucky guesses     |
+| [Fitting the models](#/learn/models/fitting-the-models)                   | How to find the numbers                               |
+| [Factor models](#/learn/models/factor-models)                             | More than one skill                                   |
+| [Bradley-Terry and Elo](#/learn/models/bradley-terry-and-elo)             | Models that compete with each other                   |
+| [Adaptive testing](#/learn/models/adaptive-testing)                       | Shorter tests                                         |
+| [Unfair items](#/learn/models/unfair-items)                               | Questions that favor one group                        |
+| [Predicting results](#/learn/models/predicting-results)                   | New questions and new models                          |
+
+<Callout type="example">
+
+This table is invented. A filled answer is 1 and a wrong answer is 0.
+
+|              | Q1  | Q2  | Q3  | Q4  | Row total |
+| ------------ | --- | --- | --- | --- | --------- |
+| Model A      | 1   | 1   | 1   | 0   | 3         |
+| Model B      | 1   | 1   | 0   | 0   | 2         |
+| Model C      | 1   | 0   | 0   | 1   | 2         |
+| Column total | 3   | 2   | 1   | 1   | 7         |
+
+Q3 and Q4 were both solved by one model. Q3 was solved by the strongest model. Q4 was solved by model C, which missed the easier Q2. Models B and C have the same score of 2, but C has the surprising pattern. Read C's answer to Q4 first.
+
+</Callout>
+
+<Callout type="warn">
+
+**Saving only the average.** If you store one score per model, you can never check a question, compute a proper error bar for a comparison, or fit any model in this module. The average can always be computed from the table. The table can never be rebuilt from the average.
+
+</Callout>
+
+<Callout type="research">
+
+**Publish the response matrix.** Save one line for each model and question, with the raw answer and the grade. It costs little storage. It lets other people check your questions and reuse your results.
+
+Before you compute any score, sort the table and read the five questions where weak models beat strong ones most clearly.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What are the rows, the columns and the cells of a response matrix?
+
+<Answer>
+Rows are models, columns are questions, and each cell says whether that model answered that question correctly.
+</Answer>
+</Question>
+
+<Question>
+Two questions were each solved by 6 of 12 models. How can one be fine and the other broken?
+
+<Answer>
+It matters which models solved them. If the six strongest did, the question works. If mostly weak models did, the answer key may be wrong or the question may reward something other than the skill.
+</Answer>
+</Question>
+
+<Question>
+A team reports only the average score of each model. Name two things you can no longer check.
+
+<Answer>
+You cannot find broken questions, and you cannot see whether two models with the same score fail on the same questions. You also cannot tell which questions were hard.
+</Answer>
+</Question>

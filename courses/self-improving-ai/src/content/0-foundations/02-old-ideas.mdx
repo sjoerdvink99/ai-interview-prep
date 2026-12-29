@@ -1,0 +1,112 @@
+import { HistoryViz } from '../../viz/foundations/HistoryViz'
+
+export const meta = {
+  title: 'Where the idea comes from',
+  summary: 'The dream of a machine that improves itself is as old as AI. What was missing for a long time was a practical test.',
+  goals: [
+    'Explain what Turing, Samuel and Good each added to the idea',
+    'Explain how a Gödel machine decides to change itself',
+    'Say why proof was replaced by testing',
+  ],
+  terms: [
+    ['Intelligence explosion', 'Machines design better machines, which design even better ones.', "Good's prediction of 1965"],
+    ['Gödel machine', 'A program that rewrites itself only after it proves that the rewrite helps.', 'A design on paper from 2003'],
+    ['Benchmark', 'A fixed set of tasks with a way to score them.', '100 programming problems with tests'],
+  ],
+  papers: ['turing-1950', 'samuel-1959', 'good-1965', 'schmidhuber-2003'],
+}
+
+"Instead of trying to produce a programme to simulate the adult mind, why not rather try to produce one which simulates the child's?" [Turing (1950)](https://doi.org/10.1093/mind/LIX.236.433) wrote this at a time when a computer filled a room.
+
+## The idea in plain words
+
+There are two ways to get a clever machine. You can build it clever, or you can build it able to learn. The second way needs less knowledge at the start, but it needs something that tells the machine when it did well.
+
+The history of this field is mostly a search for that something.
+
+<HistoryViz />
+
+<Callout type="try">
+
+1. Click through the years and read only the last line, **What decides if it is better**.
+2. The early systems use a teacher or a game. Good leaves the question open. Schmidhuber asks for a proof.
+3. In 2025 the proof becomes a benchmark. That is less certain, and it works in practice.
+
+</Callout>
+
+## Samuel's checkers player
+
+[Samuel (1959)](https://doi.org/10.1147/rd.33.0210) wrote a program that played checkers. It judged a position with a formula, for example by counting pieces. Two copies played each other. One copy, Alpha, adjusted its formula after every move. The other copy, Beta, stayed the same. When Alpha won, Beta got Alpha's formula and the next match began.
+
+All four steps of [the loop](#/learn/foundations/the-loop) are there. Alpha proposes, the game tests, the winner is kept, and it starts again.
+
+## Good's explosion
+
+[Good (1965)](https://doi.org/10.1016/S0065-2458(08)60418-0) took one more step. Designing machines is itself a task that needs intelligence. A machine that is better than people at everything is then also better at designing machines. He called what follows an **intelligence explosion**.
+
+> Thus the first ultraintelligent machine is the last invention that man need ever make, provided that the machine is docile enough to tell us how to keep it under control.
+
+Many people quote only the first half. The second half is about safety. We come back to both in [module 8](#/learn/takeoff/the-explosion-argument).
+
+## Schmidhuber's proof
+
+How can a machine know that a change to its own code is good? [Schmidhuber (2003)](https://arxiv.org/abs/cs/0309048) gave the strictest answer. A **Gödel machine** contains a description of its own code and of its goal. It searches for a mathematical proof that some rewrite will help it reach the goal better. Only when it finds a proof does it make the change.
+
+The design is safe from mistakes about its goal, because a change that does not help is never made. The price is that such proofs are nearly impossible to find for programs that act in the real world.
+
+<Callout type="example">
+
+You want to know if a new sorting method is faster than your old one.
+
+- **Proof.** Show with mathematics that it needs fewer steps on every possible list. This is certain, and it works for a small program.
+- **Test.** Run both on 1,000 lists and compare the time. This is not certain, because list 1,001 may be different. But it works for any program.
+
+Now replace the sorting method by a coding agent of 10,000 lines that calls a language model. Nobody can prove anything useful about it. You can still test it.
+
+</Callout>
+
+That is why the systems of today use **benchmarks**, which are fixed sets of tasks with a score. The [Darwin Gödel Machine](#/learn/code/agents-that-rewrite-themselves) takes its name from this swap. It keeps the self-rewriting of Schmidhuber and replaces the proof by trying things out.
+
+<Callout type="warn">
+
+**Thinking that a test is as good as a proof.** A proof covers every case, and a test covers only the cases you tried. A system that improves on its benchmark may get worse everywhere else. [Module 7](#/learn/limits/reward-hacking) is about this problem.
+
+</Callout>
+
+<Callout type="research">
+
+Proof and testing are two ends of a scale. In between are type checkers, formal specifications and grammars, which guarantee some properties and leave others to testing. How much of a self-change can be checked formally, and what must be left to tests? This is a good question for anyone who works on representations.
+
+</Callout>
+
+<Callout type="plain">
+
+Turing proposed a machine that learns, Samuel built one, and Good asked what happens when it designs its own successor. Schmidhuber demanded a proof for each change. Today's systems use tests, because proofs are out of reach.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+In Samuel's program, why does only one of the two copies learn?
+
+<Answer>
+The other copy is the measuring stick. If both changed at once, a win would not show whether Alpha got better or Beta got worse.
+</Answer>
+</Question>
+
+<Question>
+Why would a Gödel machine almost never change itself in practice?
+
+<Answer>
+It needs a proof that the change helps. For most changes to a complex program such a proof cannot be found, even when the change is good.
+</Answer>
+</Question>
+
+<Question>
+What condition did Good attach to his famous sentence?
+
+<Answer>
+The machine must be docile enough to tell us how to keep it under control. His prediction was also a warning.
+</Answer>
+</Question>

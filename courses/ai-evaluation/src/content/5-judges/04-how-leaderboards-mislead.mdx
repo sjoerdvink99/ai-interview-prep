@@ -1,0 +1,146 @@
+import { BestOfNViz } from '../../viz/judges/BestOfNViz'
+
+export const meta = {
+  title: 'How leaderboards mislead',
+  summary: 'A rank looks like a fact. It depends on luck, on the choice of tests and on who gets to try more often.',
+  goals: [
+    'Explain why publishing the best of many tries inflates a score',
+    'Show how the choice of tasks can change the winner',
+    'Tell a real difference in rank from a tie',
+    'Read a leaderboard with a short checklist',
+  ],
+  terms: [
+    ['Leaderboard', 'A public list of models, ordered by score.', 'Chatbot Arena'],
+    ['Selection effect', 'The best of many noisy results looks better than it really is.', 'The luckiest of 10 tests'],
+    [
+      'Private testing',
+      'Trying models on a leaderboard without showing the results to the public.',
+      'Testing 27 versions and publishing one',
+    ],
+    ['Aggregate score', 'One number made from the scores on many tasks.', 'The average over math, code and writing'],
+  ],
+}
+
+A new model is number one on a leaderboard. The news writes that it is the best model in the world.
+
+What the news does not say is that the company tried 27 versions in private and showed only one.
+
+## The idea in plain words
+
+You throw a dart once and hit an 8. Your friend throws ten times, picks up nine darts and shows you the best one. It is a 10.
+
+Your friend may not be better than you. Your friend had more chances and hid the rest.
+
+Every score contains luck. If you measure once, the luck can go either way. If you measure many times and publish the **best** result, you select good luck. This is a **selection effect**, and it works even if all versions are exactly equally good.
+
+## See it
+
+A company tests the same model again and again. The true rating is always 1200.
+
+<BestOfNViz />
+
+<Callout type="try">
+
+1. Start with 10 private tests of 500 votes. The company publishes 1217. The model did not get better. On average, ten tries give 24 free points.
+2. Move to 27 tests. The average gain grows to 31 points.
+3. Keep 27 tests and give each one 2,000 votes. The gain halves to 16 points, because there is less luck to select from.
+4. Set the number of tests to 1 and press the button a few times. The score now goes up and down around the truth. The average gain is 0.
+
+</Callout>
+
+## How a chat leaderboard works
+
+On [Chatbot Arena](https://arxiv.org/abs/2403.04132), which has been called [Arena](https://arena.ai/blog/lmarena-is-now-arena/) since January 2026, a person asks a question and gets answers from two hidden models. The person votes for the better one. A statistical model turns all votes into one rating per model. It is called Bradley-Terry, and you can find it in [Bradley-Terry and Elo](#/learn/models/bradley-terry-and-elo).
+
+This has real strengths. The questions are fresh, they come from real people, and models cannot learn the answers in advance. The problems are in how the leaderboard is used.
+
+<Callout type="example">
+
+In 2025 researchers published [The Leaderboard Illusion](https://arxiv.org/abs/2504.20879), a study of Chatbot Arena. They found two kinds of unequal treatment.
+
+- **Private tests.** Some companies could test many versions and publish only the one they liked. Meta tested 27 private versions before the release of Llama 4.
+- **Data.** Google received an estimated 19.2% of all the data and OpenAI 20.4%. A group of 83 open-weight models together received 29.7%. Companies with more data can train their models to do well on this kind of question.
+
+A small lab with one try and little data plays a different game.
+
+</Callout>
+
+## The choice of tasks picks the winner
+
+Many leaderboards average several tasks into one **aggregate score**. Someone chose those tasks. Here is an invented example.
+
+|         | Math | Code | Writing | Average of all | Without code |
+| ------- | ---- | ---- | ------- | -------------- | ------------ |
+| Model A | 90   | 60   | 70      | 73.3           | **80.0**     |
+| Model B | 70   | 80   | 75      | **75.0**       | 72.5         |
+
+With code, B wins. Without code, A wins. Nothing about the models changed.
+
+This happens with real benchmarks. The authors of [The Benchmark Lottery](https://arxiv.org/abs/2107.07002) showed that the order of methods can change when you choose other tasks. Look at the tasks that match your use, and ignore the average.
+
+## Ranks hide distances
+
+A rank throws away how far apart models are. The first and second may differ by 1 point or by 100.
+
+| Rank by score | Model | Rating | 95% interval |
+| ------------- | ----- | ------ | ------------ |
+| 1             | A     | 1312   | 1304 to 1320 |
+| 2             | B     | 1309   | 1302 to 1316 |
+| 3             | C     | 1306   | 1297 to 1315 |
+| 4             | D     | 1271   | 1264 to 1278 |
+
+In this invented list, A, B and C are too close to call from these numbers. D is clearly behind. An honest summary is "three models share the top". See [comparing two models](#/learn/statistics/comparing-two-models) for the right way to test a gap.
+
+<Callout type="warn">
+
+**Making the same mistake at home.** You try 20 prompts, choose the one with the best test score, and report that score. That is the figure above. Choose the prompt on one set of questions, and measure the final score on a second set that you have not used.
+
+</Callout>
+
+<Callout type="research">
+
+Before you trust or cite a leaderboard, ask five questions.
+
+1. What does one point mean, and who or what gave the score?
+2. Are there intervals, and do the top models overlap?
+3. How many versions did each company try, and are all results public?
+4. Which tasks are in the average, and would you choose them for your purpose?
+5. Could the models have been trained on the questions or on data from the leaderboard?
+
+In your own papers, say how many versions you tried. One sentence is enough.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A company tests ten equally good versions and publishes the best one. Why is the score too high?
+
+<Answer>
+Each test contains luck. The best of ten is the one with the most good luck, so its score lies above the true value on average.
+</Answer>
+</Question>
+
+<Question>
+How can you shrink this effect without forbidding private tests?
+
+<Answer>
+Use more votes per test, so there is less luck to select from. Or test the chosen version again on fresh votes and publish that second score.
+</Answer>
+</Question>
+
+<Question>
+Two leaderboards use the same models and give a different winner. Must one of them be wrong?
+
+<Answer>
+No. They may include other tasks or weigh them differently. Both can be correct about what they measure. Neither tells you which model is best at everything.
+</Answer>
+</Question>
+
+<Question>
+Your lab wants to pick a model for a study with older adults who ask health questions. A colleague suggests the top model on a chat leaderboard. What do you do?
+
+<Answer>
+Use the leaderboard to make a short list. Then test those models on questions from your own setting, with raters who know the topic. The votes on the leaderboard come from other people with other questions, and they reward answers people like, which are not always correct.
+</Answer>
+</Question>

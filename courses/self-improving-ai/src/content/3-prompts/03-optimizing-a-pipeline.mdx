@@ -1,0 +1,113 @@
+import { PipelineViz } from '../../viz/prompts/PipelineViz'
+
+export const meta = {
+  title: 'Optimizing a whole pipeline',
+  summary: 'Real systems call a model several times. To improve them, you must find out which step to blame.',
+  goals: [
+    'Find the step of a pipeline that is most worth improving',
+    'Explain what DSPy takes over from the programmer',
+    'Explain what a text gradient is',
+    'Say why improving each step alone can fail',
+  ],
+  terms: [
+    ['Pipeline', 'A chain of steps in which each one uses the result of the one before.', 'Search, read, answer'],
+    ['Signature', 'A description of what goes into a step and what comes out.', 'question, passages → answer'],
+    ['Text gradient', 'Written feedback that is passed back through the steps to say how each should change.', '"The search query should name the year"'],
+  ],
+  papers: ['khattab-2023', 'yuksekgonul-2024'],
+}
+
+Your system searches for documents, reads them and writes an answer. The answer is wrong. Which of the three prompts do you change?
+
+## The idea in plain words
+
+A restaurant gets complaints about cold food. The cook may be slow, or the waiter, or the plates may be cold. If you give everyone the same training, you waste most of it. First you have to find the weak point.
+
+A **pipeline** is a chain of steps, and a chain breaks at its weakest part.
+
+## Which step first?
+
+If all steps must succeed and they fail independently, the chance that the whole works is the product of the chances.
+
+$$
+P = s_1 \times s_2 \times s_3
+$$
+
+<PipelineViz />
+
+<Callout type="try">
+
+1. The three steps succeed 90%, 60% and 95% of the time. The whole system succeeds only 51% of the time.
+2. The bars show what you gain by making one step 5 points better. The weakest step wins.
+3. Raise **read** to 0.90. Now all steps are worth about the same.
+
+</Callout>
+
+<Callout type="example">
+
+Take the steps 0.90, 0.60 and 0.95, which give $0.9 \times 0.6 \times 0.95 = 0.513$.
+
+- Improve the best step from 0.95 to 1.00, so that it never fails. You get $0.9 \times 0.6 \times 1.00 = 0.540$, a gain of 2.7 points.
+- Improve the weakest from 0.60 to 0.65. You get $0.9 \times 0.65 \times 0.95 = 0.556$, a gain of 4.3 points.
+
+A small step forward at the weak point beats perfection at the strong one.
+
+</Callout>
+
+## DSPy
+
+[Khattab et al. (2023)](https://arxiv.org/abs/2310.03714) turned prompt writing into programming. In DSPy, you do not write prompts. You write a **signature** for each step, such as `question, passages -> answer`, and one score for the whole system. DSPy then searches for the instructions and examples of every step.
+
+It finds examples in a simple way. It runs the whole pipeline on training questions. When the final answer is right, it saves what each step did and uses that as an example for the step. Compared with prompts that contain standard examples, results improved by more than 25% for GPT-3.5 and more than 65% for Llama 2 13B.
+
+## Passing the blame back
+
+Neural networks learn with **gradients**. A gradient tells every weight in which direction to move so that the error gets smaller. It is computed from the last layer back to the first.
+
+[Yuksekgonul et al. (2024)](https://arxiv.org/abs/2406.07496) do the same with words. Their system is called TextGrad. A model criticizes the final answer. Then it asks what the step before should have done differently, and so on, back to the first step. Such a **text gradient** is a sentence, for example "the search query should name the year".
+
+With this method, GPT-4o went from 51% to 55% on a set of very hard science questions, by improving its answers at test time.
+
+<Callout type="warn">
+
+**Improving each step on its own.** A search step that returns more documents looks better on its own score. The reading step may then drown in text. Always score the end of the pipeline.
+
+</Callout>
+
+<Callout type="research">
+
+The signature is the interesting design decision in DSPy. It separates what a step should do from how it is asked. Once this is explicit, a program can search over the second part. Ask of any AI system which parts are a specification and which are only one way to meet it.
+
+</Callout>
+
+<Callout type="plain">
+
+In a chain of steps, work on the weakest one. Say what each step takes and gives, score the end result, and let a program search for the prompts. Feedback in words can travel back through the chain.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Four steps each succeed 90% of the time, and all must succeed. How often does the system work?
+
+<Answer>
+$0.9^4 = 0.656$, so about 66% of the time. Good steps can still make a weak system.
+</Answer>
+</Question>
+
+<Question>
+How does DSPy know what a good search query looks like if nobody labeled any?
+
+<Answer>
+It looks at complete runs with a correct final answer. The queries in those runs are taken as good examples.
+</Answer>
+</Question>
+
+<Question>
+Where does the word gradient in "text gradient" fit, and where does it not?
+
+<Answer>
+It fits because feedback travels backward and tells each part how to change. It does not fit because nothing is computed. The sentence comes from a model and can be wrong.
+</Answer>
+</Question>

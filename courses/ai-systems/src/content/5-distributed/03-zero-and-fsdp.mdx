@@ -1,0 +1,142 @@
+import { ZeroViz } from '../../viz/distributed/ZeroViz'
+
+export const meta = {
+  title: 'ZeRO and FSDP',
+  summary:
+    'Data parallelism stores the same 16 bytes per parameter on every GPU. Sharding that state across the replicas removes the redundancy, for at most 1.5× the communication.',
+  goals: [
+    'Break the 16 bytes per parameter of mixed-precision Adam into weights, gradients and optimizer state',
+    'Compute memory per GPU for ZeRO stages 1, 2 and 3 for a given model and GPU count',
+    'Walk through one FSDP layer: all-gather, compute, free, reduce-scatter',
+    'Explain why ZeRO-1 and 2 cost no extra communication and ZeRO-3 costs 1.5×',
+    'Name what sharding does not fix: activations and per-layer working memory',
+  ],
+  notation: [
+    ['\\Psi', 'psi', 'Number of parameters'],
+    ['N', 'N', 'Number of data-parallel GPUs the state is sharded over'],
+    ['2\\Psi + 2\\Psi + 12\\Psi', '2 psi plus 2 psi plus 12 psi', 'BF16 weights, BF16 gradients, FP32 master weights with Adam momentum and variance'],
+    ['M_1 = 4\\Psi + \\tfrac{12\\Psi}{N}', 'M one', 'Memory per GPU with ZeRO-1: optimizer state sharded'],
+    ['M_2 = 2\\Psi + \\tfrac{14\\Psi}{N}', 'M two', 'ZeRO-2: optimizer state and gradients sharded'],
+    ['M_3 = \\tfrac{16\\Psi}{N}', 'M three', 'ZeRO-3 / FSDP: everything sharded'],
+  ],
+}
+
+The [previous lessons](#/learn/distributed/data-parallelism) left a problem: every data-parallel replica stores the full model state. On 64 GPUs, that is 64 identical copies of the optimizer state, each one larger than the model itself. **ZeRO** (the Zero Redundancy Optimizer, from DeepSpeed, [Rajbhandari et al., 2019](https://arxiv.org/abs/1910.02054)) and PyTorch's **FSDP** (Fully Sharded Data Parallel, [Zhao et al., 2023](https://arxiv.org/abs/2304.11277)) keep the data-parallel recipe but split the state so each GPU stores only $1/N$ of it.
+
+## Where the 16 bytes go
+
+Standard [mixed-precision training](https://arxiv.org/abs/1710.03740) with [Adam](https://arxiv.org/abs/1412.6980) keeps, for every parameter:
+
+| piece                                | format | bytes  |
+| ------------------------------------ | ------ | ------ |
+| weights used in forward and backward | BF16   | 2      |
+| gradients                            | BF16   | 2      |
+| master copy of the weights           | FP32   | 4      |
+| Adam momentum                        | FP32   | 4      |
+| Adam variance                        | FP32   | 4      |
+| **total**                            |        | **16** |
+
+The last three, the **optimizer state**, are 12 of the 16 bytes. For the 70B model that is $16 \times 70.6 \times 10^9 \approx 1{,}130$ GB, the memory of fourteen H100s, before a single activation.
+
+## Three stages of sharding
+
+ZeRO shards the pieces one at a time across the $N$ data-parallel GPUs:
+
+- **ZeRO-1** shards the optimizer state. Each GPU updates only its $1/N$ of the parameters.
+- **ZeRO-2** also shards the gradients. Each GPU keeps only the gradients of the parameters it updates.
+- **ZeRO-3** also shards the weights. A layer's full weights exist on a GPU only while that layer is computing. FSDP is the same idea in PyTorch.
+
+For the 70B model on $N = 64$:
+
+|               | formula            | per GPU  |
+| ------------- | ------------------ | -------- |
+| plain DP      | $16\Psi$           | 1,130 GB |
+| ZeRO-1        | $4\Psi + 12\Psi/N$ | 296 GB   |
+| ZeRO-2        | $2\Psi + 14\Psi/N$ | 157 GB   |
+| ZeRO-3 / FSDP | $16\Psi/N$         | 17.6 GB  |
+
+Only ZeRO-3 fits on an 80 GB GPU, and it leaves 60 GB for activations.
+
+<ZeroViz />
+
+<Callout type="try">
+  1. With the 70B model, slide $N$ from 1 to 1,024. ZeRO-1 and 2 flatten out at $4\Psi$ and $2\Psi$: they can never go below the unsharded weights. 2. Find the
+  smallest $N$ at which ZeRO-3 fits under the rose line for 70B. ($16 \times 70.6 / 80 \approx 14$, so 16.) 3. Switch to 8B. At $N = 8$, ZeRO-1 needs 44 GB and
+  already fits, with room for activations. Sharding more than you need only adds communication.
+</Callout>
+
+## One FSDP layer, step by step
+
+Under ZeRO-3, each GPU holds a shard of every layer's weights. For each layer, in order:
+
+1. **All-gather** the layer's weights so every GPU has the full layer.
+2. **Compute** the forward pass for this GPU's slice of the batch.
+3. **Free** the gathered weights, keeping only the local shard.
+4. In the backward pass, **all-gather** the weights again, compute gradients, then **reduce-scatter** the gradients so each GPU ends up with the summed gradient for just its own shard.
+5. Each GPU runs the optimizer on its own shard.
+
+Frameworks prefetch: while layer $\ell$ computes, the all-gather for layer $\ell+1$ is already running, so on a good network the gathers hide behind compute.
+
+## The communication bill
+
+Recall that an all-reduce is a reduce-scatter plus an all-gather, each moving $\frac{N-1}{N}$ of the buffer. Measure in units of the BF16 model size, $2\Psi$:
+
+- **Plain DP**: one all-reduce of the gradients = 2 units.
+- **ZeRO-1 and 2**: reduce-scatter the gradients (1 unit), each GPU updates its shard, all-gather the updated weights (1 unit) = 2 units. Same as DP: free memory savings.
+- **ZeRO-3**: all-gather in forward (1), all-gather in backward (1), reduce-scatter gradients (1) = 3 units, **1.5×** plain DP.
+
+<Callout type="plain">
+  Instead of every GPU keeping a full copy of everything, each keeps one slice and borrows the rest from its neighbours for the moment it needs them.
+</Callout>
+
+<Callout type="warn">
+  Sharding model state does nothing for activations, which grow with batch size and sequence length and are not divided by $N$. A run can fit its weights
+  comfortably under FSDP and still run out of memory on activations. The fixes are [activation checkpointing](#/learn/napkin-math/counting-memory), smaller
+  micro-batches, or splitting the computation itself with tensor or sequence parallelism.
+</Callout>
+
+<Callout type="interview">
+  "How much memory does it take to train a 7B model, and how would you fit it on 8 × 80 GB?" Strong answer: 16 bytes per parameter is 112 GB of state; plain DP
+  does not fit on one GPU; ZeRO-1 gives $28 + 84/8 = 38.5$ GB, ZeRO-3 gives 14 GB per GPU; then add activations, which depend on sequence length and
+  micro-batch, and mention checkpointing. Close with the communication trade-off: ZeRO-3 is 1.5× DP traffic, fine inside a node, worth checking across nodes.
+</Callout>
+
+<Callout type="prod">
+  PyTorch's FSDP2 (`fully_shard`) shards each parameter as a distributed tensor. It replaces the first version of FSDP, which is deprecated. DeepSpeed ZeRO and
+  Megatron's distributed optimizer (effectively ZeRO-1) are the other common choices. On large clusters, **hybrid sharding** (HSDP) shards inside a node and
+  replicates across nodes, so the 1.5× traffic stays on NVLink and only a DP all-reduce crosses InfiniBand.
+</Callout>
+
+## Check yourself
+
+<Question>
+A 13B model is trained with ZeRO-2 on 16 GPUs. How much model state does each GPU hold?
+
+<Answer>
+$2\Psi + 14\Psi/N = 26 + 14 \times 13 / 16 = 26 + 11.4 \approx 37$ GB.
+</Answer>
+</Question>
+
+<Question>
+Why does ZeRO-1 not need any more communication than plain data parallelism?
+
+<Answer>
+Plain DP does an all-reduce, which is a reduce-scatter plus an all-gather. ZeRO-1 does the same two halves, just split around the optimizer step: reduce-scatter the gradients, update the local shard, all-gather the new weights. Same bytes, different order.
+</Answer>
+</Question>
+
+<Question>
+On 64 GPUs, ZeRO-3 leaves each GPU 17.6 GB of model state for the 70B model. During the forward pass of one layer, how much extra memory does the all-gather need?
+
+<Answer>
+One full layer of BF16 weights. With about 856M parameters per layer (70.6B over 80 layers, plus embeddings elsewhere), that is roughly 1.7 GB, plus a second buffer if the next layer is being prefetched. Small next to 80 GB, which is why sharding per layer works.
+</Answer>
+</Question>
+
+<Question>
+When would you pick ZeRO-1 over ZeRO-3?
+
+<Answer>
+When ZeRO-1 already fits, for example an 8B model on 8 GPUs at 44 GB. ZeRO-3 would save memory you do not need and add 50% more communication. It is also common alongside tensor and pipeline parallelism, which already divide the weights.
+</Answer>
+</Question>

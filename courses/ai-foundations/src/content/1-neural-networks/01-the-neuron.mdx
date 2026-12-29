@@ -1,0 +1,117 @@
+import { NeuronViz } from '../../viz/NeuronViz'
+
+export const meta = {
+  title: 'The neuron',
+  summary: 'A dot product, a shift and a squash. Every unit in a neural network is this one small formula.',
+  goals: [
+    'Write a neuron as a = σ(w·x + b) and say what every symbol means',
+    'Compute a neuron’s output by hand for a small input',
+    'Explain why the decision boundary is a line at a right angle to w',
+    'Say what the bias b does to the picture',
+  ],
+  notation: [
+    ['\\mathbf{x} \\in \\mathbb{R}^n', 'x is in R n', 'The input: a list of n numbers'],
+    ['\\mathbf{w} \\in \\mathbb{R}^n', 'w, the weights', 'One weight per input; the direction the neuron listens to'],
+    ['b', 'b, the bias', 'A single number that moves the firing threshold'],
+    ['z = \\mathbf{w}\\cdot\\mathbf{x} + b', 'z equals w dot x plus b', 'The pre-activation: the score before squashing'],
+    ['\\mathbf{w}^\\top\\mathbf{x}', 'w transpose x', 'Another way to write the dot product w·x'],
+    ['\\sigma(z) = \\frac{1}{1+e^{-z}}', 'sigma of z, the sigmoid', 'Squashes any number into the range 0 to 1'],
+    ['a', 'a, the activation', 'The neuron’s output'],
+  ],
+}
+
+Every neural network, whether it classifies images, plays a game or writes text, is built from one small unit: the **neuron**. If you understand a single neuron, you understand the brick everything else is made of. The idea goes back to [McCulloch and Pitts (1943)](https://doi.org/10.1007/BF02478259), and [Rosenblatt (1958)](https://doi.org/10.1037/h0042519) gave it weights that are learned.
+
+## The idea in plain words
+
+A neuron is a tiny **detector**. It looks at its input and asks one question: "how much does this input look like the pattern I care about?" It answers with a number between 0 ("not at all") and 1 ("very much").
+
+It does this in three steps:
+
+1. **Weigh.** Score the input against a stored pattern, the **weights** $\mathbf{w}$. This score is a [dot product](/courses/interpretability/#/learn/linear-algebra/dot-product): large when the input points the same way as $\mathbf{w}$.
+2. **Shift.** Add a number $b$, the **bias**. It decides how high the score must be before the neuron counts it as a yes.
+3. **Squash.** Push the result through an **activation function** that turns any number into a clean 0-to-1 answer.
+
+## The formula
+
+<Breakdown
+  tex="a = \sigma(\underbrace{\mathbf{w}\cdot\mathbf{x} + b}_{z})"
+  parts={[
+    ['\\mathbf{x}', 'the input, a list of n numbers (for example two pixel brightnesses)'],
+    ['\\mathbf{w}', 'the weights: one number per input, learned during training'],
+    ['\\mathbf{w}\\cdot\\mathbf{x}', 'the dot product w₁x₁ + w₂x₂ + … : how much x points along w'],
+    ['b', 'the bias: one number added to the score'],
+    ['z', 'the pre-activation: the score before squashing'],
+    ['\\sigma', 'the sigmoid, which squashes z into the range 0 to 1'],
+    ['a', 'the activation: the neuron’s final answer'],
+  ]}
+/>
+
+The sigmoid is $\sigma(z) = \frac{1}{1+e^{-z}}$. You do not need to memorize it. Remember its shape: very negative $z$ gives almost 0, $z = 0$ gives exactly 0.5, and very positive $z$ gives almost 1.
+
+## A worked example
+
+Take two inputs, $\mathbf{x} = (2, 1)$, weights $\mathbf{w} = (1, -1)$ and bias $b = 0.5$.
+
+1. Weigh: $\mathbf{w}\cdot\mathbf{x} = 1\cdot 2 + (-1)\cdot 1 = 2 - 1 = 1$.
+2. Shift: $z = 1 + 0.5 = 1.5$.
+3. Squash: $a = \sigma(1.5) = \frac{1}{1 + e^{-1.5}} \approx \frac{1}{1 + 0.22} \approx 0.82$.
+
+The neuron says "yes, fairly strongly".
+
+## See it
+
+Each point in the square below is a possible input $\mathbf{x} = (x_1, x_2)$. Its color is the neuron's answer $a$ for that input.
+
+<NeuronViz />
+
+<Callout type="try">
+1. Drag the orange input $\mathbf{x}$ across the dashed line. Watch $a$ go from below 0.5 to above 0.5.
+2. Rotate the blue weight vector $\mathbf{w}$. The dashed line rotates with it and always stays at a right angle to $\mathbf{w}$.
+3. Make $\mathbf{w}$ longer. The fade from white to blue gets sharper: the neuron becomes more decisive.
+4. Move the bias slider $b$. The line slides along $\mathbf{w}$ without turning.
+</Callout>
+
+## Why the boundary is a straight line
+
+The neuron is exactly undecided ($a = 0.5$) when $z = 0$, that is, when $\mathbf{w}\cdot\mathbf{x} + b = 0$. This set of points is the **decision boundary**.
+
+Moving the input *sideways*, at a right angle to $\mathbf{w}$, does not change $\mathbf{w}\cdot\mathbf{x}$ at all. So every point on a line at a right angle to $\mathbf{w}$ gets the same score. The boundary is one of those lines. In more than two dimensions the same argument gives a flat sheet called a **hyperplane**.
+
+- Rotating $\mathbf{w}$ rotates the boundary.
+- A longer $\mathbf{w}$ makes the transition sharper, because the same step changes $z$ more.
+- The bias $b$ slides the boundary along $\mathbf{w}$.
+
+<Callout type="plain">
+A neuron is a direction detector. It fires for inputs that point along its weight vector $\mathbf{w}$ and stays quiet for inputs that point away. The bias decides how much agreement it takes to fire.
+</Callout>
+
+## How papers write it
+
+Papers rarely spell out the sum. You will see $\mathbf{w}^\top\mathbf{x} + b$, which is the same dot product written as a row times a column. With many neurons at once you will see $W\mathbf{x} + \mathbf{b}$, which is the topic of the [MLP lesson](#/learn/neural-networks/mlps).
+
+## Check yourself
+
+<Question>
+Compute $z$ and say whether $a$ is above or below 0.5: $\mathbf{w} = (2, 3)$, $\mathbf{x} = (1, -1)$, $b = 0$.
+
+<Answer>
+$z = 2\cdot 1 + 3\cdot(-1) + 0 = 2 - 3 = -1$. Because $z$ is negative, $a = \sigma(-1) \approx 0.27$, below 0.5. The neuron leans towards "no".
+</Answer>
+</Question>
+
+<Question>
+With $\mathbf{w} = (2, 0)$ and $b = -2$, where is the decision boundary?
+
+<Answer>
+Set $z = 0$: $2x_1 + 0\cdot x_2 - 2 = 0$, so $x_1 = 1$. The boundary is the vertical line $x_1 = 1$. It is at a right angle to $\mathbf{w}$, which points along the $x_1$ axis.
+</Answer>
+</Question>
+
+<Question>
+You double both $\mathbf{w}$ and $b$. Does the boundary move?
+
+<Answer>
+No. The boundary is where $\mathbf{w}\cdot\mathbf{x} + b = 0$. Doubling both sides gives $2(\mathbf{w}\cdot\mathbf{x} + b) = 0$, which has exactly the same solutions. The transition across it does become twice as steep.
+</Answer>
+</Question>

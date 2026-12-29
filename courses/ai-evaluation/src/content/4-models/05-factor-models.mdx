@@ -1,0 +1,143 @@
+import { FactorViz } from '../../viz/models/FactorViz'
+
+export const meta = {
+  title: 'Factor models',
+  summary: 'One number per model fails when a test needs several skills. Factor models give each model a short list of abilities instead.',
+  goals: [
+    'Recognize when a single ability is not enough',
+    'Compute a chance with two abilities',
+    'Decide how many factors to keep with parallel analysis',
+    'Explain why factors do not come with names',
+  ],
+  terms: [
+    [
+      'Factor',
+      'A hidden skill that explains why some questions are solved together.',
+      'Math skill explains success on eight math questions',
+    ],
+    ['Loading', 'How much a question depends on a factor.', '1.5 on math and 0.2 on language'],
+    ['Eigenvalue', 'Here, the strength of a factor in the data.', '3.98 is strong when noise reaches only 1.51'],
+    [
+      'Parallel analysis',
+      'Keep a factor only if it is stronger than the same factor in random data.',
+      'Keep factor 2 at 1.49 when noise reaches 1.36',
+    ],
+  ],
+}
+
+One model is great at math and poor at writing. Another is the reverse. Both score 42%. Any model with a single ability has to call them equal.
+
+## The idea in plain words
+
+A decathlon gives each athlete one total. It hides that one athlete is a runner and the other a thrower. To describe them well you need at least two numbers.
+
+You do not have to decide in advance what those numbers are. Look at the results. Athletes who do well at 100 meters also do well at 400 meters. Events that go together point to a shared skill. That hidden skill is a **factor**. [Spearman (1904)](https://doi.org/10.2307/1412107) started this line of work with school grades.
+
+A factor model does this for questions. It finds groups of questions that models tend to solve together. It gives each model one ability per group. For right and wrong answers this is also called [multidimensional item response theory](https://doi.org/10.1007/978-0-387-89976-3).
+
+## The formula
+
+<Breakdown
+  tex="P(Y_{ij} = 1) = \sigma\big(U_i^\top V_j + Z_j\big)"
+  parts={[
+    ['U_i', 'the abilities of model i, one number per factor'],
+    ['V_j', 'the loadings of question j, which say how much it needs each factor'],
+    ['U_i^\\top V_j', 'multiply each ability by its loading and add the results'],
+    ['Z_j', 'how easy question j is, where higher means easier'],
+  ]}
+/>
+
+The middle part is a [dot product](/courses/interpretability/#/learn/linear-algebra/dot-product). With one factor and every loading equal to 1, this is the Rasch model again. The only change is that $Z_j$ measures how easy a question is, so it equals minus the difficulty.
+
+<Callout type="example">
+
+These numbers are invented. The first factor is math and the second is language. Both questions have $Z = -0.5$.
+
+|         | Math ability | Language ability |
+| ------- | ------------ | ---------------- |
+| Model A | 1            | −1               |
+| Model B | −1           | 1                |
+
+The math question has loadings 1.5 and 0.2.
+
+- Model A gets $1.5 \times 1 + 0.2 \times (-1) - 0.5 = 0.8$, which is a chance of 69%.
+- Model B gets $1.5 \times (-1) + 0.2 \times 1 - 0.5 = -1.8$, which is a chance of 14%.
+
+The language question has loadings 0.2 and 1.5, so the chances swap. On a test with one question of each kind, both models expect 42%. The average is the same and the models are opposites.
+
+</Callout>
+
+## How many factors?
+
+More factors always fit the data you have a little better. Even pure noise contains groups of questions that happen to go together. So you need a rule for when to stop.
+
+**Parallel analysis** ([Horn, 1965](https://doi.org/10.1007/BF02289447)) compares your data with noise. Make a random table of the same size. Measure how strong its factors are. Keep a factor from your data only if it is stronger than the matching factor from noise.
+
+The strength of a factor is called its **eigenvalue**. The lesson on [PCA](/courses/interpretability/#/learn/linear-algebra/pca) shows where it comes from.
+
+## See it
+
+<FactorViz />
+
+<Callout type="try">
+
+1. Start at correlation 0. Math and language are unrelated skills. Factors 1 and 2 have strengths 3.98 and 3.35. Both are far above noise, so keep two.
+2. Raise the correlation to 0.8. Models that are good at math are now mostly good at language. Factor 2 drops to 1.49, just above the noise level of 1.36.
+3. Raise it to 0.9. Factor 2 is 1.19 and falls below noise. One factor is enough for this data.
+4. Go to 1.0. The two skills are now the same, and factor 1 reaches 6.44.
+
+</Callout>
+
+[An older rule](https://doi.org/10.1177/001316446002000116) keeps every factor with an eigenvalue above 1. In step 3 that rule would keep factor 2, although noise alone does better. Parallel analysis is [more reliable](https://doi.org/10.1037/0033-2909.99.3.432).
+
+Step 3 also shows a limit. The two skills were still slightly different. The data were too few to show it. One factor in your analysis does not prove that only one skill exists.
+
+## What you get and what you do not
+
+A factor model gives you a profile per model and shows which questions belong together. It also shows when one overall score hides important differences.
+
+It does **not** name the factors. The software returns "factor 1" and "factor 2". You read the questions with high loadings and choose a name. That is your interpretation, and it needs its own evidence.
+
+The factors can also be **rotated**. Imagine a map without a north arrow. You can turn it, and all distances stay right. In the same way you can turn the factors and get exactly the same predictions with different loadings. So never read a single loading as a fact about the world.
+
+[Read chapter 7 of the textbook](https://aimsbook.org/src/chap7.html)
+
+<Callout type="warn">
+
+**Naming a factor after what you hoped to find.** High loadings on logic puzzles do not make a factor "reasoning". Those questions may also share a length, a format or a source. Check whether the factor predicts results on other reasoning tests. See [types of validity](#/learn/validity/types-of-validity).
+
+</Callout>
+
+<Callout type="research">
+
+**Check for one factor before you publish one number.** Run parallel analysis on your response matrix and publish the plot next to your score. Two clear factors tell the reader that one number mixes two skills, so give both numbers.
+
+You need many models for this. The figure uses 300. With only a few models the noise level is high, and real factors are easy to miss.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+When is a single ability per model not enough?
+
+<Answer>
+When the questions need different skills and models differ in which skills they have. Two models can then have the same average and very different profiles.
+</Answer>
+</Question>
+
+<Question>
+Your second factor has an eigenvalue of 1.2. Random data of the same size gives 1.3. Do you keep it?
+
+<Answer>
+No. Noise alone produces a stronger second factor, so yours is no evidence of a second skill.
+</Answer>
+</Question>
+
+<Question>
+Two teams fit the same data and report different loadings, but their predictions are identical. Did one make a mistake?
+
+<Answer>
+Not necessarily. Factors can be rotated without changing any prediction. The teams may have chosen different rotations.
+</Answer>
+</Question>

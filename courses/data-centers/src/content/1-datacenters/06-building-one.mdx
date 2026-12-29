@@ -1,0 +1,157 @@
+import { SiteViz } from '../../viz/datacenters/SiteViz'
+import { WaitViz } from '../../viz/datacenters/WaitViz'
+
+export const meta = {
+  title: 'Building one',
+  summary: 'Where do you put a data center? For AI the first question is where you can get enough power soon. See what else counts, how long everything takes and what it costs.',
+  goals: [
+    'List what decides the place of a data center, with power first',
+    'Explain why chips move faster than buildings and power lines',
+    'Estimate what a site costs per gigawatt, with and without the chips',
+    'Explain why training can be far from people and some other work cannot',
+  ],
+  terms: [
+    ['Time to power', 'How long until a site can get all the electricity it needs.', 'Four years in a busy region'],
+    ['Interconnection queue', 'The line of projects that wait for a connection to the grid.', 'Hundreds of projects in line at one grid company'],
+    ['Training', 'Letting a model learn from data.', 'Weeks of work for a large model'],
+    ['Inference', 'Using a trained model to answer a question.', 'Every answer of a chatbot'],
+    ['Latency', 'The delay between a question and the start of the answer.', '30 ms for 3,000 km there and back'],
+    ['Capital cost', 'Money that is paid once, to build and fill the site.', 'The building and the chips'],
+    ['Depreciation', 'Spreading the price of a thing over the years it is used.', 'Chips of $35 billion over 5 years cost $7 billion a year'],
+  ],
+}
+
+You have the money, the chips and a good design. Now pick a place on the map. Would you choose the edge of a big city, a windy plain, a cold valley with a dam, or a sunny desert?
+
+## The idea in plain words
+
+Long ago, factories stood beside rivers. The river turned the wheel, so everything else came second. Data centers for AI choose their place in the same way. Their river is electricity.
+
+It used to be different. A company looked for land near its customers and near good fiber, the glass cables of the internet. Then it asked for a grid connection and built. A large AI site needs as much power as a city, and few places have that to spare. So the first question is now how soon a place can deliver it. That is called **time to power**.
+
+## What makes a good place
+
+1. **Power, and how soon.** In busy regions a new site must wait for years in the **interconnection queue**, the line of projects that want a grid connection. Some builders skip part of the wait and make their own power with gas turbines. See [the grid](#/learn/resources/the-grid).
+2. **Cheap power.** The site buys electricity for as long as it stands.
+3. **Clean power.** This matters to companies that promised to cut their emissions. See [carbon](#/learn/resources/carbon).
+4. **Water.** Some cooling needs a lot of it, and many towns set limits. See [water](#/learn/resources/water).
+5. **Climate.** Cool air makes cooling cheap. With warm-water cooling this matters less.
+6. **Distance to users.** Very important for some work, and not at all for other work.
+7. **Land, permits and neighbors.** Noise, water and electricity prices can turn a town against a project. See [neighbors and permits](#/learn/building/neighbors-and-permits).
+
+## Far away or close by?
+
+AI does two kinds of work. **Training** lets a model learn, as you saw in the last lesson. It hardly talks to the outside world. It can happen anywhere, as long as all the chips are in one place.
+
+**Inference** means using the finished model to answer people. Now distance adds a delay, called **latency**. Light in fiber covers about 200 km in a thousandth of a second, or one millisecond (ms). A site at 3,000 km adds about 15 ms on the way there and 15 ms on the way back.
+
+Is 30 ms bad? A chatbot takes seconds to write an answer, so nobody notices. In a live voice call with many quick turns, it adds up. That kind of work pays for a place near a city, where power is hardest to get.
+
+<SiteViz />
+
+<Callout type="try">
+
+1. Start with training. The plains with their own gas power win, just ahead of the Nordic site. They get power soonest.
+2. Raise clean power to 5. Now the Nordic site with hydropower wins.
+3. Switch to inference. The city hub wins narrowly, because it is close to users. Its long wait for power counts less here.
+4. Set time to power to 0. Ask yourself if a builder in 2026 could afford to do that.
+
+</Callout>
+
+## Chips are fast, power lines are slow
+
+A new generation of GPUs comes out about every year. A building takes one to two years. A large grid connection takes much longer.
+
+<WaitViz />
+
+<Callout type="try">
+
+1. Set 2 years. The building is ready, and two new GPU generations have come out. The big grid connection cannot be there yet.
+2. Set 5 years. The transformers have surely arrived. The grid connection might still take two more years.
+3. Set 10 years. Everything is ready, and the chips you planned for are ten generations old.
+
+</Callout>
+
+| thing | typical time |
+| --- | --- |
+| new GPU generation | about 1 year |
+| building | 1 to 2 years |
+| large transformers, switchgear and gas turbines | 1 to 5 years, in the building wave of 2024 to 2026 |
+| large grid connection | 3 to 7 years in busy regions, up to 10 in the Netherlands |
+| new high-voltage power line | 4 to 8 years in richer countries |
+
+The waits for the grid and for power lines come from [the International Energy Agency](https://iea.blob.core.windows.net/assets/de9dea13-b07d-42c5-a398-d1b3ae17d866/EnergyandAI.pdf), in 2025.
+
+So a design made today must fit racks that do not exist yet. That is why many new halls have room for water pipes and very heavy racks from the start. [From idea to opening](#/learn/building/from-idea-to-opening) walks through a whole project.
+
+## What it costs
+
+Two numbers are worth remembering. Both are rough, and both are rising.
+
+- **The building alone**, with land, power and cooling but without computers, costs about \$10 to 20 billion per GW. [A 2026 guide](https://www.credaily.com/briefs/data-center-construction-costs-jump-21-since-2024/) found \$8.9 to 23.3 million per MW in the US and Canada, and [\$17.6 million on average](https://www.cushmanwakefield.com/en/united-states/insights/data-center-development-cost-guide) for the most modern sites.
+- **Everything together** costs about \$38 to 60 billion per GW. The low number is from [the research group Epoch AI](https://epoch.ai/data-insights/ai-datacenter-cost-breakdown) in 2026. The high one is from [NVIDIA](https://s201.q4cdn.com/141608511/files/doc_financials/2026/q2/NVDA-Q2-2026-Earnings-Call-27-August-2025-5_00-PM-ET.pdf) in 2025. The computers and their network are about 60 to 70% of that.
+
+This is the **capital cost**, money that is paid once. To compare it with a yearly bill, you spread the price over the years the thing is used. That is called **depreciation**.
+
+<Callout type="example">
+
+A campus of 1 GW costs \$50 billion. Say 70% of that is computers that last 5 years.
+
+- **Computers.** 0.7 × \$50 billion = \$35 billion. Spread over 5 years, that is **\$7 billion a year**.
+- **Electricity.** 1 GW × 8,760 hours = 8.76 TWh. At \$0.08 per kWh, that is about **\$0.7 billion a year**.
+
+The computers cost ten times more than the electricity. Still, it is electricity that decides how soon you can start. [Capital and the GPU-hour](#/learn/resources/capital-and-the-gpu-hour) goes further.
+
+</Callout>
+
+<Callout type="warn">
+
+**Choosing the place with the cheapest electricity.** Chips lose value every month, also when they stand still. A site that opens two years later can cost far more than cheap electricity ever saves. This is why builders pay extra for power they can get soon.
+
+</Callout>
+
+<Callout type="field">
+
+From 2024 to 2026 the largest AI sites moved to places with power to spare. Many mix grid power with their own gas turbines, batteries and long contracts for nuclear, wind or solar power. Several sites of a gigawatt are being built in the US, and others are planned in the Middle East and the Nordic countries. Protests over water, noise and electricity bills have grown along with them.
+
+</Callout>
+
+<Callout type="plain">
+
+AI data centers go where a lot of power can be had soon. Training can happen almost anywhere, and quick conversations need a site near people. The chips are most of the cost, but power and permits decide the date.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+One site can have power in 18 months. Another has cheaper electricity but takes 4 years. Why might a company pay more for the first?
+
+<Answer>
+New chips come out every year and old ones lose value fast. Two and a half years of waiting costs far more than the cheaper electricity saves, because electricity is a small part of the total cost.
+</Answer>
+</Question>
+
+<Question>
+A data center is 2,000 km from its users. How much delay does the distance add, and does it matter for a chatbot?
+
+<Answer>
+2,000 / 200 = 10 ms each way, so about 20 ms there and back. A chatbot takes seconds to answer, so it does not matter. For a live voice call it starts to matter.
+</Answer>
+</Question>
+
+<Question>
+A site costs \$45 billion per GW. Two thirds of that is computers that last 5 years. Electricity costs \$0.07 per kWh. Compare the yearly cost of the computers with the yearly electricity bill.
+
+<Answer>
+The computers cost \$30 billion, or \$6 billion a year. Electricity costs 8.76 TWh × \$0.07 ≈ \$0.6 billion a year. The computers cost about ten times more.
+</Answer>
+</Question>
+
+<Question>
+Why do new halls get water pipes for racks that nobody can buy yet?
+
+<Answer>
+The building takes one to two years and stands for much longer, while a new kind of chip comes out every year. The hall must fit racks that are one or two generations ahead.
+</Answer>
+</Question>

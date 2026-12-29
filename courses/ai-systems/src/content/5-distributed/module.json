@@ -1,0 +1,4 @@
+{
+  "title": "Distributed training",
+  "blurb": "Splitting data, weights and layers across many GPUs, and what each split costs in communication."
+}

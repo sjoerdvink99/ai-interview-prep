@@ -1,0 +1,117 @@
+import { PumpingViz } from '../../viz/PumpingViz'
+
+export const meta = {
+  title: 'Limits: the pumping lemma',
+  summary: 'Finite memory has limits. The pumping lemma shows that no DFA can count, so aⁿbⁿ is not regular.',
+  plain: 'A machine with only a few states is like someone counting on the fingers of one hand: past a certain number, they lose track. If such a machine reads a long enough string, it must pass through the same state twice, and the part in between can be repeated or removed without the machine noticing. That is why no finite automaton can check “as many b’s as a’s”: repeating a chunk of a’s changes the count, but the machine cannot tell.',
+  goals: [
+    'State the pumping lemma with its quantifiers in the right order',
+    'Explain the proof idea: a long enough path must revisit a state',
+    'Use the lemma to prove that {aⁿbⁿ} is not regular',
+    'Explain why the lemma can prove non-regularity but never regularity',
+  ],
+  notation: [
+    ['\\forall', 'for all', 'Universal quantifier'],
+    ['\\exists', 'there exists', 'Existential quantifier'],
+    ['s = xyz', 's splits as x y z', 'A decomposition of s into three parts'],
+    ['xy^iz', 'x, y to the i, z', 'Repeat the middle part i times'],
+    ['p', 'the pumping length', 'Number of states of a DFA for L, or more'],
+  ],
+  terms: [
+    ['Quantifier', 'A phrase that says how many things a statement is about: “for all” (every one) or “there exists” (at least one).'],
+    ['Pigeonhole principle', 'If more items are put into fewer boxes, some box gets at least two items.'],
+    ['Pumping', 'Repeating a middle chunk of a string any number of times, or deleting it, to make new strings.'],
+    ['Pumping length', 'A number p, depending on the language, such that every string in it at least this long can be pumped.'],
+    ['Pumping lemma', 'The theorem that in a regular language every long enough string has a short chunk near the start that can be pumped without leaving the language.'],
+    ['Proof by contradiction', 'Proving a claim false by assuming it is true and deriving something impossible.'],
+    ['Necessary condition', 'A property every member of a class must have, which on its own is not enough to guarantee membership.'],
+    ['Non-regular language', 'A language that no finite automaton, and so no regular expression, can describe.'],
+  ],
+}
+
+Everything so far has been regular. Now for the first limit. Can a DFA recognize $L = \{ a^n b^n \mid n \ge 0 \}$, "some a's followed by the same number of b's"?
+
+Intuitively, no. After reading $a^n$, the machine must remember $n$ to check the b's. But $n$ can be any number, while the machine has a fixed, finite number of states. This lesson turns that intuition into a proof.
+
+## The proof idea: pigeonholes
+
+The **pigeonhole principle** says: put more pigeons than holes, and some hole gets two pigeons.
+
+Suppose a DFA has $p$ states and reads a string of length at least $p$. Reading the first $p$ symbols, it visits $p + 1$ states, counting the start. There are only $p$ different states, so **some state repeats** within those first $p$ symbols.
+
+Call the input read before the first visit $x$, the input read between the two visits $y$, and the rest $z$. Then $y$ takes the machine around a loop, from a state back to the same state. A loop can be taken any number of times, or skipped. So $xz$, $xyz$, $xyyz$, $xyyyz$, … all end in the same state. They are all accepted, or all rejected, together.
+
+This is **pumping**: repeating $y$ (pumping up) or deleting it (pumping down) never changes the machine's verdict.
+
+## The lemma
+
+The **pumping lemma** ([Rabin and Scott, 1959](https://doi.org/10.1147/rd.32.0114)) turns that picture into a precise statement. It uses two **quantifiers**: $\forall$ ("for all") and $\exists$ ("there exists"). In words, it says:
+
+*If $L$ is regular, then there is a number $p$ such that every string $s$ in $L$ of length at least $p$ can be split into three parts $x, y, z$, with $xy$ at most $p$ long and $y$ not empty, so that repeating $y$ any number of times keeps the string in $L$.*
+
+In symbols:
+
+$$
+\exists p \ge 1.\ \forall s \in L,\ |s| \ge p.\ \exists x, y, z.\ \big(s = xyz \land |xy| \le p \land |y| \ge 1 \land \forall i \ge 0.\ xy^iz \in L\big)
+$$
+
+Read it left to right, one quantifier at a time: "there is a $p$; for every long string $s$ in $L$; there is a split $x, y, z$; such that the split is short at the front and $y$ is non-empty ($\land$ means "and"), and for every $i$, $x y^i z$ is in $L$". The number $p$ is the **pumping length**; you can take it to be the number of states of a DFA for $L$.
+
+The order of the quantifiers matters, and they alternate. The easiest way to keep them straight is to read the lemma as a **game** against an adversary who wants $L$ to look regular:
+
+1. The adversary picks $p$.
+2. **You** pick a string $s \in L$ with $|s| \ge p$.
+3. The adversary picks a split $s = xyz$ with $|xy| \le p$ and $|y| \ge 1$.
+4. **You** pick $i$. If $xy^iz \notin L$, you win.
+
+The "there exists" parts ($p$ and the split) are what the lemma promises, so the adversary gets to choose them. The "for all" parts ($s$ and $i$) claim something about every case, so you only need one case that breaks them. If you have a strategy that wins against every possible $p$ and every possible split, then $L$ cannot satisfy the lemma, so $L$ is not regular. This style of argument, assume something and derive an impossibility, is a **proof by contradiction**.
+
+## Playing it on aⁿbⁿ
+
+Your strategy: choose $s = a^p b^p$. Whatever split the adversary picks, $|xy| \le p$ forces $x$ and $y$ to lie inside the first $p$ symbols, which are all a's. So $y = a^k$ for some $k \ge 1$. Now pick $i = 2$. The string $xy^2z$ has $p + k$ a's but still only $p$ b's, so it is not in $L$. You win against every split, so $a^n b^n$ is not regular.
+
+A concrete round with $p = 3$: $s = aaabbb$. Say the adversary splits it as $x = a$, $y = a$, $z = abbb$. Then $xy^2z = aaaabbb$, with four a's and three b's, which is not in $L$. Choosing $i = 0$ works too: $xz = aabbb$.
+
+In the figure, you play the adversary. Move the sliders for $|x|$ and $|y|$ to try every split you can think of, and change $i$ to pump. For $a^n b^n$, check that some $i$ always breaks membership. Then switch to $a^*b^*$, which *is* regular, and try to find a split and an $i$ that break it.
+
+<PumpingViz />
+
+You should have found that for $a^*b^*$ nothing breaks: pumping a block of a's still gives some a's followed by some b's. For $a^n b^n$, the counts under the tape always come apart as soon as $i \neq 1$.
+
+<Callout type="warn">
+The lemma is a *necessary* condition only: every regular language passes it, but passing it proves nothing. Some non-regular languages can also be pumped, so they pass the test while still not being regular. To prove a language *is* regular, build a DFA, NFA or regular expression for it.
+</Callout>
+
+## What we learn
+
+Regular languages cannot do unbounded counting or matching: not balanced parentheses, not nested structure, not "the same number of x's and y's". Yet nesting is everywhere: expressions inside expressions, blocks inside blocks, JSON inside JSON. For that we need grammars, the topic of module 2. Lesson 2.8 places regular languages as the bottom level of a whole hierarchy of language classes.
+
+<Callout type="lens">
+"Can this formalism express X?" is a design question, not only a theoretical one. If the representation you give users, or the output format you require of a model, is regular (say, a flat list of fields, or a regex-checked string), then structure of unbounded depth cannot be expressed or checked: filters inside filters inside filters, such as `A and (B or (C and D))`, need balanced parentheses, which this lesson just showed are beyond any finite automaton. Knowing where your formalism sits in the hierarchy tells you in advance which intents it can carry at all.
+</Callout>
+
+## Check yourself
+
+<Question>
+In the pumping game, who chooses the split $s = xyz$, and who chooses $i$?
+
+<Answer>
+The adversary chooses the split, subject to $|xy| \le p$ and $|y| \ge 1$. You choose $i$. That is why a proof must work for *every* split: you do not control it.
+</Answer>
+</Question>
+
+<Question>
+Why must the split satisfy $|xy| \le p$, and how does that help the proof for $a^n b^n$?
+
+<Answer>
+The repeated state occurs within the first $p$ symbols, by the pigeonhole argument, so the loop $y$ lies in the first $p$ symbols. For $a^p b^p$ those are all a's, which pins down $y$: $y = a^k$ with $k \ge 1$. Without that condition, the adversary could put $y$ across the boundary, for example $y = ab$, and you would need a different argument.
+</Answer>
+</Question>
+
+<Question>
+Is $\{ w \in \{a,b\}^* \mid w \text{ has equally many a's and b's} \}$ regular?
+
+<Answer>
+No. Call it $E$. Intersect it with the regular language $a^*b^*$: the strings with equally many a's and b's in which all a's come first are exactly $a^nb^n$. Regular languages are *closed under intersection*: intersecting two regular languages always gives a regular language (run the two DFAs side by side and accept when both do). So if $E$ were regular, $a^nb^n$ would be too, which we just showed is false. (You can also pump $E$ directly with $s = a^p b^p$.)
+</Answer>
+</Question>

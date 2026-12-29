@@ -1,0 +1,133 @@
+import { MatrixViz } from '../../viz/MatrixViz'
+
+export const meta = {
+  title: 'Eigenvectors and eigenvalues',
+  summary: 'Most vectors get knocked off their line by a matrix. Eigenvectors are the special directions that only get stretched.',
+  goals: [
+    'State the eigenvector equation Av = λv in words',
+    'Find eigenvectors visually as directions that stay on their own line',
+    'Interpret the eigenvalue λ as a stretch factor (negative means flipped)',
+    'Explain why symmetric matrices have perpendicular eigenvectors',
+  ],
+  notation: [
+    ['A\\mathbf{v} = \\lambda\\mathbf{v}', 'A v equals lambda v', 'v is an eigenvector of A, with eigenvalue λ'],
+    ['\\lambda', 'lambda', 'An eigenvalue: how much the eigenvector is stretched'],
+    ['\\det(A - \\lambda I) = 0', 'the characteristic equation', 'The equation whose solutions are the eigenvalues'],
+    ['\\operatorname{tr} A', 'the trace of A', 'Sum of the diagonal entries; equals the sum of the eigenvalues'],
+    ['A = Q\\Lambda Q^\\top', 'the eigendecomposition of A', 'A symmetric matrix as: turn, stretch along the axes, turn back'],
+    ['\\Lambda = \\operatorname{diag}(\\lambda_1, \\dots, \\lambda_n)', 'capital lambda', 'Diagonal matrix with the eigenvalues on its diagonal'],
+  ],
+}
+
+A matrix can look like an unreadable grid of numbers. Eigenvectors reveal its hidden structure: the few directions along which the matrix does something simple. They are also the key to [PCA](#/learn/linear-algebra/pca), the first tool researchers reach for when looking for structure in activations.
+
+## The idea: directions that stay on their line
+
+Apply a [matrix](#/learn/linear-algebra/matrices-as-maps) to a vector and the vector usually turns to point somewhere new. But a few special directions do not turn. The matrix only stretches them, shrinks them, or flips them around, and they stay on the same line through the origin.
+
+Those special vectors are **eigenvectors**. "Eigen" is German for "own": the vector stays on its own line.
+
+<Callout type="plain">
+Most arrows get knocked sideways by the matrix. An eigenvector is an arrow that only gets longer or shorter. The eigenvalue says by how much.
+</Callout>
+
+<MatrixViz show="eigen" />
+
+<Callout type="try">
+1. Drag the tip of $\mathbf{x}$ in a slow circle. The violet $A\mathbf{x}$ usually points in a different direction.
+2. Stop when $\mathbf{x}$ lies on an aqua dashed line. Now $A\mathbf{x}$ turns aqua and points the same way as $\mathbf{x}$: you found an eigenvector.
+3. On the line from bottom-left to top-right, $A\mathbf{x}$ is twice as long as $\mathbf{x}$ ($\lambda_1 = 2$). On the other line it is exactly as long ($\lambda_2 = 1$).
+</Callout>
+
+## The equation
+
+<Breakdown
+  tex="A\mathbf{v} = \lambda\mathbf{v}"
+  parts={[
+    ['A\\mathbf{v}', 'apply the matrix to v'],
+    ['\\lambda', '"lambda": an ordinary number, the eigenvalue'],
+    ['\\lambda\\mathbf{v}', 'v stretched by that number, without turning'],
+  ]}
+/>
+
+Read it as: "applying $A$ to $\mathbf{v}$ does the same thing as multiplying $\mathbf{v}$ by the number $\lambda$."
+
+Worked example: check that $\mathbf{v} = (1, 1)$ is an eigenvector of $A = \begin{bmatrix} 1.5 & 0.5 \\ 0.5 & 1.5 \end{bmatrix}$, the matrix in the figure.
+
+1. Row 1 dotted with $\mathbf{v}$: $1.5 + 0.5 = 2$.
+2. Row 2 dotted with $\mathbf{v}$: $0.5 + 1.5 = 2$.
+3. So $A\mathbf{v} = (2, 2) = 2\,(1, 1)$. It is an eigenvector, with $\lambda = 2$.
+
+## Reading eigenvalues
+
+- $\lambda > 1$: stretched along that direction.
+- $0 < \lambda < 1$: shrunk.
+- $\lambda < 0$: flipped to point the other way.
+- $\lambda = 0$: crushed to zero. That direction is in the [null space](#/learn/linear-algebra/span-basis-rank).
+
+Try the presets. **Rotate**: every arrow turns, so there are no real eigenvectors at all. **Shear**: only one direction ($\hat{\imath}$) survives. **Scale**: the axes themselves are the eigenvectors.
+
+## Finding them with algebra
+
+For small matrices you can solve for the eigenvalues directly:
+
+1. Move everything to one side: $A\mathbf{v} - \lambda\mathbf{v} = \mathbf{0}$, which is $(A - \lambda I)\mathbf{v} = \mathbf{0}$.
+2. A nonzero $\mathbf{v}$ can only be crushed to $\mathbf{0}$ if the matrix $A - \lambda I$ flattens space.
+3. Flattening means its [determinant](#/learn/linear-algebra/determinant-and-inverse) is zero:
+
+$$
+\det(A - \lambda I) = 0
+$$
+
+For a $2\times 2$ matrix this is a quadratic equation in $\lambda$. Two handy checks: the eigenvalues **add up** to the **trace** (the sum of the diagonal entries, $\operatorname{tr} A = a_{11} + a_{22}$) and **multiply** to $\det A$. For the figure's matrix: $2 + 1 = 1.5 + 1.5$ ✓ and $2 \cdot 1 = 1.5^2 - 0.5^2$ ✓.
+
+## Symmetric matrices are special
+
+A matrix is **symmetric** if it equals its own transpose, $A = A^\top$: the entries mirror across the diagonal. Then two nice things happen: the eigenvalues are real numbers, and you can always choose eigenvectors that are **perpendicular** to each other. In the figure, the two aqua lines meet at a right angle.
+
+That lets you rewrite the matrix in three simple steps:
+
+<Breakdown
+  tex="A = Q\Lambda Q^\top"
+  parts={[
+    ['Q^\\top', 'turn the plane so the eigenvectors line up with the axes'],
+    ['\\Lambda', 'stretch each axis by its eigenvalue (a diagonal matrix)'],
+    ['Q', 'turn back'],
+  ]}
+/>
+
+Covariance matrices are always symmetric, which is why [PCA](#/learn/linear-algebra/pca) works so neatly.
+
+<Callout>
+Eigenvectors are the natural axes of a transformation. Along those axes, a complicated matrix becomes simple stretching.
+</Callout>
+
+<Callout type="steer">
+Many interpretability tools are eigenvector problems in disguise. PCA on activations finds the directions of greatest variation, which are often the first candidates for concept directions. Eigenvalues of a component's input-to-output matrix show whether it mostly **copies** what it reads (large positive eigenvalues) or suppresses it ([Elhage et al., 2021](https://transformer-circuits.pub/2021/framework/index.html)).
+</Callout>
+
+## Check yourself
+
+<Question>
+What are the eigenvalues and eigenvectors of $\begin{bmatrix} 3 & 0 \\ 0 & -1 \end{bmatrix}$?
+
+<Answer>
+$\hat{\imath}$ with $\lambda = 3$ (stretched to triple length), and $\hat{\jmath}$ with $\lambda = -1$ (flipped). For a diagonal matrix, the eigenvalues are the diagonal entries and the eigenvectors are the axes.
+</Answer>
+</Question>
+
+<Question>
+Is $(1, -1)$ an eigenvector of $\begin{bmatrix} 1.5 & 0.5 \\ 0.5 & 1.5 \end{bmatrix}$? If so, with which $\lambda$?
+
+<Answer>
+Row 1: $1.5 - 0.5 = 1$. Row 2: $0.5 - 1.5 = -1$. So $A\mathbf{v} = (1, -1) = 1\cdot\mathbf{v}$. Yes, with $\lambda = 1$: this direction is left unchanged.
+</Answer>
+</Question>
+
+<Question>
+A matrix has eigenvalue $0$. What does that tell you about its determinant and inverse?
+
+<Answer>
+Some nonzero vector is sent to $\mathbf{0}$. The determinant is the product of the eigenvalues, so $\det A = 0$, and $A$ has no inverse.
+</Answer>
+</Question>

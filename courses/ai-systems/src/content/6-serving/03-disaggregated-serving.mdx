@@ -1,0 +1,130 @@
+import { DisaggViz } from '../../viz/serving/DisaggViz'
+
+export const meta = {
+  title: 'Disaggregated serving',
+  summary:
+    'Prefill and decode want different things from a GPU. Running them on separate pools removes their interference, at the price of shipping the KV cache across the network.',
+  goals: [
+    'Explain how a long prefill stalls every running decode on the same GPU',
+    'Compute prefill time and KV-transfer time for a given prompt, model and network',
+    'Size the prefill pool from arrival rate and prefill time',
+    'Say when disaggregation pays off and when colocated serving is the better choice',
+  ],
+  notation: [
+    ['P', 'P', 'Prefill time of one prompt'],
+    ['X', 'X', 'Time to transfer one prompt’s KV cache from the prefill GPU to the decode GPU'],
+    ['n_p', 'n p', 'Prompt length in tokens'],
+    [
+      'P \\approx \\frac{2Nn_p}{\\pi \\cdot \\text{MFU}}',
+      'P approximately 2 N n p over pi times MFU',
+      'Prefill time: compute-bound, 2 FLOPs per parameter per prompt token',
+    ],
+    ['X = \\frac{n_p\\, k}{\\beta_{\\text{net}}}', 'X equals n p k over beta net', 'KV transfer time: cache bytes over network bandwidth'],
+    ['\\text{MFU}', 'model FLOPs utilization', 'Fraction of peak FLOP/s a workload actually achieves'],
+  ],
+}
+
+The [prefill and decode](#/learn/inference/prefill-and-decode) phases of a request sit at opposite ends of the roofline. Prefill pushes thousands of prompt tokens through the model at once: it is compute-bound. Decode produces one token per sequence per step: it is memory-bound. A normal engine runs both on the same GPUs, interleaved. **Disaggregated serving** gives each phase its own pool of GPUs and moves the KV cache between them.
+
+## The interference problem
+
+Picture one GPU decoding a batch of 32 chats, a step every 8 ms. A new request arrives with a 4,000-token prompt. Its prefill on an 8B model costs
+
+$$
+P \approx \frac{2 N n_p}{\pi \cdot \text{MFU}} = \frac{2 \times 8\times10^9 \times 4000}{989\times10^{12} \times 0.6} \approx 108 \text{ ms}
+$$
+
+While that runs, all 32 users get no tokens. Their inter-token gap jumps from 8 ms to about 116 ms, a 14× stall, and it happens every time a long prompt arrives. Your TPOT p99 is now set by other people's prompts.
+
+Two fixes exist:
+
+- **Chunked prefill** ([Agrawal et al., 2024](https://arxiv.org/abs/2403.02310)): split the prompt into chunks (say 512 tokens) and mix one chunk into each decode step. Each stall shrinks to about 14 ms, but prefill and decode still share the GPU, and each step does a bit of both.
+- **Disaggregation**: prefill on one set of GPUs, decode on another, and never mix.
+
+## The price: moving the KV cache
+
+After prefill, the decode GPU needs the prompt's KV cache. For the 8B model that is $k = 131{,}072$ bytes per token, so the 4,000-token prompt produces $4000 \times 131{,}072 \approx 524$ MB. Transfer time depends entirely on the link:
+
+| link                      | bandwidth | transfer time $X$ |
+| ------------------------- | --------- | ----------------- |
+| NVLink (same node)        | 450 GB/s  | 1.2 ms            |
+| RDMA over a 400 Gb/s NIC  | 50 GB/s   | 10.5 ms           |
+| TCP over 25 Gb/s Ethernet | ~3 GB/s   | 175 ms            |
+
+Over NVLink or RDMA the transfer is small next to a 108 ms prefill. Over plain TCP it costs more than the prefill itself, and disaggregation makes TTFT worse. This is why disaggregated systems ship with RDMA transfer libraries and why the KV-transfer path is usually the first thing to check when they underperform.
+
+## See it
+
+<DisaggViz />
+
+<Callout type="try">
+  1. In colocated mode with 6 arrivals per second, look at the orange decode lanes: every blue prefill punches a hole in them. Read the worst token gap. 2.
+  Switch to disaggregated. Decode runs uninterrupted at 8 ms per step. TTFT goes up a little, because every request now also waits for its transfer. 3. Choose TCP. Each transfer now takes longer than a
+  prefill, and mean TTFT jumps. 4. Back on RDMA, raise the arrival rate to 10 or more with 4,000-token prompts. The single prefill GPU passes 100% busy,
+  requests queue, and TTFT runs away while colocated still copes. The pools must be sized to the traffic.
+</Callout>
+
+## Sizing the pools
+
+A prefill pool is busy for $\lambda \cdot P$ GPU-seconds every second, where $\lambda$ is the arrival rate. At 6 requests per second and 108 ms each, that is $0.65$: one GPU, 65% busy. At 30 requests per second you need $30 \times 0.108 = 3.24$ GPUs of pure work, so 4 to 5 GPUs to keep the queue short. The decode pool is sized by the [throughput-latency curve](#/learn/serving/throughput-vs-latency): enough GPUs to hold all running sequences at the TPOT SLO. The right ratio depends on the traffic mix. Long prompts with short answers (retrieval, summarization) need more prefill; short prompts with long answers (reasoning, code generation) need more decode. Because the two pools are separate, each can also use its own parallelism and even its own hardware.
+
+## When it pays off
+
+Disaggregation is not automatically better. Recent guidance from the vLLM and NVIDIA Dynamo teams makes the same points:
+
+- **The main win is stable tail latency under load**, especially TPOT p99, not peak throughput.
+- **It needs a fast fabric.** Without RDMA or NVLink, KV transfer can dominate TTFT.
+- **Small models, short prompts, low or bursty traffic** often do better colocated, where chunked prefill already keeps stalls small and no GPU sits idle waiting for its phase.
+
+It shines for large models, long prompts, strict TPOT SLOs and steady high load: exactly the setting of large API providers.
+
+<Callout type="plain">
+  Prefill is a burst of math, decode is a steady trickle limited by memory. Putting them on the same GPU makes the trickle stutter. Separating them stops the
+  stutter but adds a copy of the cache over the network, so it only pays when the network is fast and the load is high.
+</Callout>
+
+<Callout type="interview">
+  "Users complain that token streaming stutters under load. What do you do?" Diagnose first: if ITL p99 spikes line up with long prompts arriving, prefill is
+  interfering with decode. Then offer the two fixes in order of cost: chunked prefill with a token budget per step, and if that is not enough, prefill/decode
+  disaggregation, with the KV-transfer math and the pool-sizing math to back it.
+</Callout>
+
+<Callout type="prod">
+  The research systems [DistServe](https://arxiv.org/abs/2401.09670) and [Splitwise](https://arxiv.org/abs/2311.18677) (both 2024) introduced the idea; production stacks now include it, for example [NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo), SGLang's
+  prefill-decode mode, and [vLLM](https://docs.vllm.ai/en/latest/features/disagg_prefill.html) with a KV connector (such as NIXL) between a prefill instance and a decode instance behind a proxy. Routers can also pick the
+  prefill worker with the best prefix-cache overlap, which combines this lesson with the next.
+</Callout>
+
+## Check yourself
+
+<Question>
+How long does it take to move the KV cache of an 8,000-token prompt for the 70B model ($k = 327{,}680$ bytes per token) over a 50 GB/s RDMA link?
+
+<Answer>
+$8000 \times 327{,}680 \approx 2.62$ GB. At 50 GB/s that is $2.62/50 \approx 52$ ms. Noticeable, but still far less than prefilling 8,000 tokens through a 70B model.
+</Answer>
+</Question>
+
+<Question>
+On a colocated 8B server with an 8 ms decode step, a 2,000-token prompt arrives. Assuming 60% MFU on an H100, how long is the stall for running users?
+
+<Answer>
+$P = 2 \times 8\times10^9 \times 2000 / (989\times10^{12} \times 0.6) \approx 54$ ms. The users' token gap becomes about $8 + 54 = 62$ ms instead of 8 ms.
+</Answer>
+</Question>
+
+<Question>
+Traffic is 30 requests per second, each with a 4,000-token prompt (108 ms of prefill). How many prefill GPUs do you need if you want them at most 70% busy?
+
+<Answer>
+Work is $30 \times 0.108 = 3.24$ GPU-seconds per second. At 70% target utilization: $3.24 / 0.7 \approx 4.6$, so 5 prefill GPUs.
+</Answer>
+</Question>
+
+<Question>
+A team serves a 3B model to an internal tool with about one request per second and 300-token prompts. Should they disaggregate?
+
+<Answer>
+No. Prefills are tiny (a few milliseconds), so stalls are negligible; traffic is too low to keep two pools busy; and the transfer adds latency and moving parts. Colocated serving with chunked prefill is simpler and at least as fast.
+</Answer>
+</Question>

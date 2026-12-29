@@ -1,0 +1,126 @@
+import { PreferenceViz } from '../../viz/alignment/PreferenceViz'
+
+export const meta = {
+  title: 'Training for alignment',
+  summary:
+    'How a raw pre-trained model becomes an assistant that follows instructions and refuses harmful requests: supervised fine-tuning, reinforcement learning from human feedback with a reward model, constitutional AI and AI feedback, and the published specs that say what behaviour is wanted. Plus scalable oversight, for when humans can no longer judge the answers.',
+  goals: [
+    'Say what “aligned” means, including intent alignment and helpful, honest, harmless',
+    'Explain why pre-training gives capabilities and post-training shapes behaviour',
+    'Describe the three steps of RLHF and the Bradley–Terry model behind the reward model',
+    'Explain constitutional AI, AI feedback and published model specs',
+    'Explain why noisy labels average out but biased labels do not, and what scalable oversight tries to do about it',
+  ],
+  terms: [
+    ['Intent alignment', 'A system is trying to do what its operators actually want, as opposed to what they literally said', 'Asking clarifying questions instead of guessing'],
+    ['Helpful, honest, harmless (HHH)', 'A common shorthand for the behaviour labs train assistants towards', 'Answers the question, admits uncertainty, refuses to help with weapons'],
+    ['Supervised fine-tuning (SFT)', 'Training on example prompts paired with good responses written or chosen by people', 'Thousands of demonstrations of helpful answers'],
+    ['Reward model', 'A model trained on human comparisons to score how good a response is', 'Gives answer A a score of 2.1 and answer B 0.4'],
+    ['RLHF', 'Reinforcement learning from human feedback: training the model to get high reward-model scores', 'The method behind InstructGPT and early ChatGPT'],
+    ['Constitutional AI', 'Training with AI feedback guided by a written list of principles instead of human labels for harmlessness', 'The model critiques and revises its own answers against the principles'],
+    ['Model spec', 'A published document describing how a lab wants its models to behave and how to resolve conflicts', 'OpenAI’s Model Spec, Anthropic’s constitution for Claude'],
+    ['Scalable oversight', 'Methods for supervising models on tasks too hard for humans to judge directly', 'Two models debate and a human judges the debate'],
+  ],
+}
+
+A model fresh from pre-training is a powerful text predictor with no particular wish to help you. Ask it a question and it might continue with three more questions, because that is what often follows a question on the internet. Everything that makes an assistant useful and careful, following instructions, admitting uncertainty, refusing to help build weapons, is added afterwards in **post-training**. This lesson explains how, and where the methods run out.
+
+## The idea in plain words
+
+Pre-training teaches a model **what it can do**; post-training teaches it **what it should do**. You first show it good examples, then you let people compare pairs of its answers and train it towards the ones they prefer. The catch is that the model learns what the raters reward, not what is actually good. Where raters are noisy, more ratings fix it. Where raters are systematically wrong, or the task is too hard for them to judge, more ratings make it worse, and that is the problem alignment research is trying to solve.
+
+## What “aligned” means
+
+There is no single definition. Paul Christiano’s [**intent alignment** (2018)](https://www.alignmentforum.org/posts/ZeE7EKHTFMBs8eMxn/clarifying-ai-alignment) asks whether a system is *trying* to do what its operators want, separating that from whether it is capable enough to succeed. Anthropic researchers ([Askell et al. 2021](https://arxiv.org/abs/2112.00861)) proposed the shorthand **helpful, honest and harmless**, which captures the practical tension: maximal helpfulness to a user can conflict with harmlessness to others. And there is always the question *aligned to whom*: the developer, the user, the people affected, or society. Model specs, below, are where labs write down their answers.
+
+## From pre-training to post-training
+
+1. **Supervised fine-tuning (SFT).** Train on prompts paired with good responses, written or selected by people. Cheap and effective, but limited by what demonstrators can write.
+2. **Reward modelling.** Show raters two responses to the same prompt and ask which is better. Train a **reward model** to predict their choices.
+3. **Reinforcement learning.** Optimise the assistant to produce responses the reward model scores highly, with a penalty for drifting too far from the SFT model.
+
+This recipe goes back to [Christiano and colleagues (2017)](https://arxiv.org/abs/1706.03741), who taught a simulated robot to do a backflip from about 900 human comparisons. OpenAI’s **InstructGPT** ([Ouyang et al. 2022](https://arxiv.org/abs/2203.02155)) applied it to language: raters preferred outputs of a 1.3 billion-parameter InstructGPT model to those of the 175 billion-parameter GPT-3. Comparisons are used instead of absolute scores because people agree much more on “A is better than B” than on “A is a 7”. Newer methods such as **direct preference optimisation** ([Rafailov et al. 2023](https://arxiv.org/abs/2305.18290)) skip the separate reward model but use the same preference data and the same underlying model of choice. Reasoning models add **reinforcement learning on verifiable rewards** ([DeepSeek-AI, 2025](https://arxiv.org/abs/2501.12948)), such as passing tests or getting a maths answer right, which brings its own failure modes, covered in [specification gaming](#/learn/alignment/specification-gaming).
+
+## The Bradley–Terry model
+
+The reward model assumes each response has a hidden quality score $r$, and that a rater prefers A over B with probability
+
+<Breakdown
+  tex="P(A \succ B) = \sigma\big(\beta\,(r_A - r_B)\big)"
+  parts={[
+    ['r_A - r_B', 'the true quality gap between the two responses'],
+    ['\\beta', 'how consistent raters are: large means they almost always pick the better one'],
+    ['\\sigma', 'the logistic function, turning a gap into a probability between 0 and 1'],
+  ]}
+/>
+
+This is the [**Bradley–Terry model** (1952)](https://doi.org/10.1093/biomet/39.3-4.324), also used to rank chess players and sports teams. Training a reward model means finding scores $r$ that make the observed choices likely. **Worked example.** With $\beta = 1$ and a gap of 0.5, a single rater picks the better answer only $\sigma(0.5) \approx 62\%$ of the time, but the majority of 15 raters picks it about 84% of the time: random noise averages out. Now suppose raters also lean towards whichever answer is longer or agrees with them, adding a bias $b$ inside the logistic. If A is the better but shorter answer and raters lean towards the longer B with $b = -0.8$, the effective gap is $0.5 - 0.8 < 0$: each rater is more likely to pick the worse answer, and the more raters you add, the more confidently the reward model learns the wrong lesson. This is the root of **sycophancy** ([Sharma et al., 2023](https://arxiv.org/abs/2310.13548)).
+
+## Constitutional AI and model specs
+
+Human labels are slow, expensive, and expose raters to harmful content. Anthropic’s **constitutional AI** ([Bai et al. 2022](https://arxiv.org/abs/2212.08073)) replaced human harmlessness labels with **AI feedback**: the model critiques and revises its own answers against a short written list of principles, and a preference model trained on AI-generated comparisons provides the reward (RL from AI feedback, RLAIF). The principles become an explicit, inspectable lever on behaviour.
+
+Labs now publish these targets. OpenAI’s [**Model Spec**](https://model-spec.openai.com/) (first published 2024, updated since) sets out how its models should behave and how to resolve conflicts between developers’ and users’ instructions. Anthropic publishes [the constitution](https://www.anthropic.com/constitution) it uses to train Claude, rewritten at much greater length in 2026. Publishing a spec does not prove the model follows it, but it gives outsiders something to test against.
+
+## When humans cannot judge: scalable oversight
+
+RLHF works only as long as raters can tell which answer is better. For a 2,000-line code change, a novel proof or a subtle scientific claim, they often cannot. **Scalable oversight** research looks for ways around that:
+
+- **Debate** ([Irving, Christiano and Amodei 2018](https://arxiv.org/abs/1805.00899)): two models argue opposite sides and a human judges the argument, on the bet that exposing a lie is easier than finding the truth unaided.
+- **Weak-to-strong generalisation** ([Burns et al. 2023](https://arxiv.org/abs/2312.09390)): fine-tune a strong model using labels from a much weaker one, as a stand-in for humans supervising superhuman models. A GPT-4-level model trained on GPT-2-level labels recovered a substantial part, but not all, of the gap to training on correct labels.
+- **AI-assisted evaluation**: models that critique or check other models’ outputs, so humans judge with help ([McAleese et al., 2024](https://arxiv.org/abs/2407.00215)).
+
+None of these is yet known to work for systems much more capable than their overseers.
+
+## See it
+
+<PreferenceViz />
+
+<Callout type="try">
+1. With the defaults, read the two curves at a gap of 0.5: one rater picks A about 62% of the time, the majority of 15 about 84%.
+2. Lower $\beta$ to 0.3 (very noisy raters), then raise $n$ to 201. The amber curve steepens again: noise is a problem you can buy your way out of.
+3. Set the bias $b$ to −0.8 (raters lean towards B, say because it is longer). A rose band appears between 0 and the flip point. Put the true gap inside it and raise $n$: the majority becomes confidently wrong.
+4. Relate it to practice: which real rater biases might act like $b$? (Length, confidence, flattery, agreement with the rater’s own views.)
+</Callout>
+
+<Callout type="plain">
+Pre-training gives a model knowledge and skills; post-training makes it behave like a helpful, careful assistant. Labs show it good examples, then train it towards answers people (or other AIs, guided by written principles) prefer. Random disagreement between raters averages out, but shared biases get learned and amplified. For tasks people cannot judge, researchers are testing debate and weak-to-strong methods, none yet proven.
+</Callout>
+
+<Callout type="think">
+“Why not just collect more human feedback?” A strong answer separates **variance** from **bias**: more labels fix noise but not systematic rater errors such as preferring confident or flattering answers. It adds that feedback is limited by what raters can evaluate, so on hard tasks the reward model learns what looks good, and that optimising hard against any learned reward invites [specification gaming](#/learn/alignment/specification-gaming). Then it names remedies: better rater instructions and expertise, AI-assisted evaluation, explicit specs, and held-out checks.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why do RLHF pipelines ask raters to compare two responses rather than score each on a scale?
+
+<Answer>
+People are far more consistent at relative judgements (“A is better”) than at absolute scores, whose meaning drifts between raters and over time. The Bradley–Terry model turns comparisons into a consistent set of quality scores.
+</Answer>
+</Question>
+
+<Question>
+With $\beta = 1$ and no bias, what is the chance a single rater prefers a response whose quality is 1 point higher?
+
+<Answer>
+$\sigma(1) = 1/(1 + e^{-1}) \approx 0.73$.
+</Answer>
+</Question>
+
+<Question>
+What does constitutional AI replace, and what does it keep?
+
+<Answer>
+It replaces human labels for harmlessness with AI feedback: the model critiques and revises its outputs against written principles, and AI-generated comparisons train the preference model. It keeps the overall structure of supervised fine-tuning followed by reinforcement learning against a learned preference model, and in Bai et al. human feedback was still used for helpfulness.
+</Answer>
+</Question>
+
+<Question>
+What problem does weak-to-strong generalisation study, and why does it matter for safety?
+
+<Answer>
+Whether a strong model trained on labels from a weaker supervisor can do better than its supervisor, generalising to what the supervisor meant rather than copying its mistakes. It matters because once models exceed human ability on a task, humans become the weak supervisor, and RLHF alone would teach the model to satisfy our errors.
+</Answer>
+</Question>

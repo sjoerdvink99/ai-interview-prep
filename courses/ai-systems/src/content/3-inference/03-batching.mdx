@@ -1,0 +1,115 @@
+import { BatchingViz } from '../../viz/inference/BatchingViz'
+
+export const meta = {
+  title: 'Batching',
+  summary: 'Decode is memory-bound, so serving many sequences in the same step is almost free. Continuous batching keeps that batch full even when requests finish at different times.',
+  goals: [
+    'Explain why batching raises decode throughput nearly linearly at first',
+    'Compute decode step time and tokens per second for a given batch size',
+    'Contrast static batching with continuous (iteration-level) batching',
+    'Explain chunked prefill and why it protects decode latency',
+  ],
+  notation: [
+    ['b', 'b', 'Batch size: sequences that advance one token in the same decode step'],
+    ['W', 'W', 'Bytes of weights read per step'],
+    ['s', 's', 'Context length per sequence'],
+    ['t_{\\text{step}} \\approx (W + b\\,s\\,\\kappa)/\\beta', 't step', 'Decode step time: weights plus every sequence’s KV cache, over bandwidth'],
+    ['\\kappa', 'kappa', 'KV bytes per token'],
+    ['b / t_{\\text{step}}', 'b over t step', 'Decode throughput in tokens per second'],
+  ],
+}
+
+A decode step for one sequence reads all 16 GB of an 8B model to produce one token, and leaves the tensor cores 99% idle ([prefill and decode](#/learn/inference/prefill-and-decode)). The obvious fix: read the weights once and use them for many sequences. Every sequence in the batch adds one row to each matrix multiply, so the weights get reused $b$ times per read.
+
+## Throughput almost for free
+
+With $b$ sequences of context $s$ each, a decode step reads the weights once plus each sequence's [KV cache](#/learn/inference/kv-cache):
+
+$$
+t_{\text{step}} \approx \frac{W + b \, s \, \kappa}{\beta}, \qquad \text{throughput} = \frac{b}{t_{\text{step}}}
+$$
+
+For the 8B model on an H100 with 2,048-token contexts ($s\kappa \approx 0.27$ GB per sequence):
+
+| batch $b$ | bytes per step | step time | tokens/s (all users) | tokens/s per user |
+| --- | --- | --- | --- | --- |
+| 1 | 16.3 GB | 4.9 ms | 206 | 206 |
+| 8 | 18.1 GB | 5.4 ms | 1,480 | 185 |
+| 64 | 33.2 GB | 9.9 ms | 6,460 | 101 |
+| 256 | 84.7 GB | 25 ms | 10,100 | 40 |
+
+Going from 1 to 64 sequences multiplies total throughput by over 30 while each user's speed only halves. Past that point the KV reads start to dominate, and eventually the step becomes compute-bound. (Batch 256 also needs 69 GB of cache, which no longer fits next to the weights on one 80 GB H100.) The [throughput–latency](#/learn/serving/throughput-vs-latency) lesson turns this table into a curve.
+
+## Static batching wastes the batch
+
+The simple approach: collect $b$ requests, run them together until they are all done, then take the next $b$. Output lengths vary a lot, though, so a batch lives as long as its *longest* request. Short requests finish early and their slots sit empty, while new requests wait in the queue.
+
+## Continuous batching
+
+**Continuous batching** (also called iteration-level scheduling, introduced by the [Orca](https://www.usenix.org/conference/osdi22/presentation/yu) system) makes the scheduling decision at every decode step instead of every batch:
+
+1. After each step, remove sequences that produced an end-of-sequence token or hit their limit.
+2. Admit waiting requests into the freed slots, as long as their KV cache fits.
+3. Run the next step on whatever is in the batch.
+
+Requests no longer wait for strangers to finish, and slots no longer sit idle.
+
+## See it
+
+<BatchingViz />
+
+<Callout type="try">
+1. In static mode with full spread, count the gaps: the batch takes 114 steps, and the slots are busy only 67% of the time.
+2. Switch to continuous. The same work takes 86 steps at 88% utilization, and requests finish about 15 steps sooner on average. The floor is $304 / 4 = 76$ steps.
+3. Set the spread to 0. All requests have the same length and the two modes become identical. Continuous batching helps exactly because real output lengths vary.
+</Callout>
+
+## Prefill inside a continuous batch
+
+New requests need a prefill before they can decode. If a 30,000-token prompt joins the batch, that step becomes a long compute-bound pass, and every other user sees a stall in their stream. **Chunked prefill** ([Agrawal et al., 2023](https://arxiv.org/abs/2308.16369)) splits long prompts into chunks of a few hundred to a few thousand tokens and runs one chunk per step alongside the decodes. Each step now mixes compute-heavy prefill rows with memory-heavy decode rows, which uses both resources at once and keeps inter-token latency steady. [Sarathi-Serve](https://arxiv.org/abs/2403.02310) measures the effect on latency and throughput.
+
+<Callout type="plain">
+Since every step has to read the whole model anyway, let as many conversations as possible ride along. Continuous batching swaps finished conversations out and new ones in at every step so no seat goes empty.
+</Callout>
+
+<Callout type="interview">
+Expect "what is continuous batching and why does it matter?" Answer in three beats: decode is memory-bound so batching multiplies throughput; static batches are held hostage by their longest request; iteration-level scheduling fixes that, and chunked prefill stops new long prompts from stalling everyone else. Mention the limit: batch size is capped by KV memory, which is why [paged attention](#/learn/inference/paged-attention) comes next.
+</Callout>
+
+<Callout type="prod">
+Continuous batching is standard in the major open serving engines (vLLM, SGLang, TensorRT-LLM). Chunked prefill is [on by default in vLLM](https://docs.vllm.ai/en/latest/configuration/optimization.html) and an option you enable in TensorRT-LLM. The knobs you tune are the maximum number of sequences per step, the maximum tokens per step (which bounds prefill chunk size), and the KV memory share.
+</Callout>
+
+## Check yourself
+
+<Question>
+Using the formula, what is the decode throughput of the 8B model on an H100 at batch 32 with 2,048-token contexts?
+
+<Answer>
+Bytes per step: $16 + 32 \times 0.268 \approx 24.6$ GB. Step time: $24.6 / 3350 \approx 7.3$ ms. Throughput: $32 / 0.0073 \approx 4{,}360$ tokens/s, about 136 per user.
+</Answer>
+</Question>
+
+<Question>
+A static batch of 4 has output lengths 10, 12, 15 and 200. What fraction of slot-steps does useful work?
+
+<Answer>
+The batch runs 200 steps, so there are $4 \times 200 = 800$ slot-steps. Useful work: $10 + 12 + 15 + 200 = 237$. Utilization is about 30%.
+</Answer>
+</Question>
+
+<Question>
+Why does batching help decode much more than it helps prefill?
+
+<Answer>
+Prefill already multiplies each weight by thousands of prompt tokens, so it is compute-bound; batching more prompts adds proportionally more FLOPs and takes proportionally longer. Decode at small batch is memory-bound, so extra sequences reuse weights that are being read anyway and cost little extra time.
+</Answer>
+</Question>
+
+<Question>
+What stops you from raising the batch size forever?
+
+<Answer>
+Three things: KV cache memory (each sequence needs $s\kappa$ bytes), per-user latency (step time grows with KV reads and eventually with compute), and the compute roof once the batch passes the ridge point. Servers pick the largest batch that fits in memory and still meets the latency target.
+</Answer>
+</Question>

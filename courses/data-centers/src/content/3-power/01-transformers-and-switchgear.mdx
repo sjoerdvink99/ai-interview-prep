@@ -1,0 +1,167 @@
+import { BreakerTreeViz } from '../../viz/power/BreakerTreeViz'
+import { LockoutViz } from '../../viz/power/LockoutViz'
+import { TransformerViz } from '../../viz/power/TransformerViz'
+
+export const meta = {
+  title: 'Transformers and switchgear',
+  summary: 'Transformers change the voltage with two coils and no moving parts. Breakers cut off the one place that fails, so the rest of the building stays on.',
+  goals: [
+    'Explain how a transformer changes voltage by counting turns of wire',
+    'Tell a breaker from a fuse and say what makes them open',
+    'Predict which breaker should open for a given fault',
+    'Explain what an arc flash is and why workers lock the power off first',
+  ],
+  terms: [
+    ['Transformer', 'Two coils of wire around one piece of iron. It raises or lowers AC voltage.', 'The gray box on a street that feeds your home'],
+    ['Short circuit', 'A path that lets current skip the machine it was meant for. The current becomes very large.', 'A drill bit that goes through a cable in the wall'],
+    ['Fuse', 'A thin strip of metal that melts when the current is too high. It works once.', 'The small glass tube in an old radio'],
+    ['Circuit breaker', 'A switch that opens by itself when the current is too high. It can be closed again.', 'The switches in the electrical panel at home'],
+    ['Switchgear', 'A row of metal cabinets that holds the large breakers and switches of a building.', 'The first room the power enters after the transformer'],
+    ['Selectivity', 'Settings that make only the breaker closest to the fault open.', 'One rack goes dark and its neighbors keep running'],
+    ['Arc flash', 'An explosion of light and heat when current jumps through the air.', 'A dropped wrench that touches two live copper bars'],
+    ['Lockout', 'Putting a padlock on an open switch so that nobody can close it while someone works.', 'A red padlock with the name of the worker on it'],
+  ],
+  notation: [['\\frac{V_2}{V_1} = \\frac{N_2}{N_1}', 'V two over V one equals N two over N one', 'The voltages compare as the numbers of turns do']],
+}
+
+A worker drills through a cable behind one rack. For an instant thousands of amps rush through the hole. A few meters away, 500 other racks keep running as if nothing happened. This lesson is about the two kinds of equipment that make that possible.
+
+You have seen both on the tour of [power delivery](#/learn/datacenters/power-delivery). The transformer changes the voltage. The breaker cuts the power when something goes wrong. Here you open the boxes.
+
+## The idea in plain words
+
+A transformer works like the gears of a bicycle. The gears trade speed for force, and your legs deliver the same power either way. A **transformer** trades voltage for current, and the power stays almost the same.
+
+A breaker works like the doors in a ship. When one room floods, its door closes and the ship stays afloat. The trick is to close the door of that one room and no other.
+
+## Two coils and a ring of iron
+
+A transformer has no moving parts. Two coils of wire are wrapped around one ring of iron. The coils do not touch each other.
+
+AC flows through the first coil and makes the iron magnetic. The current changes direction all the time, so the magnetism changes too. Changing magnetism pushes current through any coil around it. That is how the power crosses to the second coil.
+
+Every turn of wire gets the same push. More turns give more voltage. Fewer turns give less.
+
+$$
+\frac{V_2}{V_1} = \frac{N_2}{N_1}
+$$
+
+$V_1$ and $N_1$ are the voltage and the number of turns of the first coil. $V_2$ and $N_2$ belong to the second.
+
+<TransformerViz />
+
+<Callout type="try">
+
+1. Start with 2 turns on the second coil. Each turn is worth 200 V, so 10,000 V becomes 400 V.
+2. Set 1 turn. The voltage halves to 200 V and the current doubles to 500 A. The wire gets thicker to carry it.
+3. Set 50 turns, the same as the first coil. Nothing changes, 10,000 V in and 10,000 V out.
+4. Go up to 75 turns. Now the transformer raises the voltage to 15,000 V. A power plant does this before it sends power far away.
+
+</Callout>
+
+This only works with AC. A steady DC current makes steady magnetism, and steady magnetism pushes nothing. This is the reason the grid was built on AC.
+
+Transformers waste very little. [US rules](https://www.law.cornell.edu/cfr/text/10/431.196) say that a new oil-filled model of 2,500 kVA must be at least 99.53% efficient when it runs at 50% of its load. That size can feed about 20 of the AI racks from the tour. The small loss still becomes heat, so large transformers have cooling fins.
+
+## Breakers and fuses
+
+A **short circuit** gives the current a path with almost no resistance. The current jumps to many times its normal size. Cables would glow and burn within seconds.
+
+Two devices stop it. A **fuse** is a thin strip of metal that melts first. It is cheap and fast, but you must replace it afterward. A **circuit breaker** is a switch with a spring. Too much current releases the spring and the switch snaps open. You can close it again once the fault is repaired.
+
+The large breakers of a building stand together in metal cabinets. This is called **switchgear**.
+
+## Only the nearest breaker should open
+
+Breakers sit in a tree. A main breaker feeds several rows, and each row breaker feeds several racks. The fault current runs through every breaker on its path, so all of them see it.
+
+The solution is patience. The breaker at the rack opens at once. The one above waits a fraction of a second, and the main breaker waits longest. If the lowest one does its job, the others never have to act. This is called **selectivity**.
+
+<BreakerTreeViz />
+
+<Callout type="try">
+
+1. Put the short circuit at a rack. Only that rack goes dark, after 0.02 seconds.
+2. Move it to the row. Three racks go dark, because the fault sits above their own breakers.
+3. Move it to the main board. Everything goes dark. This is why important sites have a second path.
+4. Go back to the rack and choose "row too quick". The row breaker now beats the rack breaker, and two healthy racks go down with the broken one.
+
+</Callout>
+
+<Callout type="example">
+
+A 100 kW load hangs on a 400 V supply. We treat it as one phase to keep the numbers simple.
+
+- The normal current is 100,000 / 400 = **250 A**.
+- A breaker set to open above 300 A leaves some room for that.
+- A short circuit leaves only 0.01 ohm in the path. Current is voltage divided by resistance, so it jumps to 400 / 0.01 = **40,000 A**.
+
+That is 160 times the normal current. The breaker cannot miss the difference.
+
+</Callout>
+
+## The danger of an arc flash
+
+Air normally blocks electricity. If two live metal parts come too close, or a tool falls across them, the current can jump through the air. That is an **arc flash**. The air turns into glowing gas and expands like an explosion.
+
+The US safety agency OSHA writes that an arc can be [hotter than 19,400 °C](https://www.osha.gov/electrical/flash-hazards), nearly four times as hot as the surface of the sun. It adds that even 120 or 208 volts can burn skin and set clothing on fire.
+
+The harm grows with the size of the current and with the time the arc burns. This gives breaker settings a second job. A breaker that waits too long protects the other racks, but it also lets an arc burn longer. Engineers must balance the two.
+
+The safest arc flash is the one that cannot happen. [US law](https://www.law.cornell.edu/cfr/text/29/1910.333) says live parts must be switched off before anyone works on or near them, with few exceptions. Then comes the **lockout**.
+
+<LockoutViz />
+
+This figure explains the idea. It does not train anyone to do the work. Only qualified electricians open this equipment.
+
+<Callout type="warn">
+
+**Thinking a breaker protects people.** Most breakers protect cables and equipment. A current far below 1 A can stop a heart, and a 300 A breaker would never notice it.
+
+</Callout>
+
+<Callout type="field">
+
+In June 2012 an Amazon data center in Virginia lost grid power. A generator then overheated, and the load moved to a second backup circuit. One breaker on that circuit was [set to open at too low a level](https://www.datacenterknowledge.com/outages/generator-fan-failure-triggered-aws-outage), so it opened as soon as the load arrived. Part of the site went dark. Nothing was wrong with the breaker itself. Amazon then checked its breakers worldwide and found one more that needed a fix.
+
+</Callout>
+
+<Callout type="plain">
+
+A transformer changes voltage by the number of turns on its two coils. Breakers cut off a fault, and good settings make only the nearest one open. Before anyone touches the equipment, it is switched off, locked and tested.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A transformer has 1,000 turns on the first coil and 40 on the second. The first coil gets 10,000 V. What comes out?
+
+<Answer>
+400 V. The second coil has 40 / 1,000 = 4% of the turns, so it gives 4% of the voltage.
+</Answer>
+</Question>
+
+<Question>
+Why does a transformer not work on a battery?
+
+<Answer>
+A battery gives a steady current, so the magnetism in the iron is steady too. Only changing magnetism pushes current through the second coil.
+</Answer>
+</Question>
+
+<Question>
+A cable to one rack fails, and the whole row goes dark. What probably went wrong?
+
+<Answer>
+The settings are not selective. The row breaker opened before the rack breaker did. It should wait a little longer than the breakers below it.
+</Answer>
+</Question>
+
+<Question>
+Why not make every breaker wait a full second, to be sure the lowest one goes first?
+
+<Answer>
+A fault would then burn for a full second. That damages equipment and makes an arc flash far more dangerous for anyone nearby.
+</Answer>
+</Question>

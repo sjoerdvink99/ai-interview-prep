@@ -1,0 +1,116 @@
+import { GaussianViz } from '../../viz/GaussianViz'
+
+export const meta = {
+  title: 'The Gaussian distribution',
+  summary: 'The bell curve: two numbers, a center and a width, describe it completely. It turns up everywhere in ML.',
+  goals: [
+    'Read N(μ, σ²) and say what μ and σ control',
+    'Explain the difference between a density and a probability',
+    'Use the 68–95–99.7 rule',
+    'Describe a many-dimensional Gaussian by its mean vector and covariance matrix',
+  ],
+  notation: [
+    ['\\mathcal{N}(\\mu, \\sigma^2)', 'normal with mean mu and variance sigma squared', 'A Gaussian distribution'],
+    ['X \\sim \\mathcal{N}(0, 1)', 'X is standard normal', 'A Gaussian with mean 0 and variance 1'],
+    ['p(x)', 'p of x', 'A probability density: probability per unit length, not a probability'],
+    ['\\int_a^b p(x)\\,dx', 'integral from a to b of p of x d x', 'The area under the density between a and b: the probability that X lands there'],
+    ['\\exp(u)', 'exp of u', 'Another way to write e^u'],
+    ['\\boldsymbol{\\mu} \\in \\mathbb{R}^d', 'mu is in R d', 'The mean vector of a many-dimensional Gaussian'],
+    ['\\Sigma', 'capital sigma', 'The covariance matrix (not a sum here, so read the context)'],
+    ['\\mathbf{I}', 'the identity matrix', 'Covariance I means independent coordinates, each with variance 1'],
+  ],
+}
+
+Measure the height of a thousand people and plot how many fall in each range. You get a bell shape. The same shape shows up in measurement noise, in exam scores, in how neural network weights are initialized ([He et al., 2015](https://arxiv.org/abs/1502.01852)), and in the values of activations. This is the **Gaussian**, or **normal**, distribution.
+
+Why so common? When many small, independent effects add up, the total is almost always bell-shaped, whatever the individual effects look like. That fact is called the **central limit theorem**.
+
+## The idea: a center and a width
+
+A bell curve is described by only two numbers:
+
+- the **mean** $\mu$: where the center of the bell is.
+- the **standard deviation** $\sigma$: how wide the bell is.
+
+We write $X \sim \mathcal{N}(\mu, \sigma^2)$: "$X$ is normally distributed with mean $\mu$ and variance $\sigma^2$". Notice the second number is the **variance**, the square of the width.
+
+<GaussianViz />
+
+<Callout type="try">
+1. Slide $\mu$. The whole curve moves left and right without changing shape.
+2. Slide $\sigma$ up. The curve gets wider **and** lower. The area under it must stay exactly 1, so spreading it out flattens it.
+3. Slide $\sigma$ down to $0.5$. The peak rises above $0.79$. That is fine, because it is a density, not a probability (see below).
+</Callout>
+
+## Reading the formula
+
+You do not need to memorize this formula, but you should be able to read it:
+
+<Breakdown
+  tex="p(x) = \frac{1}{\sigma\sqrt{2\pi}}\, \exp\!\left(-\frac{(x - \mu)^2}{2\sigma^2}\right)"
+  parts={[
+    ['(x - \\mu)^2', 'squared distance from the center: 0 at the center, growing on both sides'],
+    ['\\frac{\\dots}{2\\sigma^2}', 'measure that distance relative to the width σ'],
+    ['\\exp(-\\dots)', 'e to a negative power: 1 at the center, dropping fast as you move away; this makes the bell'],
+    ['\\frac{1}{\\sigma\\sqrt{2\\pi}}', 'a scaling factor that makes the total area exactly 1'],
+  ]}
+/>
+
+**Worked example.** For the standard normal $\mathcal{N}(0, 1)$, at $x = 0$ the exponent is $0$, so $p(0) = \frac{1}{\sqrt{2\pi}} \approx 0.399$. At $x = 2$ the exponent is $-\frac{4}{2} = -2$, so $p(2) = 0.399 \cdot e^{-2} \approx 0.054$: about 7 times lower than the peak.
+
+<Callout type="warn">
+For a continuous variable, $p(x)$ is a **density**, not a probability. It can be larger than 1. Probabilities are **areas** under the curve: $P(a \le X \le b) = \int_a^b p(x)\,dx$ (see [integrals](#/learn/calculus/integrals)). The probability of hitting one exact value, like exactly $1.000\ldots$, is zero.
+</Callout>
+
+## The 68–95–99.7 rule
+
+For every Gaussian, whatever $\mu$ and $\sigma$:
+
+- about **68%** of samples land within $1\sigma$ of the mean (the dark band in the figure),
+- about **95%** within $2\sigma$ (dark plus light band),
+- about **99.7%** within $3\sigma$.
+
+So a value "four sigma out" is very unusual.
+
+<Callout type="plain">
+Most of a bell curve sits within one or two widths of its center. Values far outside that are rare.
+</Callout>
+
+## Gaussians in many dimensions
+
+A vector $\mathbf{x} \in \mathbb{R}^d$ can be Gaussian too: $\mathbf{x} \sim \mathcal{N}(\boldsymbol{\mu}, \Sigma)$. Picture a cloud of points.
+
+- The **mean vector** $\boldsymbol{\mu}$ is the center of the cloud.
+- The **covariance matrix** $\Sigma$ describes the cloud's shape: how stretched it is, and in which directions.
+
+With $\Sigma = \mathbf{I}$, the identity matrix, the cloud is a round ball. An elongated cloud has principal directions, and those are exactly what [PCA](#/learn/linear-algebra/pca) finds.
+
+<Callout type="steer">
+Activations for a set of inputs often look roughly like a Gaussian cloud. A concept such as "positive sentiment" can shift the cloud's **center** along one direction. A steering vector is the arrow from one cloud's center to the other's. A sensible steering strength is often measured in units of the cloud's standard deviation along that direction.
+</Callout>
+
+## Check yourself
+
+<Question>
+If $X \sim \mathcal{N}(10, 4)$, what are the mean and the standard deviation?
+
+<Answer>
+The mean is $10$. The second number is the **variance**, $\sigma^2 = 4$, so the standard deviation is $\sigma = \sqrt4 = 2$.
+</Answer>
+</Question>
+
+<Question>
+Roughly what fraction of samples from $\mathcal{N}(0, 1)$ are greater than 2?
+
+<Answer>
+About 95% lie between $-2$ and $2$. The other 5% are split equally between the two tails, so about 2.5% lie above 2.
+</Answer>
+</Question>
+
+<Question>
+With $\sigma = 0.5$ the peak height is about $0.80$. How can a "probability" be that high?
+
+<Answer>
+It is not a probability, it is a density. Only areas under the curve are probabilities. The curve is tall but narrow, and its total area is still exactly 1.
+</Answer>
+</Question>

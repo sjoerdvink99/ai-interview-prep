@@ -1,0 +1,143 @@
+import { CoinsViz } from '../../viz/resources/CoinsViz'
+import { GpuHourViz } from '../../viz/resources/GpuHourViz'
+
+export const meta = {
+  title: 'Money and the GPU-hour',
+  summary: 'What one hour of one GPU costs, built up from the price of the hardware, the building, the interest and the electricity. The hardware is most of it and electricity is a small part.',
+  goals: [
+    'Explain capital costs, running costs, depreciation and interest in plain words',
+    'Work out the cost of one GPU-hour',
+    'Explain why electricity is only about 5 to 10% of that cost',
+    'Explain why an idle GPU is expensive',
+  ],
+  terms: [
+    ['Capital cost (capex)', 'Money you spend once on something that lasts for years.', 'Servers and buildings'],
+    ['Running cost (opex)', 'Money you keep spending to use it.', 'Electricity, staff and repairs'],
+    ['Depreciation', 'Spreading the price of something over the years it is used.', 'A $70,000 machine used for 5 years costs $14,000 a year'],
+    ['Cost of capital', 'What lenders and investors want each year for their money, as a percentage.', '8% a year in the example'],
+    ['Yearly payment', 'One equal payment each year that pays back the price and the interest.', 'A mortgage on a house'],
+    ['Utilization', 'The share of the time that a machine does useful work.', 'A GPU that is busy 80% of the time'],
+  ],
+  notation: [
+    ['A = \\frac{K \\times r}{1 - (1 + r)^{-L}}', 'A equals K times r, divided by one minus one plus r to the power minus L', 'Yearly payment for a purchase, with interest'],
+    ['K', 'K', 'The price you paid at the start'],
+    ['r', 'r', 'The yearly interest, such as 0.08 for 8%'],
+    ['L', 'L', 'The number of years of use'],
+  ],
+}
+
+AI uses a lot of electricity. So you might expect electricity to be the largest part of its cost. It is one of the smallest. To see why, we take one GPU, let it run for one hour and count every cent.
+
+## The idea in plain words
+
+Think of a taxi. The driver buys the car once, often with a loan. Then there is fuel and care for every hour on the road. When the taxi is parked, the loan still has to be paid, but no money comes in.
+
+A GPU is a taxi with a very expensive car and cheap fuel.
+
+<CoinsViz />
+
+## Four words about money
+
+- A **capital cost**, or capex, is money you spend once on something that lasts for years. A server is an example.
+- A **running cost**, or opex, is money you keep spending. Electricity, staff and repairs are examples.
+- **Depreciation** spreads a purchase over the years of use. A machine of \$70,000 that lasts 5 years costs \$14,000 a year.
+- The **cost of capital** is what lenders and investors want each year for their money. For a data center, 6 to 12% a year is a reasonable assumption.
+
+You can combine the last two into one equal **yearly payment**, like a mortgage on a house. It pays back the price and the interest.
+
+$$
+A = \frac{K \times r}{1 - (1 + r)^{-L}}
+$$
+
+$K$ is the price, $r$ is the yearly interest and $L$ is the number of years. Without interest it is simply the price divided by the years.
+
+<Callout type="example">
+
+Estimates for one gigawatt of AI capacity differ. Epoch AI gives [\$38 billion](https://epoch.ai/data-insights/ai-datacenter-cost-breakdown) for a typical site in 2026. NVIDIA has said [\$50 to 60 billion](https://s201.q4cdn.com/141608511/files/doc_financials/2026/q2/NVDA-Q2-2026-Earnings-Call-27-August-2025-5_00-PM-ET.pdf). We take \$50 billion. At 2 kW per GPU, one gigawatt holds 500,000 GPUs. That makes **\$100,000 per GPU**, for everything around it too. We put 70% in the machines and 30% in the building.
+
+- **Machines.** \$70,000 over 5 years at 8% interest is about \$17,500 a year.
+- **Building and power gear.** \$30,000 over 15 years at 8% is about \$3,500 a year.
+- **Staff, repairs and insurance.** We assume 3% of the price, or \$3,000 a year.
+- **Per hour.** These add up to \$24,000 a year. Divided by 8,760 hours, that is about \$2.74.
+- **Electricity.** 2 kW × \$0.08 per kWh is \$0.16 for an hour.
+
+The total is about **\$2.90 for one GPU-hour**. Electricity is 5.5% of it.
+
+</Callout>
+
+## What an idle hour costs
+
+The example assumes that the GPU works every hour of the year. No real GPU does. The share of the time that it does useful work is its **utilization**. The loan does not wait, so fewer useful hours must carry the same cost.
+
+<GpuHourViz />
+
+<Callout type="try">
+
+1. Look at the start position. At 80% busy, a useful hour costs \$3.59, and electricity is 4.5% of it.
+2. Triple the price of electricity to \$0.24. The hour goes from \$3.59 to \$3.91, only 9% more.
+3. Set it back to \$0.08 and use the machines for 3 years instead of 5. The hour now costs \$4.96.
+4. Go back to 5 years and set the GPU to 40% busy. The hour costs \$7.02, almost twice as much as at 80%.
+
+</Callout>
+
+<Callout type="warn">
+
+**Choosing a site only for cheap electricity.** Suppose the GPUs are bought and the grid connection is late. The machines and the building then cost about \$2.40 per GPU for every hour of waiting, and nothing gets done. A lower electricity price saves a few cents an hour. Power that comes sooner is often worth more than power that is cheaper.
+
+</Callout>
+
+## The whole industry
+
+The same sum explains the huge numbers in the news. In spring 2026, Google, Amazon, Microsoft and Meta together [planned to spend about \$725 billion](https://www.tomshardware.com/tech-industry/big-tech/big-techs-ai-spending-plans-reach-725-billion) on buildings and equipment that year. In 2025 it was \$410 billion. If all of it went to AI sites at \$50 billion per gigawatt, it would pay for about 14.5 GW.
+
+There is a bet inside those numbers. If GPUs stay useful for six years, each hour is cheap. If a new generation makes them outdated after three, each hour costs far more than planned. The payments stay the same, with or without customers.
+
+<Callout type="field">
+
+You can see the bet in company accounts. In 2025, Amazon [shortened the life](https://altss.com/blog/amazon-meta-server-depreciation-useful-lives-earnings) of some of its servers from six years to five, because AI hardware develops so fast. That added \$1.4 billion to its costs for the year. Meta went the other way and stretched most of its servers to 5.5 years, which cut its costs by \$2.9 billion.
+
+Epoch AI did a [sum like ours](https://epoch.ai/data-insights/ai-datacenter-cost-breakdown) for a whole site of one gigawatt. It finds \$8.5 billion a year, with 60% for the servers and about 7% for energy.
+
+</Callout>
+
+The price you pay to rent a GPU can be higher or lower than this cost. It also depends on competition, on the length of the contract and on how new the chip is.
+
+<Callout type="plain">
+
+A GPU-hour costs about \$2.90 in our example, and most of that is the machine and the interest. Electricity is only about 5 to 10%. A GPU that is busy and lasts long is cheap, and one that waits is expensive.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A server with 8 GPUs costs \$300,000 and is used for 4 years. Leave out the interest. What does the hardware cost per GPU-hour, when always busy and when busy half of the time?
+
+<Answer>
+One GPU costs \$37,500 over 4 × 8,760 = 35,040 hours. That is about \$1.07 an hour. When it is busy half of the time, a useful hour costs about \$2.14.
+</Answer>
+</Question>
+
+<Question>
+A GPU draws 2 kW with its cooling, and electricity costs \$0.10 per kWh. All other costs are \$2.50 an hour. What is the share of electricity? What do you save if its price halves?
+
+<Answer>
+Electricity costs 2 × 0.10 = \$0.20 an hour. That is 0.20 / 2.70 ≈ 7%. Half the price saves \$0.10 an hour, under 4% of the total.
+</Answer>
+</Question>
+
+<Question>
+One site can have power in 1 year and another in 4 years, but with cheaper electricity. Why would a company pick the first?
+
+<Answer>
+GPUs that wait still cost about \$2.40 an hour each in our example. Three years of waiting cost far more than cheap electricity can save. By then the GPUs would also be outdated.
+</Answer>
+</Question>
+
+<Question>
+At \$50 billion per gigawatt, how many gigawatts does \$700 billion buy? How many GPUs is that at 2 kW each?
+
+<Answer>
+700 / 50 = 14 GW. That is 14 million kW, or about 7 million GPUs. Some of the money goes to other things, so the real number is lower.
+</Answer>
+</Question>

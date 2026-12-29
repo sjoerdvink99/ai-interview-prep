@@ -1,0 +1,128 @@
+import { JaggedViz } from '../../viz/limits/JaggedViz'
+
+export const meta = {
+  title: 'Uneven abilities',
+  summary: 'What is hard for people is not always hard for AI, and the other way around. An average hides this.',
+  goals: [
+    'Explain why human intuition about difficulty fails for AI',
+    'Read a profile of skills instead of one average',
+    'Compute how likely a job is to succeed when it needs several skills',
+    'Test small variations of a task to find where a skill stops',
+  ],
+  terms: [
+    [
+      'Uneven abilities',
+      'Strong on some tasks and weak on others that look similar or easier.',
+      'Writes a good essay but miscounts its words',
+    ],
+    ['Skill profile', 'A separate score for each skill.', 'Counting 45%, email 97%'],
+    ['Weakest link', 'The needed skill with the lowest score.', 'Counting, in a job that needs counting and writing'],
+    ['Variation test', 'The same task with one small change.', 'The same sum with other names'],
+  ],
+}
+
+You meet someone who can explain contract law. You would trust them to count the items on a list.
+
+With people that is a safe guess. With AI it is not.
+
+## The idea in plain words
+
+For people, skills come in a fairly fixed order. Someone who can do long division can also add. So when you see a person do something hard, you assume they can do the easier things too.
+
+AI models learned in a different way, from huge amounts of text. What is easy for them depends on what that text contained and not on what a child learns first. So the order is different. Picture a coastline where some parts reach far into the sea and others are cut deep into the land. If you know one point, you do not know the next one. [Dell'Acqua and colleagues](https://doi.org/10.2139/ssrn.4573321) call this the jagged technological frontier.
+
+This has two results. **You cannot use your own sense of difficulty to guess what a model can do.** And **one average tells you little about the job you care about.**
+
+## See it
+
+All three have the same average of 75%. Choose the skills your job needs.
+
+<JaggedViz />
+
+<Callout type="try">
+
+1. The person's bars go down from left to right, because the tasks are sorted by how hard they are for people.
+2. Switch to model A. The order is gone. It scores 45% on counting and 80% on law.
+3. The job needs counting and email. The person finishes it 88% of the time, model A 44% and model B 64%.
+4. Deselect counting and select summary. Now model A finishes 92%, the person 77% and model B 64%. The best choice changed and no average did.
+
+</Callout>
+
+## Why jobs fail more often than skills
+
+If a job needs several skills, all of them have to work. When failures are independent, you multiply.
+
+| Job needs                   | Model A            | Whole job |
+| --------------------------- | ------------------ | --------- |
+| Email                       | 0.97               | 97%       |
+| Email and summary           | 0.97 × 0.95        | 92%       |
+| Email, summary and counting | 0.97 × 0.95 × 0.45 | 41%       |
+
+One weak skill pulls the whole job down. The lesson on [compounding errors](/courses/multi-agent-systems/#/learn/agents/compounding-errors) shows the same effect for long chains of steps.
+
+<Callout type="example">
+
+A simple cipher replaces each letter with another one. Decoding it follows a fixed rule. The rule does not care what the hidden sentence says.
+
+[McCoy and colleagues](https://arxiv.org/abs/2309.13638) gave GPT-4 such ciphers. When the hidden text was a likely sentence, it decoded **51%** correctly. When the hidden text was an unlikely series of words, it decoded only **13%**.
+
+For a person who follows the rule letter by letter, the two tasks are equally hard. For the model they are not, because it was trained to predict likely text. If you had tested only normal sentences, you would have overestimated the skill almost four times.
+
+</Callout>
+
+## Finding the edge
+
+You find the edge of a skill by changing one thing at a time.
+
+- **Likely or unlikely.** Use a rare name or an unusual answer.
+- **Short or long.** Make the same task two, four and eight times longer.
+- **Clean or cluttered.** Add a sentence that does not matter. On grade school math this alone caused drops of [up to 65%](https://arxiv.org/abs/2410.05229).
+- **Common or rare format.** Ask for the same content in another layout or language.
+
+If the score stays flat, you have evidence for a general skill. If it falls, you have found the edge. The lesson on [shortcuts](#/learn/validity/shortcuts) explains what models may be doing instead.
+
+<Callout type="warn">
+
+**Reasoning from hard to easy.** "It passed the bar exam, so it can surely fill in this form." For AI this step needs its own evidence. Test the form.
+
+</Callout>
+
+<Callout type="research">
+
+Uneven abilities are a central problem for people who work with AI, because they have to decide when to trust it. One good study design is to ask people to predict where the model will fail, and then compare the prediction with the real profile. [Vafa and colleagues](https://arxiv.org/abs/2406.01382) did this for 79 tasks. The lesson on [human and AI teams](#/learn/real-world/human-ai-teams) builds on this.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does "it can do hard things, so it can do easy things" work for people but not for AI?
+
+<Answer>
+People learn skills in a similar order, so a hard skill is evidence for the easier ones. A model learned from text in another way, so its order of difficulty is different.
+</Answer>
+</Question>
+
+<Question>
+A job needs three skills with success rates of 0.9, 0.9 and 0.5. How often does it succeed?
+
+<Answer>
+0.9 × 0.9 × 0.5 = 0.405, so about 41% of the time, if the failures are independent. The weakest skill limits the job.
+</Answer>
+</Question>
+
+<Question>
+Two models both average 75% on a benchmark. What do you ask next?
+
+<Answer>
+Ask for the score per skill, and look at the skills your own job needs.
+</Answer>
+</Question>
+
+<Question>
+What does the cipher study show?
+
+<Answer>
+The model did much better when the answer was likely text, although the rule was the same. So the score depended on something that has nothing to do with the skill of decoding.
+</Answer>
+</Question>

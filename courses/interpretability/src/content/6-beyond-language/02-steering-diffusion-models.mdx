@@ -1,0 +1,180 @@
+import { DiffusionViz } from '../../viz/DiffusionViz'
+
+export const meta = {
+  title: 'Steering diffusion models',
+  summary: 'Image generators turn noise into pictures by following a learned field of arrows. Guidance, the knob behind every prompt-following image model, is adding a vector to those arrows.',
+  goals: [
+    'Explain what the score ∇ₓ log p(x) is and which way it points',
+    'Describe sampling as repeatedly stepping along the score, plus a little noise',
+    'Derive classifier guidance from Bayes’ rule in three steps',
+    'Read the classifier-free guidance formula as a steering vector',
+    'Name two ways to steer inside a diffusion network: latent directions and low-rank sliders',
+  ],
+  notation: [
+    ['\\mathbf{x}_t', 'x at time t', 'A noisy image at noise level t'],
+    ['\\sigma_t', 'sigma t', 'How much noise has been added at step t'],
+    ['p(\\mathbf{x})', 'p of x', 'How likely image x is under the data'],
+    ['\\nabla_{\\mathbf{x}} \\log p(\\mathbf{x})', 'grad x of log p of x', 'The score: the direction in which images become more likely fastest'],
+    ['\\mathbf{s}_\\theta(\\mathbf{x}_t, t)', 's theta', 'A network trained to approximate the score'],
+    ['\\boldsymbol{\\epsilon}_\\theta(\\mathbf{x}_t, t, y)', 'epsilon theta', 'A network that predicts the added noise, given condition y'],
+    ['\\eta', 'eta', 'Step size of one sampling step'],
+    ['y', 'y', 'The condition: a class label or a text prompt'],
+    ['\\varnothing', 'null', 'The empty condition: no prompt'],
+    ['p(y \\mid \\mathbf{x})', 'p of y given x', 'A classifier: how likely class y is for image x'],
+    ['w', 'w', 'Guidance scale: how hard to push toward the condition'],
+    ['\\Delta W = BA', 'delta W equals B A', 'A low-rank weight update, as in LoRA and Concept Sliders'],
+  ],
+}
+
+So far most steering examples lived inside language models. But the core trick, **add a vector to change behavior**, is older and more visible in image generators. There you can literally watch it work.
+
+## The idea
+
+A diffusion model ([Ho et al. 2020](https://arxiv.org/abs/2006.11239)) generates an image the way a sculptor reveals a statue. It starts from pure static and removes a little noise at a time. At every step, a network looks at the noisy picture and says "move each pixel a bit *this* way to look more like a real image". Those "this way" arrows form a vector field. Following the arrows turns noise into a picture.
+
+<Callout type="plain">
+Generation is following arrows from noise to data. Steering a diffusion model means adding an extra arrow at every step, so the walk ends somewhere you chose.
+</Callout>
+
+## Step 1: a network that predicts noise
+
+The lesson on [diffusion models](/courses/ai-foundations/#/learn/beyond-text/diffusion-models) explains how these networks are trained. All you need here is the result. A noisy image is $\mathbf{x}_t = \mathbf{x}_0 + \sigma_t\,\boldsymbol{\epsilon}$, a clean image $\mathbf{x}_0$ plus noise $\boldsymbol{\epsilon}$ of strength $\sigma_t$. The network $\boldsymbol{\epsilon}_\theta(\mathbf{x}_t, t)$ looks at $\mathbf{x}_t$ and guesses the noise.
+
+## Step 2: the score is an arrow toward the data
+
+The key object is the **score**, the [gradient](#/learn/calculus/gradients) of the log-probability of an image:
+
+<Breakdown
+  tex="\mathbf{s}(\mathbf{x}) = \nabla_{\mathbf{x}} \log p(\mathbf{x})"
+  parts={[
+    ['p(\\mathbf{x})', 'how likely image x is: high for realistic images, tiny for static'],
+    ['\\log p(\\mathbf{x})', 'the same, on a log scale (easier to work with)'],
+    ['\\nabla_{\\mathbf{x}}', 'the gradient: for each pixel, which way to change it to increase the log-probability fastest'],
+    ['\\mathbf{s}(\\mathbf{x})', 'an arrow, at every possible image, pointing toward more realistic images'],
+  ]}
+/>
+
+Learning to denoise turns out to be the same as learning the score ([Vincent 2011](https://doi.org/10.1162/NECO_a_00142); [Song & Ermon 2019](https://arxiv.org/abs/1907.05600)). The best guess of the noise points straight *away* from the data, so flipping its sign points *toward* it:
+
+$$
+\mathbf{s}_\theta(\mathbf{x}_t, t) \approx -\frac{\boldsymbol{\epsilon}_\theta(\mathbf{x}_t, t)}{\sigma_t}
+$$
+
+## Step 3: sampling follows the arrows
+
+To generate, start from random noise and repeat: take a small step along the score, then add a little fresh noise so samples do not all collapse onto the single most likely image. This is **Langevin dynamics**:
+
+<Breakdown
+  tex="\mathbf{x} \leftarrow \mathbf{x} + \frac{\eta}{2}\,\mathbf{s}(\mathbf{x}) + \sqrt{\eta}\,\mathbf{z}, \qquad \mathbf{z} \sim \mathcal{N}(\mathbf{0}, I)"
+  parts={[
+    ['\\leftarrow', 'replace x with the right-hand side (one update step)'],
+    ['\\frac{\\eta}{2}\\,\\mathbf{s}(\\mathbf{x})', 'a small step along the arrow, with step size η'],
+    ['\\sqrt{\\eta}\\,\\mathbf{z}', 'a small random jiggle'],
+  ]}
+/>
+
+Diffusion samplers do this while slowly lowering the noise level. Early on, the arrows only sort out the coarse layout. Late steps fill in fine detail.
+
+Below, the "images" are 2D points from three classes, each a [Gaussian](#/learn/probability/gaussian) blob.
+
+<DiffusionViz />
+
+<Callout type="try">
+1. Press **Animate sampling**. Forty dots start as random noise spread over the whole square and follow the gray arrows into the three blobs. The trails show their recent path.
+2. With $w = 0$ the samples split roughly evenly: compare the three percentages.
+3. Pick *birds*, set $w$ to about $3$, and animate again. The arrows now lean toward the bird blob, and nearly every sample ends up a bird.
+4. Switch to *cats* and watch the arrows swing toward the top-left blob.
+</Callout>
+
+## Step 4: guidance is Bayes’ rule on arrows
+
+How do you ask for a *bird*? You want the score of $p(\mathbf{x} \mid y)$: realistic images *given* the class $y$. Three moves get you there.
+
+1. [Bayes’ rule](#/learn/probability/bayes): $p(\mathbf{x} \mid y) = p(y \mid \mathbf{x})\,p(\mathbf{x}) / p(y)$.
+2. Take logs, which turns products into sums: $\log p(\mathbf{x} \mid y) = \log p(y \mid \mathbf{x}) + \log p(\mathbf{x}) - \log p(y)$.
+3. Take the gradient with respect to $\mathbf{x}$. The last term does not depend on $\mathbf{x}$, so it vanishes:
+
+<Breakdown
+  tex="\nabla_{\mathbf{x}} \log p(\mathbf{x} \mid y) = \underbrace{\nabla_{\mathbf{x}} \log p(\mathbf{x})}_{\text{realistic}} + \underbrace{\nabla_{\mathbf{x}} \log p(y \mid \mathbf{x})}_{\text{looks like class } y}"
+  parts={[
+    ['\\nabla_{\\mathbf{x}} \\log p(\\mathbf{x})', 'the ordinary score: toward any realistic image'],
+    ['p(y \\mid \\mathbf{x})', 'a classifier’s confidence that x belongs to class y'],
+    ['\\nabla_{\\mathbf{x}} \\log p(y \\mid \\mathbf{x})', 'an extra arrow toward where the classifier is more confident it sees y'],
+  ]}
+/>
+
+The class-conditional score is the ordinary score **plus one extra vector**. **Classifier guidance** ([Dhariwal & Nichol 2021](https://arxiv.org/abs/2105.05233)) multiplies that extra vector by a strength $w$:
+
+$$
+\tilde{\mathbf{s}} = \nabla_{\mathbf{x}} \log p(\mathbf{x}) + w\,\nabla_{\mathbf{x}} \log p(y \mid \mathbf{x})
+$$
+
+At $w = 1$ you sample from the true class-conditional distribution. Above $1$ the arrows at each noise level belong to a distribution proportional to $p(\mathbf{x})\,p(y \mid \mathbf{x})^w$, which rewards places where the classifier is *very* sure. In real image models this gives more typical, less varied images.
+
+### Classifier-free guidance
+
+Training a separate classifier that works on noisy images is awkward. **Classifier-free guidance** ([Ho & Salimans 2022](https://arxiv.org/abs/2207.12598)) trains one network that sometimes sees the prompt $y$ and sometimes the empty condition $\varnothing$. At sampling time it runs both and pushes further in the direction of their difference:
+
+<Breakdown
+  tex="\tilde{\boldsymbol{\epsilon}} = \boldsymbol{\epsilon}_\theta(\mathbf{x}_t, \varnothing) + w\,\big(\boldsymbol{\epsilon}_\theta(\mathbf{x}_t, y) - \boldsymbol{\epsilon}_\theta(\mathbf{x}_t, \varnothing)\big)"
+  parts={[
+    ['\\boldsymbol{\\epsilon}_\\theta(\\mathbf{x}_t, \\varnothing)', 'the prediction without any prompt'],
+    ['\\boldsymbol{\\epsilon}_\\theta(\\mathbf{x}_t, y)', 'the prediction with the prompt'],
+    ['(\\dots - \\dots)', 'their difference: what the prompt adds'],
+    ['w', 'how strongly to apply that difference; above 1 means "even more than the prompt alone"'],
+  ]}
+/>
+
+<Callout>
+The bracket is a **difference of two predictions**, with and without the condition, scaled by $w$ and added back. That is exactly the recipe of a [steering vector](#/learn/steering/steering-vectors): a contrast between two conditions, multiplied by a strength. The only difference is that diffusion recomputes the vector at every denoising step. Some papers write the scale as $1 + w$, so check which convention they use.
+</Callout>
+
+## Steering inside the network
+
+Guidance acts on the network's output. You can also steer its internals:
+
+- **Semantic latent directions.** [Kwon et al. (2023)](https://arxiv.org/abs/2210.10960) found that the bottleneck of the denoising U-Net, which they call *h-space*, behaves like a semantic latent space. Adding one direction there changes an attribute, such as a smile or age, across many images. It is activation addition again.
+- **Concept Sliders.** [Gandikota et al. (2023)](https://arxiv.org/abs/2311.12092) train a small low-rank weight update $\Delta W = BA$ (a [LoRA](https://arxiv.org/abs/2106.09685) adapter) for one concept. Scaling it up or down at generation time turns the concept up or down like a slider. Here the steering lives in **weight space** rather than activation space.
+- **Sparse features.** Researchers have started training [sparse autoencoders](#/learn/steering/sparse-autoencoders) on diffusion activations (for example [Surkov et al. 2024](https://arxiv.org/abs/2410.22366)), to find readable features and clamp them, as with language models.
+
+<Callout type="warn">
+In this 2D toy, strong guidance does not visibly shrink the chosen blob. Deep inside the bird blob the classifier is already almost certain, so $p(y \mid \mathbf{x}) \approx 1$ and its gradient is close to zero. In real image data the classes overlap much more, so strong guidance reshapes far more of the distribution and visibly reduces variety.
+</Callout>
+
+<Callout type="steer">
+Everything you learned about steering strength carries over. A small $w$ or $\alpha$ barely changes the output. A large one gives a strong effect but also artifacts: oversaturated images under heavy guidance, much like incoherent text under heavy activation steering. Picking the scale is a trade-off between hitting the target and staying on the data.
+</Callout>
+
+## Check yourself
+
+<Question>
+In 1D, suppose the data is a Gaussian centered at $0$ with variance $1$, so $\log p(x) = -x^2/2 + \text{const}$. What is the score at $x = 3$, and which way does it point?
+
+<Answer>
+The score is the derivative, $-x$. At $x = 3$ it is $-3$: an arrow pointing back toward $0$, where the data is. The farther away you are, the stronger the pull.
+</Answer>
+</Question>
+
+<Question>
+Why does $p(y)$ disappear when you take $\nabla_{\mathbf{x}} \log p(\mathbf{x} \mid y)$?
+
+<Answer>
+$\log p(\mathbf{x} \mid y) = \log p(y \mid \mathbf{x}) + \log p(\mathbf{x}) - \log p(y)$. The last term does not depend on $\mathbf{x}$, so its gradient with respect to $\mathbf{x}$ is zero. That is convenient, because $p(y)$ is often impossible to compute.
+</Answer>
+</Question>
+
+<Question>
+In classifier-free guidance, what do $w = 0$ and $w = 1$ give you?
+
+<Answer>
+$w = 0$ gives $\boldsymbol{\epsilon}_\theta(\mathbf{x}_t, \varnothing)$: plain generation with no prompt. $w = 1$ gives $\boldsymbol{\epsilon}_\theta(\mathbf{x}_t, y)$: the ordinary prompted model. Values above $1$ push past the prompted model, in the direction the prompt adds.
+</Answer>
+</Question>
+
+<Question>
+How is classifier-free guidance like a contrastive steering vector?
+
+<Answer>
+Both take the difference between two conditions (with and without the prompt, or positive and negative inputs), multiply it by a strength, and add it. The difference is that guidance recomputes its vector at every denoising step, for the current noisy image.
+</Answer>
+</Question>

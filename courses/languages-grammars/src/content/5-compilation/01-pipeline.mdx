@@ -1,0 +1,104 @@
+import { PipelineViz } from '../../viz/PipelineViz'
+
+export const meta = {
+  title: 'The compiler pipeline',
+  summary: 'Everything so far, connected. A compiler is a chain of translations between representations, each one checked.',
+  plain: 'A compiler does not jump from your text to machine instructions in one go. It works like an assembly line: one station chops the text into words, the next builds a tree, the next checks that the tree makes sense, and the last turns it into instructions. Each station hands a more structured version of the program to the next, and each one catches its own kind of mistake.',
+  terms: [
+    ['compiler', 'A program that translates a program in one language into another, usually lower-level, language before it runs.'],
+    ['interpreter', 'A program that runs another program directly, by walking its tree or its instructions, without translating it ahead of time.'],
+    ['phase', 'One stage of a compiler, which takes one representation of the program and produces the next.'],
+    ['semantic analysis', 'The phase that checks meaning rather than form, such as whether every variable is defined and the types fit.'],
+    ['intermediate representation (IR)', 'A form of the program used inside a compiler, between the source language and the machine code, designed to be easy to analyse and transform.'],
+    ['front end, middle end, back end', 'The three groups of compiler phases: understanding the source language, improving the program, and producing code for a specific machine.'],
+    ['bytecode', 'Simple instructions for a virtual machine implemented in software, rather than for a physical processor.'],
+    ['just-in-time (JIT) compilation', 'Compiling parts of a program while it is already running, typically the parts that run most often.'],
+  ],
+  goals: [
+    'Name the phases of a compiler and the representation each consumes and produces',
+    'Say which formalism each phase rests on (regular, context-free, inference rules)',
+    'Explain front end, middle end and back end',
+    'Explain the difference between a compiler and an interpreter',
+  ],
+  notation: [
+    ['\\Sigma^* \\to \\text{Tok}^* \\to \\text{AST} \\to \\text{IR} \\to \\text{Code}', 'the pipeline', 'Representations from source to target'],
+    ['\\text{front end}', 'front end', 'Language-specific: lexing, parsing, checking'],
+    ['\\text{back end}', 'back end', 'Machine-specific: code generation'],
+  ],
+}
+
+This lesson connects everything so far. A **compiler** is a program that translates programs: from the language you write in to one a machine can run. It does this not in one leap but as a **chain of translations**, each from one representation to a more structured or more executable one.
+
+## The phases, one formalism each
+
+Each step in the chain is called a **phase**, and each rests on a formalism from this course:
+
+1. **Lexing**: characters → tokens. Built on *regular languages and DFAs* (module 1, lesson 3.1).
+2. **Parsing**: tokens → tree. Built on *context-free grammars* and the LL, LR and Pratt parsers (modules 2–3).
+3. **Semantic analysis**: tree → checked tree. Checks *meaning* rather than form, using *scope and typing rules* (module 4).
+4. **Code generation**: tree → instructions. Built on *compilation schemes* (lesson 5.2).
+5. **Execution**: running the instructions on a machine.
+
+As a chain of representations, from strings of characters ($\Sigma^*$) to strings of tokens, then a tree, then an intermediate form, then code:
+
+$$
+\Sigma^* \;\to\; \text{Tok}^* \;\to\; \text{AST} \;\to\; \text{IR} \;\to\; \text{Code}
+$$
+
+Each arrow is one translation, and each representation is more structured than the one before it.
+
+<PipelineViz />
+
+## Each phase catches its own kind of error
+
+Break the program on purpose:
+
+- `let r = 3 in r # 2` is a **lexical** error: no token type matches `#`, so the lexer stops.
+- `let r = 3 r * 2` is a **syntax** error: every token is fine, but the parser expected `in`.
+- `if 1 then 2 else 3` is a **type** error: the tokens are fine and the tree is fine, but the meaning is not, because the condition is a number.
+
+This is why compiler error messages differ in kind: "unexpected character", "expected `in`", "condition must be Bool". Each comes from a different phase, with a different formalism behind it, and each phase can only see the mistakes its formalism can describe.
+
+## Front, middle and back
+
+Real compilers group the phases into three parts:
+
+- **Front end**: everything specific to the *source language*. Lexing, parsing and semantic analysis. Its output is an **intermediate representation** (IR): a form of the program designed for the compiler's own use, simpler and more uniform than the source language.
+- **Middle end**: improvements to the IR that do not depend on the language or the machine, called optimizations (lesson 5.3).
+- **Back end**: everything specific to the *target machine*. It chooses which of the processor's instructions to use and decides which values live in the processor's few fast storage slots, its *registers*.
+
+Why bother with a shared IR in the middle? Suppose you support 3 languages on 4 kinds of processor. Translating each language straight to each processor needs $3 \times 4 = 12$ translators. With a shared IR you need 3 front ends and 4 back ends, $3 + 4 = 7$ pieces. In general $m + n$ instead of $m \times n$. [Strong et al. (1958)](https://doi.org/10.1145/368892.368915) already proposed a shared intermediate language for this reason. **LLVM** ([Lattner and Adve, 2004](https://doi.org/10.1109/CGO.2004.1281665)) is the best-known example: an open-source compiler toolkit whose IR is shared by the C, Rust, Swift and Julia front ends, with one optimizer and back ends for many processors.
+
+<Callout type="note">
+An **interpreter** runs the AST (or IR) directly, like the evaluator of lesson 4.3. A **compiler** translates it ahead of time. Most modern systems mix the two. Python compiles your code to **bytecode**, simple instructions for a software machine (lesson 5.2), and then interprets that. JavaScript engines start by interpreting, notice which code runs most often, and compile just that code to machine instructions while the program is running. This is called **just-in-time** (JIT) compilation ([Aycock, 2003](https://doi.org/10.1145/857076.857077)).
+</Callout>
+
+<Callout type="lens">
+The pipeline is a template for **human–AI systems that turn intent into action**: natural language → structured IR (constrained by a grammar) → validated IR (types, scope) → execution. Each stage is a place where a person can inspect, correct or approve, and each formalism decides which errors can be caught there. Putting the human checkpoint at the IR, rather than at the raw text or the final effect, is often what makes these systems trustworthy: the IR is structured enough to check and still readable enough to understand.
+</Callout>
+
+## Check yourself
+
+<Question>
+Which phase reports the error in `let r = 3 r * 2`?
+
+<Answer>
+The parser. Lexing succeeds, since every piece is a valid token, but the grammar requires `in` after the bound expression.
+</Answer>
+</Question>
+
+<Question>
+Which phase rejects `let x = 1 in y`, and how?
+
+<Answer>
+Semantic analysis. Lexing and parsing succeed, but `y` is free (lesson 4.2). The type checker's T-Var rule cannot apply, because $y$ has no entry in $\Gamma$: in notation, $y \notin \text{dom}(\Gamma)$, "y is not in the domain of Gamma".
+</Answer>
+</Question>
+
+<Question>
+Could the *parser* reject `if 1 then 2 else 3` instead, by using a grammar with separate nonterminals for number expressions and boolean expressions?
+
+<Answer>
+For programs without variables, yes: a grammar can have a `BoolExpr` nonterminal and only allow that after `if`. But variables break it. In `let b = 1 < 2 in if b then 2 else 3`, whether `if b` is acceptable depends on how `b` was bound, which may be far away in the text. Matching uses to their binders is beyond context-free grammars (lessons 4.2 and 2.8), so this check belongs to semantic analysis.
+</Answer>
+</Question>

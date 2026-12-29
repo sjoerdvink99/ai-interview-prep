@@ -1,0 +1,107 @@
+import { ParetoViz } from '../../viz/prompts/ParetoViz'
+
+export const meta = {
+  title: 'Evolving prompts',
+  summary: 'Keep a varied group of prompts, change them bit by bit, and learn from what went wrong. Variety protects the search from getting stuck.',
+  goals: [
+    'Explain mutation and selection for prompts',
+    'Say what is special about Promptbreeder',
+    'Explain why GEPA keeps prompts that are best at only one task',
+    'Compare feedback in words with a single score',
+  ],
+  terms: [
+    ['Mutation', 'A small change to a candidate.', 'Adding "check the units" to a prompt'],
+    ['Population', 'The group of candidates that a search keeps.', '50 prompts'],
+    ['Pareto front', 'The candidates that nobody else beats everywhere.', 'The best prompt for each task'],
+  ],
+  papers: ['fernando-2023', 'agrawal-2025'],
+}
+
+You must send one student to a quiz with four rounds. You pick the best allrounder. Now you may train students for a year and then pick. Would you also send home the only one who knows chemistry?
+
+## The idea in plain words
+
+A breeder does not keep only the single best plant. A plant with small fruit may resist a disease, and next year that may be what you need.
+
+A search for prompts can work the same way. It keeps a **population** of prompts. It makes small changes, called **mutations**, tests the results, and keeps a varied group instead of one winner.
+
+## Promptbreeder
+
+[Fernando et al. (2023)](https://arxiv.org/abs/2309.16797) evolve prompts with a model that writes the mutations. The model needs an instruction for that, such as "make this prompt more precise". Promptbreeder evolves those instructions as well.
+
+So it improves the prompts, and it also improves the way it improves them. That makes it a small case of [recursion](#/learn/foundations/the-loop). On the math problems from the last lesson, it reached 83.9% with a prompt that nobody would have written. The prompt was the single word "SOLUTION".
+
+## Who may stay?
+
+[GEPA](https://arxiv.org/abs/2507.19457), by Agrawal et al. (2025), gives a clear rule for who stays. Keep every prompt that is the best on at least one task. This group is close to what is called a **Pareto front**.
+
+<ParetoViz />
+
+<Callout type="try">
+
+1. With **Best average**, only prompt A stays. It is the best on one of the four tasks.
+2. Switch to **Best per task**. Three more prompts stay, and each of them beats A on some task.
+3. Look at prompt D. Its average is higher than that of B, and it is dropped. It is good at everything and best at nothing.
+
+</Callout>
+
+The next prompt can then combine the strengths of two specialists.
+
+## Feedback in words
+
+GEPA changes one more thing. Other methods see only a score. GEPA lets a model read the full record of what happened, including errors from tools, and write down what should change in the prompt. It is the idea of [Reflexion](#/learn/experience/learning-from-failure), used for a prompt that will serve all future tasks.
+
+This needs far fewer attempts. On six tasks, GEPA did 6% better on average than training the weights with reinforcement learning, and it used up to 35 times fewer attempts.
+
+<Callout type="example">
+
+A prompt for sorting customer mails gets one wrong.
+
+- **Score only.** "0 out of 1." The search must guess what to change.
+- **Words.** "The mail asked for a refund and mentioned a broken screen. It was sent to repairs. When a customer names an amount of money, choose refunds." This sentence can go straight into the next prompt.
+
+</Callout>
+
+<Callout type="warn">
+
+**Prompts that only grow.** If each error adds a rule, the prompt soon contains 80 special cases. It fits the examples you have seen and fails on new ones. Reward short prompts, or test on fresh examples in each round.
+
+</Callout>
+
+<Callout type="research">
+
+Keeping specialists is a general tool. It fits any search in which you care about several things at once, such as accuracy, cost and safety. One average hides the trade between them. A Pareto front shows it and leaves the choice to a person.
+
+</Callout>
+
+<Callout type="plain">
+
+Evolve a varied group instead of one champion. Keep the best for each task, let a model read what went wrong, and change the prompt accordingly. This can work with very few attempts.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does a search that keeps only the single best prompt get stuck?
+
+<Answer>
+All new prompts are small changes to the same one. If none of them is better, the search ends, even if a very different prompt would do better.
+</Answer>
+</Question>
+
+<Question>
+What does Promptbreeder improve besides the prompts?
+
+<Answer>
+The instructions that it uses to change prompts. It improves its own way of improving.
+</Answer>
+</Question>
+
+<Question>
+Why can feedback in words save so many attempts?
+
+<Answer>
+A sentence can name the cause and the fix. A score is one number, so you need many attempts to find out what it depends on.
+</Answer>
+</Question>

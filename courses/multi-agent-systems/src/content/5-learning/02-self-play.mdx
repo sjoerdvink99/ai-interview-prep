@@ -1,0 +1,118 @@
+import { PartnersViz } from '../../viz/learning/PartnersViz'
+import { SelfPlayViz } from '../../viz/learning/SelfPlayViz'
+
+export const meta = {
+  title: 'Playing against yourself',
+  summary: 'An agent that plays against copies of itself always has an opponent of its own level. It can also run in circles, or learn habits that nobody else understands.',
+  goals: [
+    'Explain why a copy of yourself is a good opponent',
+    'Show how self-play can run in circles, and how older versions prevent it',
+    'Tell the results in games of winning and in games of working together apart',
+    'Test whether an agent can work with a stranger',
+  ],
+  terms: [
+    ['Self-play', 'Training against copies of yourself.', 'Playing chess with both colors'],
+    ['Opponent pool', 'A collection of older versions to train against.', 'Every version from the last month'],
+    ['Cross-play', 'A test with partners from another training run.', 'Two strangers in one team'],
+  ],
+}
+
+A chess program wants to get better. Against a beginner it always wins, and against a champion it always loses. It learns little from either. Where does it find the right opponent?
+
+## The idea in plain words
+
+Look in the mirror. A copy of you is exactly as strong as you are. When you improve, it improves too, so the next game is just as hard. That is **self-play**.
+
+It works very well in some games. AlphaZero knew only the rules of chess and played against itself. After 4 hours of training it [was stronger than Stockfish](https://arxiv.org/abs/1712.01815), one of the strongest chess programs of that time. Those were 4 hours on thousands of special chips.
+
+## Running in circles
+
+Self-play has a trap. Beating yourself is not the same as getting better. Rock, paper, scissors shows why.
+
+<SelfPlayViz />
+
+<Callout type="try">
+
+1. Train against the latest version and drag the round slowly from 1 to 7. The dot jumps from rock to paper to scissors and back to rock.
+2. Every version beats the one before, and none of them is any good. A perfect rival wins every time.
+3. Switch to all past versions and drag the round to 300. The dot now moves in smaller and smaller steps toward the center.
+
+</Callout>
+
+Version 2 beats version 1 with paper. Version 3 beats version 2 with scissors. Version 4 beats version 3 with rock, and that is version 1 again.
+
+The fix is an **opponent pool**. Keep the old versions and play against all of them. A trick that works only on the latest version no longer pays. [Heinrich and colleagues](https://proceedings.mlr.press/v37/heinrich15.html) built this into self-play in 2015, and [AlphaStar](https://doi.org/10.1038/s41586-019-1724-z) trained a whole league of rivals for StarCraft II.
+
+<Callout type="example">
+
+You played rock 5 times, paper 3 times and scissors 2 times. What is the best answer to all of that?
+
+- **Paper** beats rock and loses to scissors, so $5 - 2 = 3$.
+- **Rock** beats scissors and loses to paper, so $2 - 3 = -1$.
+- **Scissors** beats paper and loses to rock, so $3 - 5 = -2$.
+
+Paper wins. The next round adds a paper, and the mix is a little more even.
+
+</Callout>
+
+## A secret language
+
+In chess you want to beat others. In a team you want to work with them, and there self-play has another trap.
+
+[Hanabi](https://arxiv.org/abs/1902.00506) is a card game in which players help each other with a few hints. Agents that train with themselves invent private signals. "I point at the red card" may come to mean "throw away your oldest card". Between two copies this works perfectly. A stranger has no idea.
+
+<PartnersViz />
+
+<Callout type="try">
+
+1. With their own team, both methods score about 24 of 25 points.
+2. Switch to a stranger. Plain self-play falls to 2.5 points.
+3. The other method was trained for strangers. It keeps 22 points.
+
+</Callout>
+
+A test with a partner from another training run is called **cross-play**. In the second method, [Hu and colleagues](https://arxiv.org/abs/2003.02979) shuffled the card colors in a different way for each player during training. Private signals built on colors stopped working, so the agents had to find signals that a stranger can use. This method also had an extra training task, in which an agent predicts whether a card can be played or thrown away. The extra task alone reached 17.7 points with a stranger, and both together reached 22.
+
+<Callout type="research">
+
+The game of Diplomacy needs both skills, since players make deals and break them. For [CICERO](https://ai.meta.com/research/cicero/), Meta [combined a language model with planning](https://doi.org/10.1126/science.ade9097) in 2022. Pure self-play was not enough here, because the agent had to make sense to people. In 40 online games it scored more than double the average of the human players. It ranked in the top 10% of those who played more than one game.
+
+</Callout>
+
+<Callout type="warn">
+
+**Testing a team only with itself.** Your agents may do well together because they share one model and one style. Swap one of them for another model, or for a person. If the score collapses, they were relying on habits that nobody wrote down.
+
+</Callout>
+
+<Callout type="plain">
+
+Self-play gives an agent an opponent of its own level. Keep older versions as opponents, or it can run in circles. For teamwork, always test with a stranger.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Version 10 beats version 9, and version 9 beats version 8. Does version 10 beat version 8?
+
+<Answer>
+You do not know. As in rock, paper, scissors, version 8 may beat version 10. Test against several old versions.
+</Answer>
+</Question>
+
+<Question>
+Why does a chess program learn little from a much stronger opponent?
+
+<Answer>
+It loses every game, whatever it tries. If all moves lead to the same result, the result cannot show which moves were better.
+</Answer>
+</Question>
+
+<Question>
+Two agents score 24 together, and 3 with partners from another run. What did they learn?
+
+<Answer>
+Private habits. They learned to read each other, and they did not learn to play well with others.
+</Answer>
+</Question>

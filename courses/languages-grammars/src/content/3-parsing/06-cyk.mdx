@@ -1,0 +1,149 @@
+import { CykViz } from '../../viz/CykViz'
+
+export const meta = {
+  title: 'Chart parsing: CYK',
+  summary: 'A table-filling parser that works for any context-free grammar. Fill a triangle of substrings from the bottom up.',
+  plain: 'CYK checks a sentence by working out, for every short piece of it, which kinds of phrase that piece could be, and writing the answers in a triangular table. Longer pieces are then figured out by combining answers for shorter pieces, so nothing is ever worked out twice. If the whole sentence can be the start symbol, it is in the language. It works for every context-free grammar, even ambiguous ones, at the cost of being slower than LL or LR.',
+  terms: [
+    ['general parser', 'A parser that works for every context-free grammar, including ambiguous ones, not just a well-behaved subset.'],
+    ['CYK algorithm', 'A general parser, named after Cocke, Younger and Kasami, that fills a triangular table of substrings from short to long.'],
+    ['Chomsky normal form', 'A restricted grammar shape in which every rule produces either exactly two nonterminals or exactly one terminal.'],
+    ['dynamic programming', 'Solving a big problem by solving every smaller sub-problem once, storing the answers in a table and combining them.'],
+    ['chart', 'The table of a chart parser, which stores every analysis of every substring once so they can be shared.'],
+    ['split point', 'The position where a substring is cut into a left part and a right part when trying a two-symbol rule.'],
+    ['parse forest', 'A compact representation of all the parse trees of a string at once.'],
+    ['Earley parser', 'A general parser that works on any context-free grammar directly, without converting it first, and is fast on well-behaved grammars.'],
+  ],
+  goals: [
+    'State Chomsky Normal Form and why CYK needs it',
+    'Fill a CYK table by hand for a short input',
+    'Explain the O(n³·|G|) running time',
+    'Name Earley and GLR as general parsers used in practice',
+  ],
+  notation: [
+    ['A \\to BC \\mid a', 'Chomsky normal form', 'Every rule has two nonterminals or one terminal'],
+    ['T[i, j]', 'cell i, j', 'Nonterminals deriving the substring wᵢ … wⱼ'],
+    ['A \\in T[i,j] \\iff \\exists k, A \\to BC.\\ B \\in T[i,k] \\land C \\in T[k{+}1,j]', 'the CYK recurrence', 'Combine two adjacent spans'],
+    ['O(n^3 |G|)', 'cubic time', 'n² cells × n split points × rules'],
+  ],
+}
+
+**The problem:** decide whether a string belongs to the language of *any* context-free grammar, even an ambiguous one, and find its parse trees.
+
+## Why a general parser?
+
+LL and LR parsers are fast, but they accept only well-behaved grammars, and they fail on ambiguous ones. Sometimes you cannot choose the grammar: it is ambiguous on purpose, as for natural language, or it was written for people rather than for parsers. Then you need a **general parser**, one that works for every context-free grammar.
+
+The simplest is **CYK** (after Cocke, [Younger](https://doi.org/10.1016/S0019-9958%2867%2980007-X) and Kasami, who found it independently in the 1960s). It is a **dynamic programming** algorithm: instead of trying whole parse trees one after another, it solves every small sub-problem once, writes the answer in a table, and builds bigger answers out of smaller ones.
+
+## The sub-problem: what can this piece be?
+
+For every piece (substring) of the input, CYK asks: *which nonterminals could produce exactly this piece?* It answers for pieces of length 1 first, then length 2, and so on, up to the whole input. The input is in the language if the start symbol can produce the whole thing.
+
+## Chomsky normal form
+
+To keep each step simple, CYK requires the grammar to be in **Chomsky normal form** (CNF), from [Chomsky (1959)](https://doi.org/10.1016/S0019-9958%2859%2990362-6). Every rule must have one of two shapes:
+
+$$
+A \to B\,C \qquad\text{or}\qquad A \to a
+$$
+
+In words: a nonterminal produces either exactly two nonterminals, or exactly one terminal. This means every phrase longer than one token is built from exactly two smaller phrases placed side by side.
+
+Every context-free grammar can be converted to CNF (apart from the empty string, which needs special handling). You remove rules that produce nothing ($A \to \varepsilon$), remove rules that just rename ($A \to B$), give each terminal inside a longer rule its own nonterminal, and split long right sides into chains of two-symbol rules. For example, `S → a S b | ε`, without its empty string, becomes the grammar in the figure's second preset:
+
+```
+S -> A T | A B
+T -> S B
+A -> a
+B -> b
+```
+
+Here `A` and `B` stand for the single letters, `T` for "an S followed by a b", and `S → A B` covers the shortest case `ab`.
+
+## Filling the table by hand: a a b b
+
+Write $T[i, j]$ for the set of nonterminals that can produce the piece from position $i$ to position $j$. Take the input `a a b b` (positions 1 to 4) and the grammar above.
+
+**Length 1.** Each single letter: $T[1,1] = T[2,2] = \{A\}$ because $A \to a$, and $T[3,3] = T[4,4] = \{B\}$ because $B \to b$.
+
+**Length 2.** A piece of two letters can only be split one way, into two letters.
+
+- `a a` (positions 1–2): we need a rule $X \to A\,A$. There is none, so the cell is empty.
+- `a b` (positions 2–3): the rule $S \to A\,B$ fits. $T[2,3] = \{S\}$.
+- `b b` (positions 3–4): no rule $X \to B\,B$. Empty.
+
+**Length 3.** Now there are two ways to split each piece.
+
+- `a a b` (1–3): split as `a` + `a b` gives $A$ then $S$; no rule $X \to A\,S$. Split as `a a` + `b`: the left part is empty. So the cell is empty.
+- `a b b` (2–4): split as `a b` + `b` gives $S$ then $B$, and $T \to S\,B$ fits. $T[2,4] = \{T\}$.
+
+**Length 4.** The whole input. Split as `a` + `a b b` gives $A$ then $T$, and $S \to A\,T$ fits. So $S \in T[1,4]$: the string is accepted.
+
+## The recurrence
+
+The general rule, stated in words first: a nonterminal $A$ can produce a piece if the piece can be cut somewhere into a left part and a right part, and some rule $A \to B\,C$ has $B$ producing the left part and $C$ producing the right.
+
+- **Length 1**: $A \in T[i, i]$ if there is a rule $A \to w_i$, where $w_i$ is the $i$-th token.
+- **Longer pieces**: $A \in T[i, j]$ if some rule $A \to BC$ and some **split point** $k$ between $i$ and $j$ give $B \in T[i, k]$ and $C \in T[k{+}1, j]$.
+
+Fill the table by increasing length, and accept if $S \in T[1, n]$, where $n$ is the input length.
+
+## Try it
+
+The figure draws the table as a triangle. The tokens sit along the bottom. The row just above them holds the length-1 cells, the next row the length-2 cells, and so on; the single cell at the top covers the whole input. Each cell sits above the piece of input it covers.
+
+<CykViz />
+
+What to watch:
+
+- Switch to the aⁿbⁿ preset, type `a a b b`, rewind the stepper to the start and step forward. Compare each cell with the hand computation above. The panel shows which split and which rule put each nonterminal in the current cell.
+- Notice that every cell is computed only from cells *below* it. By the time a cell is filled, everything it needs is already known.
+- Try `a a b b b`. The top cell receives $T$ (an $S$ followed by one more `b`) but not $S$, so the string is rejected.
+
+## Sharing is what makes it fast
+
+The table is a **chart**: it stores every analysis of every substring exactly once, and every larger analysis that needs it shares it. An ambiguous grammar can give a string exponentially many trees, so trying them one by one would take astronomically long. But there are only about $n^2/2$ cells, so the chart stays small.
+
+How long does it take? Recall big-O from lesson 2.8: it describes how running time grows with the input length $n$. There are about $n^2$ cells, each cell tries up to $n$ split points, and at each split it checks every rule of the grammar, whose size is written $|G|$. Multiplying gives
+
+$$
+O(n^3\,|G|)
+$$
+
+read aloud as "cubic in the input length, times the size of the grammar". Doubling the input makes the work roughly eight times larger. That is fine for sentences, but too slow for a large source file, which is why compilers use LL or LR, which take time proportional to $n$.
+
+## In practice
+
+- **Earley** parsing ([Earley, 1970](https://doi.org/10.1145/362007.362035)) works with any context-free grammar directly, with no conversion to CNF. Like CYK it takes cubic time in the worst case, but it is much faster on well-behaved grammars: proportional to $n^2$ for unambiguous ones and to $n$ for most LR grammars. Lark, Marpa and many language-processing tools use it, and lesson 6.4 uses it to constrain an LLM's output.
+- **GLR** ("generalized LR", lesson 3.5, [Tomita, 1987](https://aclanthology.org/J87-1004/)) runs an LR parser and, whenever the table has a conflict, follows every option in parallel instead of giving up. Tree-sitter, Bison's `%glr-parser` mode and parsers for C++ (whose grammar is famously ambiguous) use it.
+
+<Callout type="lens">
+A chart represents **all** interpretations compactly. That is valuable when you want to present alternatives rather than one guess: the set of all parses, called a **parse forest** ([Billot and Lang, 1989](https://aclanthology.org/P89-1018/)), can be ranked or filtered later by types, context or the user. It is a principled way to keep ambiguity around until something can resolve it, which mixed-initiative interfaces often need.
+</Callout>
+
+## Check yourself
+
+<Question>
+Is `S → A B C` in Chomsky normal form? If not, how would you fix it?
+
+<Answer>
+No: the right side has three nonterminals, and CNF allows exactly two. Introduce a helper: `S → A X` and `X → B C`.
+</Answer>
+</Question>
+
+<Question>
+How many cells does the CYK table have for an input of length $n$?
+
+<Answer>
+$n(n+1)/2$: one per piece $w_i \cdots w_j$ with $i \le j$. For `a a b b` that is $4 \cdot 5 / 2 = 10$ cells.
+</Answer>
+</Question>
+
+<Question>
+Why does CYK need rules with exactly two symbols on the right?
+
+<Answer>
+So that every piece splits into exactly two parts at a single split point, and each cell is computed from pairs of smaller cells. With longer right sides you would have to try every way of cutting a piece into three or more parts at once, which makes each step more complicated and slower.
+</Answer>
+</Question>

@@ -1,0 +1,136 @@
+import { RegexViz } from '../../viz/RegexViz'
+
+export const meta = {
+  title: 'Regular expressions',
+  summary: 'An algebraic notation for regular languages, and Thompson’s construction, which compiles it into an NFA.',
+  plain: 'A regular expression is a short formula that describes a whole set of strings, the way a search pattern such as “any word that starts with re” describes many words at once. It is built from just three moves: choose between two options, put one thing after another, and repeat something any number of times. Any such formula can be turned mechanically into a machine that checks strings against it, and any finite automaton can be turned back into a formula.',
+  goals: [
+    'Give the inductive definition of regular expressions and of L(R)',
+    'Translate between a short English description and a regex',
+    'Build the Thompson NFA for union, concatenation and star',
+    'State Kleene’s theorem: regexes, NFAs and DFAs describe the same languages',
+  ],
+  notation: [
+    ['R_1 \\mid R_2', 'R1 or R2', 'Union: L(R₁) ∪ L(R₂)'],
+    ['R_1 R_2', 'R1 then R2', 'Concatenation: L(R₁)L(R₂)'],
+    ['R^*', 'R star', 'Zero or more repetitions: L(R)*'],
+    ['R^+', 'R plus', 'One or more: RR*'],
+    ['R?', 'R optional', 'R | ε'],
+    ['L(R)', 'the language of R', 'The set of strings R matches'],
+  ],
+  terms: [
+    ['Regular expression (regex)', 'A formula built from symbols, ε and ∅ using union, concatenation and star, which names a set of strings.'],
+    ['Inductive definition', 'A definition that gives a few basic cases plus rules for building bigger examples out of smaller ones.'],
+    ['Match', 'A string matches a regular expression when it belongs to the language the expression names.'],
+    ['Precedence', 'The agreed order in which operators bind when there are no parentheses, such as star before concatenation before union.'],
+    ['Thompson’s construction', 'A recipe that turns a regular expression into an NFA by building a small piece for each part and wiring the pieces together with ε-arrows.'],
+    ['Kleene’s theorem', 'The result that regular expressions, NFAs and DFAs describe exactly the same languages.'],
+    ['Regular language', 'A language that some regular expression describes, or equivalently some finite automaton recognizes.'],
+    ['Backtracking', 'A matching strategy that tries one option at a time and goes back to try the next when it fails, which can take exponentially long.'],
+    ['ReDoS', 'Regular-expression denial of service: an attack that sends input chosen to make a backtracking regex engine run for a very long time.'],
+  ],
+}
+
+A **regular expression** (regex) is a finite formula that names a language. The definition is *inductive*: it lists a few basic expressions, then three ways to build bigger expressions out of smaller ones. Every regex, however long, is put together from these pieces.
+
+## The definition
+
+The table below lists the six cases. On the left is the expression $R$; on the right is the language $L(R)$ it names, the set of strings that **match** it. The first three are the basic cases. The last three combine smaller expressions $R_1$, $R_2$ and $R$ using the three regular operations from lesson 0.4: union, concatenation and star.
+
+$$
+\begin{array}{lll}
+a \ (a \in \Sigma) & L(a) = \{a\} \\
+\varepsilon & L(\varepsilon) = \{\varepsilon\} \\
+\emptyset & L(\emptyset) = \emptyset \\
+R_1 \mid R_2 & L(R_1) \cup L(R_2) \\
+R_1 R_2 & L(R_1)\,L(R_2) \\
+R^* & L(R)^*
+\end{array}
+$$
+
+Read the rows aloud: a single symbol matches just itself; $\varepsilon$ matches only the empty string; $\emptyset$ matches nothing; "$R_1$ or $R_2$" matches anything either one matches; "$R_1$ then $R_2$" matches a match of $R_1$ followed by a match of $R_2$; and "$R$ star" matches zero or more matches of $R$ in a row.
+
+A worked example: $L(a(b \mid c)^*)$. The part $(b \mid c)$ matches `b` or `c`, the star allows any number of those, and the leading $a$ comes first. So the language is "an `a` followed by any string of b's and c's": $a$, $ab$, $ac$, $abb$, $acb$, and so on.
+
+## Precedence: how to read a regex without parentheses
+
+Just as $2 + 3 \times 4$ means $2 + (3 \times 4)$, regex operators have a **precedence**, an agreed order of binding. From strongest to weakest: star, then concatenation, then union. So `ab*|c` means $(a(b^*)) \mid c$. Its language is $\{c, a, ab, abb, abbb, \dots\}$: either a single `c`, or an `a` followed by any number of b's.
+
+Practical regex tools add conveniences such as `+` (one or more), `?` (optional), character classes like `[a-z]` (any one lowercase letter) and `.` (any one symbol). All of these are shorthand for the six cases above: for example, `R+` is $RR^*$ and `R?` is $R \mid \varepsilon$.
+
+*Backreferences* are the exception. A pattern like `(a*)b\1` means "some a's, a `b`, then the *same* a's again", which matches exactly $\{a^n b a^n \mid n \ge 0\}$. No finite automaton can recognize that language (the method of lesson 1.5 proves it), so backreferences take "regex" beyond regular languages ([Câmpeanu et al., 2003](https://doi.org/10.1142/S012905410300214X)).
+
+## From regex to NFA: Thompson's construction
+
+Thompson's construction ([Thompson, 1968](https://doi.org/10.1145/363347.363387)) turns any regex into an NFA by following the inductive definition. Each case becomes a small NFA *fragment* with one entry state and one exit state, and fragments are wired together with ε-arrows:
+
+- **Symbol** $a$: entry $\xrightarrow{a}$ exit. For $\varepsilon$ the arrow is an ε-arrow, and for $\emptyset$ there is no arrow at all.
+- **Concatenation** $R_1 R_2$: an ε-arrow joins the exit of $R_1$ to the entry of $R_2$.
+- **Union** $R_1 \mid R_2$: a new entry with ε-arrows into both fragments, and ε-arrows from both of their exits to a new exit.
+- **Star** $R^*$: a new entry with an ε-arrow straight to a new exit (zero repetitions) and one into $R$. From $R$'s exit, ε-arrows lead back to $R$'s entry (repeat) and on to the new exit (stop).
+
+Because every regex is built from the six cases, applying these rules from the inside out always produces an NFA, and its size grows only in proportion to the length of the regex.
+
+Type a regex in the figure, or pick a preset, and look at the NFA. Find the fragment for each operator: a union shows up as a fork of ε-arrows, a star as an ε-loop. Then click a test string to trace it, and edit the test list to try your own strings.
+
+<RegexViz />
+
+For the default `(a|b)*abb`, notice that the star fragment on the left keeps a copy of the machine "waiting" while the `abb` part checks the ending. It is the same guess-the-ending trick as the "ends with ab" NFA of lesson 1.2.
+
+## Kleene's theorem: three notations, one class
+
+The three formalisms you have met are equally powerful, a result that goes back to [Kleene (1956)](https://doi.org/10.1515/9781400882618-002):
+
+$$
+\text{regular expressions} \;\equiv\; \text{NFAs} \;\equiv\; \text{DFAs}
+$$
+
+Read aloud: "any language one of them can describe, the other two can describe as well". The translations form a cycle:
+
+- Thompson's construction goes from regex to NFA (this lesson).
+- The subset construction goes from NFA to DFA (lesson 1.3).
+- *State elimination* ([Brzozowski and McCluskey, 1963](https://doi.org/10.1109/PGEC.1963.263416)) goes from a DFA back to a regex: remove states one at a time, and relabel the arrows that bypassed each removed state with small regexes for the paths through it.
+
+The languages they describe are called the **regular languages**.
+
+<Callout type="warn">
+The regex engines built into Perl, Python and JavaScript use *backtracking*: they try one option at a time and go back to try the next when it fails. On patterns like `(a|a)*b` and an input of many a's with no `b`, the number of ways to try grows exponentially, so Python and JavaScript can run for minutes. Perl has shortcuts that catch this pattern, but not every such pattern. Attackers can exploit this by sending such inputs to a server, an attack called **ReDoS** (regular-expression denial of service). [Davis et al. (2018)](https://doi.org/10.1145/3236024.3236027) studied how common it is in practice. Engines built on Thompson NFAs or DFAs, such as [RE2](https://github.com/google/re2) and Rust's `regex`, track all options at once, as in lesson 1.2, and always run in time proportional to the input length. Same notation, different machine underneath, and a real security difference.
+</Callout>
+
+<Callout type="lens">
+Regex is a widely used formal language that people write by hand, and it is easy to get wrong. That makes it a good test case for human–AI representation design. A person states intent ("an email-like string"), an LLM proposes a formula, and the system shows the *language* the formula denotes, through example strings that match and do not match, or through the automaton itself. The person can then check meaning rather than syntax. The figure above is a small version of this loop.
+</Callout>
+
+## Check yourself
+
+<Question>
+Which of these strings match `a*b*`: $\varepsilon$, `ba`, `aab`, `bbb`?
+
+<Answer>
+$\varepsilon$, `aab` and `bbb` match: each is some a's followed by some b's (possibly zero of either). `ba` does not, because a `b` comes before an `a`.
+</Answer>
+</Question>
+
+<Question>
+Write a regex over $\{a, b\}$ for "every a is immediately followed by b".
+
+<Answer>
+`(b|ab)*`. Such a string is a sequence of blocks, each either a lone `b` or the pair `ab`. The empty string also qualifies, since it has no a's at all, and the star allows zero blocks.
+</Answer>
+</Question>
+
+<Question>
+Write a regex over $\{a, b\}$ for "contains an even number of a's".
+
+<Answer>
+`b*(ab*ab*)*`. First any b's, then any number of blocks, each containing exactly two a's with any b's after each of them. Every block adds two a's, so the total is even, and any string with an even number of a's splits this way: cut it just before every odd-numbered `a`.
+</Answer>
+</Question>
+
+<Question>
+Are `(a|b)*` and `(a*b*)*` the same language? How could a computer check this in general?
+
+<Answer>
+Yes, both are all of $\{a, b\}^*$. `(a|b)*` is every string. For `(a*b*)*`, every single `a` or `b` is itself a match of `a*b*`, so the star can build any string one symbol at a time. In general, a computer can always settle such questions: convert both regexes to minimal DFAs (lessons 1.3 and 1.4) and compare their shapes. Because this procedure always finishes with the right yes-or-no answer, regex equivalence is called *decidable* (lesson 2.7 makes this word precise).
+</Answer>
+</Question>

@@ -1,0 +1,132 @@
+import { BatchCurveViz } from '../../viz/serving/BatchCurveViz'
+
+export const meta = {
+  title: 'Throughput vs latency',
+  summary:
+    'Batching more users together makes the GPU produce more tokens in total and each user get theirs more slowly. Where to sit on that curve is the central decision in serving.',
+  goals: [
+    'Estimate the time of one decode step from weight bytes, KV-cache bytes and memory bandwidth',
+    'Compute per-user and total tokens per second for a given batch size',
+    'Find the largest batch that fits in memory and the largest batch that meets a per-user speed SLO',
+    'Use Little’s law to turn a request rate and a latency into the number of concurrent sequences you must hold',
+  ],
+  notation: [
+    ['b', 'b', 'Batch size: sequences decoded together in one step'],
+    ['W', 'W', 'Bytes of model weights read every decode step'],
+    ['s', 's', 'Context length of each sequence, in tokens'],
+    ['k', 'k', 'KV-cache bytes per token of context'],
+    ['t_{\\text{step}}(b)', 't step of b', 'Time of one decode step at batch size b'],
+    ['1/t_{\\text{step}}', 'one over t step', 'Tokens per second seen by each user'],
+    ['b/t_{\\text{step}}', 'b over t step', 'Total tokens per second produced by the GPU'],
+    ['L = \\lambda W', 'L equals lambda W', 'Little’s law: items in a system = arrival rate × time each spends inside'],
+  ],
+}
+
+In [the roofline lesson](#/learn/gpus/roofline) you saw that decoding at batch 1 uses a fraction of a percent of an H100's compute. Batching fixes that: every sequence in the batch shares the same read of the weights. But it is not free. Each extra sequence adds its own KV cache to every step, so each step gets a little slower. More total tokens, fewer tokens per user. [Agrawal et al. (2024)](https://arxiv.org/abs/2403.02310) study this trade in real engines. This lesson puts numbers on that trade.
+
+## The cost of one decode step
+
+Every decode step reads all the weights once and reads the KV cache of every sequence in the batch. At small and medium batch sizes the step is memory-bound, so its time is bytes divided by bandwidth. At very large batches the matrix math can take over. Together:
+
+<Breakdown
+  tex="t_{\text{step}}(b) = \max\!\left(\frac{W + b\,s\,k}{\beta},\ \frac{2Nb}{\pi}\right)"
+  parts={[
+    ['W', 'weight bytes, read once per step and shared by the whole batch'],
+    ['b\\,s\\,k', 'KV-cache bytes: b sequences, s tokens each, k bytes per token'],
+    ['\\beta', 'memory bandwidth'],
+    ['2Nb', 'FLOPs: 2 per parameter per token, for b tokens'],
+    ['\\pi', 'peak compute'],
+  ]}
+/>
+
+Each user gets one token per step, so per-user speed is $1/t_{\text{step}}$ and total throughput is $b/t_{\text{step}}$.
+
+## Worked example: an 8B model on one H100
+
+The 8B model in BF16 has $W = 8 \times 10^9 \times 2 = 16$ GB. Its KV cache costs $k = 2 \cdot 32 \text{ layers} \cdot 8 \text{ KV heads} \cdot 128 \cdot 2 \text{ bytes} = 131{,}072$ bytes per token, so a 2,048-token context holds about 268 MB per sequence. The H100 has $\beta = 3.35$ TB/s.
+
+| batch $b$ | bytes per step | $t_{\text{step}}$ | per user  | total       |
+| --------- | -------------- | ----------------- | --------- | ----------- |
+| 1         | 16.3 GB        | 4.9 ms            | 206 tok/s | 206 tok/s   |
+| 32        | 24.6 GB        | 7.3 ms            | 136 tok/s | 4,360 tok/s |
+| 128       | 50.4 GB        | 15.0 ms           | 67 tok/s  | 8,520 tok/s |
+| 208       | 71.8 GB        | 21.4 ms           | 47 tok/s  | 9,700 tok/s |
+
+Going from batch 1 to 32 multiplies total throughput by 21 while each user slows by a third. That is the cheap part of the curve. From 128 to 208, total throughput rises only 14% while each user loses 30% of their speed. Even at 208 the compute term is $2 \cdot 8\times10^9 \cdot 208 / 989\times10^{12} \approx 3.4$ ms, far below the memory term: with long contexts the KV cache keeps decode memory-bound.
+
+Why stop at 208? Memory. Leaving 10% headroom, $0.9 \times 80 = 72$ GB is usable. Minus 16 GB of weights leaves 56 GB for the cache, and $56 / 0.268 \approx 208$ sequences.
+
+## Goodput: pick the batch from the SLO
+
+The right batch size is not a constant you choose: it falls out of the SLO. Say each user must see at least 60 tokens per second. Then $t_{\text{step}} \le 16.7$ ms, so $W + b\,s\,k \le 3.35 \times 10^{12} \times 0.0167 \approx 55.8$ GB, which gives $b \le 148$. At $b = 148$ the GPU produces about 8,900 tokens per second while every user still gets 60. That number, the best throughput that meets the SLO, is the server's **goodput**.
+
+## See it
+
+<BatchCurveViz />
+
+<Callout type="try">
+  1. Drag the batch size from 1 upward. The dot moves up fast and left slowly at first: the knee of the curve is where most of the gain is. 2. Set the SLO to 60
+  tokens/s and find the black goodput dot: it sits around 8,900 tokens/s at batch 148. 3. Raise the context to 8k tokens. The memory limit drops to 52 sequences
+  and the whole curve sinks: long contexts are expensive because of their KV cache, not their weights. 4. Switch to the B200. More bandwidth moves the curve
+  right, and more memory extends it up.
+</Callout>
+
+## Little's law: how many sequences must you hold?
+
+[Little (1961)](https://doi.org/10.1287/opre.9.3.383) proved that for any stable system, the average number of items inside equals arrival rate times time spent inside:
+
+$$
+L = \lambda W
+$$
+
+Suppose 50 requests arrive per second and each takes 5.3 s end to end (as in the [previous lesson](#/learn/serving/latency-metrics)). Then on average $50 \times 5.3 = 265$ sequences are being decoded at once. At the 60 tokens/s SLO each H100 holds 148, so you need at least $\lceil 265/148 \rceil = 2$ GPUs, and more in practice to leave room for bursts and to keep the load below the queueing cliff.
+
+<Callout type="plain">
+  Batching shares the cost of reading the weights. Early on, it is almost free speed; later, every extra user slows everyone down. Pick the batch size from the
+  latency target, and let memory set the ceiling.
+</Callout>
+
+<Callout type="interview">
+  "How would you choose the batch size for serving?" A strong answer says you do not hard-code it. You set a per-user latency SLO, let a continuous-batching
+  scheduler admit as many sequences as fit in KV-cache memory without breaking the SLO, and measure the throughput-latency curve to find the knee. Then back it
+  with the napkin math above, and use Little's law to turn a target request rate into GPU count.
+</Callout>
+
+<Callout type="prod">
+  In vLLM the knobs are the fraction of GPU memory it may use for weights plus cache (`gpu_memory_utilization`, 1.0 by default on NVIDIA and AMD GPUs since v0.34, which sizes the cache from the memory that is free after warm-up, and 0.92 before that), the maximum number of running
+  sequences (`max_num_seqs`), and the token budget per step (`max_num_batched_tokens`), which bounds how much prefill can be mixed into a decode step. Real engines stay below these ideal numbers once attention kernels, sampling and scheduling overheads are counted. Published H100 measurements of achieved memory bandwidth differ widely. They include [27% of peak](https://arxiv.org/abs/2605.30571) at batch 1 with standard PyTorch kernels, [32%](https://arxiv.org/abs/2602.18568) for a model split over several GPUs, and 65 to 75% for a 9B model on one GPU at batch 16.
+</Callout>
+
+## Check yourself
+
+<Question>
+Same 8B model and H100, 2,048-token contexts, batch 64. What are the step time, per-user speed and total throughput?
+
+<Answer>
+KV bytes: $64 \times 0.268 = 17.2$ GB. Total per step: $16 + 17.2 = 33.2$ GB. Time: $33.2 / 3350 \approx 9.9$ ms. Per user: $1/0.0099 \approx 101$ tokens/s. Total: $64 \times 101 \approx 6{,}460$ tokens/s.
+</Answer>
+</Question>
+
+<Question>
+If the context grows from 2,048 to 4,096 tokens, what happens to the maximum batch size on one H100?
+
+<Answer>
+Each sequence now needs $4096 \times 131{,}072 \approx 537$ MB of cache. The 56 GB budget holds $56/0.537 \approx 104$ sequences: half as many. KV-cache memory scales with batch × context, so doubling one halves the room for the other.
+</Answer>
+</Question>
+
+<Question>
+A service receives 20 requests per second, each taking on average 10 s from arrival to last token. How many requests are in flight on average?
+
+<Answer>
+Little's law: $L = \lambda W = 20 \times 10 = 200$ requests in the system at once, counting both the queue and the running batch.
+</Answer>
+</Question>
+
+<Question>
+Why does batching do nothing for someone running a model locally for a single chat?
+
+<Answer>
+There is only one sequence, so there is nothing to share the weight reads with: $b = 1$ and each step costs a full read of the weights for a single token. Speed-ups at batch 1 come from fewer bytes (quantization) or more tokens per step for the same sequence (speculative decoding), not from batching.
+</Answer>
+</Question>

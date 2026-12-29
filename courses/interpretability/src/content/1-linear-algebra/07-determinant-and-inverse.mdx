@@ -1,0 +1,133 @@
+import { MatrixViz } from '../../viz/MatrixViz'
+
+export const meta = {
+  title: 'Determinant and inverse',
+  summary: 'The determinant measures how much a matrix scales area. Whether it is zero decides whether the transformation can be undone.',
+  goals: [
+    'Interpret det A as the factor by which A scales area (negative means flipped)',
+    'Compute the determinant of a 2×2 matrix',
+    'Explain why det A = 0 means no inverse exists',
+    'Compute the inverse of a 2×2 matrix and check that A⁻¹A = I',
+  ],
+  notation: [
+    ['\\det A,\\ |A|', 'the determinant of A', 'Signed factor by which A scales areas (volumes in higher dimensions)'],
+    ['A^{-1}', 'A inverse', 'The matrix that undoes A: A⁻¹A = AA⁻¹ = I'],
+    ['I_n', 'I n', 'The n × n identity matrix'],
+    ['\\det(AB) = \\det A\\,\\det B', 'det of A B equals det A times det B', 'Area scalings multiply when you chain maps'],
+    ['(AB)^{-1} = B^{-1}A^{-1}', 'the inverse of A B is B inverse A inverse', 'To undo "B then A", undo A first, then B'],
+  ],
+}
+
+Some transformations can be undone and some cannot. Squashing the plane onto a line throws information away for good. One number, the determinant, tells you which case you are in, and by how much a transformation stretches space.
+
+## The idea: how much does area change?
+
+Every [linear transformation](#/learn/linear-algebra/matrices-as-maps) scales **every** area by the same factor. Take the unit square, the $1\times 1$ square between $\hat{\imath}$ and $\hat{\jmath}$. After the transformation it becomes a slanted parallelogram between the two columns. The area of that parallelogram is the **determinant**.
+
+<Callout type="plain">
+The determinant answers: "after this matrix, how many times bigger is a shape?" 2 means twice as big. 0.5 means half. 0 means flattened.
+</Callout>
+
+<MatrixViz show="det" />
+
+<Callout type="try">
+1. Read the area: the default shape has area $1.35$, so every shape grows by 35%.
+2. Click **Scale**: one axis doubles and the other halves, so the area stays $2 \times 0.5 = 1$.
+3. Click **Reflect**: the shape turns orange. The area is still 1, but the plane has been flipped, so the determinant is $-1$.
+4. Click **Singular**: the square collapses to a line and the area is $0$.
+</Callout>
+
+## The formula for 2×2
+
+<Breakdown
+  tex="\det\begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc"
+  parts={[
+    ['ad', 'multiply down the main diagonal (top-left to bottom-right)'],
+    ['bc', 'multiply along the other diagonal'],
+    ['ad - bc', 'subtract the second from the first'],
+  ]}
+/>
+
+Worked example: $\det\begin{bmatrix} 3 & 1 \\ 2 & 4 \end{bmatrix}$.
+
+1. Main diagonal: $3 \cdot 4 = 12$.
+2. Other diagonal: $1 \cdot 2 = 2$.
+3. Subtract: $12 - 2 = 10$. Every shape becomes 10 times bigger.
+
+## What the sign means
+
+A **negative** determinant means the plane has been flipped over, like turning a sheet of paper face down. You can see it in the arrows: normally $\hat{\jmath}$ sits counter-clockwise from $\hat{\imath}$; after a flip it sits clockwise. The size $|\det A|$ is still the area factor.
+
+## Zero determinant: information is lost
+
+If $\det A = 0$, the unit square has been squashed to zero area: a line or a single point. Then the columns are dependent, the [rank](#/learn/linear-algebra/span-basis-rank) is less than full, and different inputs land on the same output.
+
+<Callout>
+These four statements are all the same fact: $\det A \ne 0$, the columns are independent, $A$ has full rank, and $A$ can be undone (is invertible).
+</Callout>
+
+## The inverse: undoing a matrix
+
+If $A$ does not flatten anything, you can reverse it. The **inverse** $A^{-1}$ is the transformation that puts every vector back where it started:
+
+<Breakdown
+  tex="A^{-1}A = AA^{-1} = I"
+  parts={[
+    ['A^{-1}', '"A inverse": the undo-machine for A'],
+    ['I', 'the identity: nothing moved at all'],
+  ]}
+/>
+
+For a $2\times 2$ matrix there is a recipe: swap the two diagonal entries, flip the signs of the other two, and divide everything by the determinant.
+
+<Breakdown
+  tex="\begin{bmatrix} a & b \\ c & d \end{bmatrix}^{-1} = \frac{1}{ad - bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}"
+  parts={[
+    ['\\begin{bmatrix} d & -b \\\\ -c & a \\end{bmatrix}', 'swap a and d, negate b and c'],
+    ['\\frac{1}{ad - bc}', 'divide by the determinant'],
+  ]}
+/>
+
+Worked example: invert $\begin{bmatrix} 2 & 0 \\ 0 & 4 \end{bmatrix}$.
+
+1. Determinant: $2\cdot 4 - 0\cdot 0 = 8$.
+2. Swap and negate: $\begin{bmatrix} 4 & 0 \\ 0 & 2 \end{bmatrix}$ (the zeros stay zero).
+3. Divide by 8: $\begin{bmatrix} 1/2 & 0 \\ 0 & 1/4 \end{bmatrix}$.
+
+That makes sense: the original doubled $x$ and quadrupled $y$, so the inverse halves $x$ and quarters $y$.
+
+You can also see why $\det A = 0$ breaks the recipe: you would have to divide by zero. Geometrically, once two inputs land on the same output, nothing can tell which one to send back.
+
+<Callout type="warn">
+Do not compute $A^{-1}\mathbf{b}$ by actually inverting $A$ in code. Solvers like `torch.linalg.solve` are faster and more numerically stable. The inverse is mostly a thinking tool.
+</Callout>
+
+<Callout type="steer">
+Many interventions on activations cannot be undone. Removing a direction by [projection](#/learn/linear-algebra/projection) flattens space along that direction, so its determinant is zero: once the information is gone, you cannot get it back from the activation alone. That is exactly why removing a direction is a strong test of whether a model *needs* it ([Elazar et al., 2020](https://arxiv.org/abs/2006.00995)).
+</Callout>
+
+## Check yourself
+
+<Question>
+Compute $\det\begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$. What does the sign tell you?
+
+<Answer>
+$1\cdot 4 - 2\cdot 3 = 4 - 6 = -2$. Areas double, and the minus sign means the plane is flipped over.
+</Answer>
+</Question>
+
+<Question>
+Does $\begin{bmatrix} 2 & 4 \\ 1 & 2 \end{bmatrix}$ have an inverse?
+
+<Answer>
+No. $\det = 2\cdot 2 - 4\cdot 1 = 0$. The second column is twice the first, so the plane is squashed onto a line and cannot be un-squashed.
+</Answer>
+</Question>
+
+<Question>
+$\det A = 2$ and $\det B = -3$. What is $\det(AB)$? Is $AB$ invertible?
+
+<Answer>
+Area factors multiply when you chain transformations: $\det(AB) = 2\cdot(-3) = -6$. That is not zero, so $AB$ is invertible. It scales areas by 6 and flips the plane.
+</Answer>
+</Question>

@@ -1,0 +1,116 @@
+import { PackingViz } from '../../viz/code/PackingViz'
+
+export const meta = {
+  title: 'Evolving programs',
+  summary: 'A language model proposes changes to a program, and a computer scores each version. This has produced new results in mathematics.',
+  goals: [
+    'Describe the loop of FunSearch and AlphaEvolve',
+    'Explain why the search looks for a program and not for an answer',
+    'Say what a problem needs before this method can work',
+    'Explain in which sense AlphaEvolve improved itself',
+  ],
+  terms: [
+    ['Evaluator', 'A program that scores a candidate automatically.', 'Counts the bins that a rule uses'],
+    ['Heuristic', 'A simple rule that usually gives a good result.', 'Put the item in the fullest bin that has room'],
+    ['Program database', 'The store of all good versions so far, from which new prompts are made.', '1,000 scored programs'],
+  ],
+  papers: ['romera-2023', 'novikov-2025'],
+}
+
+You pack boxes into vans. The boxes arrive one by one, and you must place each before you see the next. What rule would you use? People have studied this problem for more than fifty years. A language model found a rule that beats the usual ones.
+
+## The idea in plain words
+
+A language model often makes things up. In a normal chat that is a problem. In a search it can help, because a wild idea costs nothing if a strict judge throws the bad ones away.
+
+So combine the two. The model brings ideas, and a program called the **evaluator** scores them. The best ones go back to the model as inspiration.
+
+<PackingViz />
+
+<Callout type="try">
+
+1. Try the four rules on the same 30 items. The rules differ by a single line of code.
+2. **Bin with the least room** saves a bin compared with the first bin that fits.
+3. The last rule saves one more. It either fills a bin almost fully or leaves enough space for another item. It reaches the lowest number possible here.
+
+</Callout>
+
+The last rule is our own simple version of what [Romera-Paredes et al. (2023)](https://doi.org/10.1038/s41586-023-06924-6) describe. The program that FunSearch found avoids small gaps that can never be filled.
+
+## FunSearch
+
+FunSearch keeps all good programs in a **program database**. In each round, it does the following.
+
+1. Pick a few good programs from the database.
+2. Ask the model to write a better version.
+3. Run the new program and score it. Drop it if it crashes or takes too long.
+4. Put it in the database with its score.
+
+It searches for a program instead of an answer. This has two advantages. A short program can describe a huge answer, and people can read it to learn why it works.
+
+FunSearch found larger cap sets than were known before. A cap set is a set of points in which no three lie on a line. Reading the program also paid off. The authors saw a symmetry in it that they had not known and used it to search further.
+
+## AlphaEvolve
+
+[Novikov et al. (2025)](https://arxiv.org/abs/2506.13131) made this much larger. FunSearch changed one short function, and AlphaEvolve edits whole files. Some results are the following.
+
+- It multiplies two $4 \times 4$ matrices of complex numbers with 48 multiplications. The record had been 49 since 1969.
+- It found a rule for assigning jobs to Google's computers that recovers 0.7% of all their computing power.
+- It made one step in the training of Google's Gemini models 23% faster, which cut their training time by 1%.
+
+The last result closes a circle. AlphaEvolve runs on Gemini, and it made the training of Gemini faster. That is self-improvement, with people in between and with months for one round.
+
+<Callout type="example">
+
+One round for the packing problem could look like this. The scores are for the items in the figure.
+
+- **From the database.** `score = -room_left`, which uses 14 bins.
+- **The model writes.** `score = 1 if room_left < 5 or room_left > 25 else 0`.
+- **The evaluator runs it.** 13 bins. The program goes into the database.
+- **The next prompt** shows both programs and asks for a better one.
+
+</Callout>
+
+<Callout type="warn">
+
+**Forgetting what makes this work.** The method needs a problem in which a computer can score every candidate in a short time. Packing has this. "Write a good law" does not. Most problems are of the second kind.
+
+</Callout>
+
+<Callout type="research">
+
+The result is a program that you can read, so you can ask why it works. For which problems in your field could you write a function that scores any solution?
+
+</Callout>
+
+<Callout type="plain">
+
+A model proposes programs, an evaluator scores them, and the best ones inspire the next. Bad ideas do no harm, because the evaluator is strict. The hard part is to find a problem that can be scored.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is it no problem that the model writes many programs that are wrong?
+
+<Answer>
+The evaluator runs each one and drops it if it fails. Only the good ones have an effect on the next round.
+</Answer>
+</Question>
+
+<Question>
+What is the advantage of finding a packing rule instead of a packing for these 30 items?
+
+<Answer>
+The rule also works for the next items. And people can read it and understand the idea.
+</Answer>
+</Question>
+
+<Question>
+Which is a better problem for this method, shortening a delivery route or improving a company culture?
+
+<Answer>
+The route. A computer can measure its length in an instant. Nobody can score a culture automatically.
+</Answer>
+</Question>

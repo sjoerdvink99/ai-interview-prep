@@ -1,0 +1,138 @@
+import { PrefillDecodeViz } from '../../viz/inference/PrefillDecodeViz'
+
+export const meta = {
+  title: 'Prefill and decode',
+  summary: 'Every LLM request has two phases with opposite bottlenecks: a parallel, compute-bound read of the prompt and a sequential, memory-bound trickle of output tokens.',
+  goals: [
+    'Describe what happens in prefill and in decode, and why decode is sequential',
+    'Estimate time to first token and time per output token from model size and GPU specs',
+    'Explain why prefill is compute-bound and decode is memory-bound, using arithmetic intensity',
+    'Name which optimizations target which phase',
+  ],
+  notation: [
+    ['n', 'n', 'Number of prompt tokens'],
+    ['m', 'm', 'Number of output tokens'],
+    ['N', 'N', 'Number of model parameters'],
+    ['\\mathrm{TTFT}', 'time to first token', 'Latency until the first output token appears: queueing plus prefill'],
+    ['\\mathrm{TPOT}', 'time per output token', 'Average gap between output tokens during decode, also called inter-token latency'],
+    ['t_{\\text{prefill}} \\approx 2Nn/\\pi', 't prefill', 'Prefill time when compute-bound'],
+    ['t_{\\text{decode}} \\approx W/\\beta', 't decode', 'Decode step time when memory-bound: bytes of weights W over bandwidth β'],
+  ],
+}
+
+You type a 2,000-token prompt and ask for an answer. The model first reads the whole prompt, then writes the answer one token at a time. These two phases, **prefill** and **decode**, look like the same forward pass, but they stress the GPU in completely different ways. Almost every inference optimization targets one of them. [Pope et al. (2022)](https://arxiv.org/abs/2211.05102) give a detailed cost model of both.
+
+## Two phases
+
+**Prefill.** All $n$ prompt tokens are known up front, so the model processes them in a single forward pass, in parallel. Every weight matrix multiplies an $n \times d$ block of activations. As a side effect it stores each token's keys and values in the [KV cache](#/learn/inference/kv-cache). The pass ends with the logits for the first output token.
+
+**Decode.** Token $t+1$ depends on token $t$, so output tokens come out one at a time. Each step runs a full forward pass for a *single* new token per sequence, reading the cached keys and values of everything before it.
+
+## Why one is compute-bound and the other is not
+
+Use the [roofline](#/learn/gpus/roofline). A linear layer applied to $b$ tokens has arithmetic intensity $I \approx b$ FLOPs per byte in BF16, because the weights are read once and reused for every token.
+
+- In prefill, $b = n$. A 2,000-token prompt gives $I \approx 2000$, far above the H100 ridge point of about 295. The tensor cores are the bottleneck.
+- In decode at batch 1, $b = 1$. Every step reads every weight to do 2 FLOPs per weight. The GPU spends almost all its time waiting for HBM.
+
+## Worked example: 8B model on one H100
+
+The model has $N = 8 \times 10^9$ parameters, so $W = 16$ GB of BF16 weights.
+
+**Prefill of $n = 2048$ tokens.** A forward pass costs about $2N$ FLOPs per token ([counting FLOPs](#/learn/napkin-math/counting-flops)):
+
+$$
+t_{\text{prefill}} \approx \frac{2Nn}{\pi} = \frac{2 \times 8 \times 10^9 \times 2048}{989 \times 10^{12}} \approx 33 \text{ ms}
+$$
+
+Reading the weights once would take only $16 / 3350 \approx 4.8$ ms, so compute wins. TTFT is about 33 ms plus any time spent in the queue.
+
+**Decode.** Each step must stream all 16 GB from HBM:
+
+$$
+t_{\text{decode}} \approx \frac{W}{\beta} = \frac{16 \times 10^9}{3.35 \times 10^{12}} \approx 4.8 \text{ ms}
+$$
+
+That is at most about 210 tokens per second for one user. The math in that step is $2N = 16$ GFLOPs, which the tensor cores finish in 0.016 ms. They are busy for about 0.3% of the step.
+
+| | prefill (2,048 tokens) | one decode step |
+| --- | --- | --- |
+| FLOPs | 33 TFLOP | 16 GFLOP |
+| bytes read | 16 GB | 16 GB |
+| intensity | ≈ 2,000 | ≈ 1 |
+| ideal time | 33 ms | 4.8 ms |
+| bound by | compute | memory |
+
+## See it
+
+<PrefillDecodeViz />
+
+<Callout type="try">
+1. With 2,048 prompt tokens, compare the blue block with one orange block. Prefill handles 2,048 tokens in about the time of 7 decode steps.
+2. Look at the lower row. During prefill the tensor cores are nearly saturated. During decode the bar is almost flat.
+3. Drop the prompt to 16 tokens. Prefill becomes memory-bound too: it now takes as long as one decode step, because reading the weights is the floor.
+4. Switch to B200. TPOT drops by the bandwidth ratio (about 2.4×), not by the FLOP/s ratio.
+</Callout>
+
+## What this means for latency
+
+A request's latency is roughly
+
+$$
+\text{latency} \approx \mathrm{TTFT} + m \cdot \mathrm{TPOT}
+$$
+
+For chat, TTFT decides how responsive the product feels, and TPOT decides whether text streams faster than people read (about 4 to 7 tokens per second; agents and code generation want much more). For long outputs, decode dominates total time even though each step is cheap.
+
+The two phases also want different things from the system:
+
+| phase | bottleneck | levers |
+| --- | --- | --- |
+| prefill | FLOPs | [FlashAttention](#/learn/kernels/flash-attention), FP8 compute, [prefix caching](#/learn/inference/prefix-caching), chunking |
+| decode | bytes | [batching](#/learn/inference/batching), [quantization](#/learn/compression/llm-quantization), [GQA](#/learn/compression/attention-variants), [speculative decoding](#/learn/inference/speculative-decoding) |
+
+<Callout type="plain">
+Reading the prompt is one big parallel matrix multiply, so it is limited by math. Writing the answer is many tiny steps that each reload the whole model, so it is limited by memory bandwidth.
+</Callout>
+
+<Callout type="interview">
+"Why is LLM generation slow, and why does batching help?" Walk through the two phases, compute intensity for each, and land on: decode at batch 1 uses under 1% of the tensor cores, so adding more sequences to the same step is nearly free until the batch approaches the ridge point. Quoting TTFT and TPOT separately signals you have operated a real system.
+</Callout>
+
+<Callout type="prod">
+Because the phases interfere (a long prefill stalls every decode in the same batch), servers such as vLLM and SGLang split long prompts into chunks and [mix them with decode steps](https://arxiv.org/abs/2403.02310), and large deployments run the two phases on separate GPU pools: see [disaggregated serving](#/learn/serving/disaggregated-serving).
+</Callout>
+
+## Check yourself
+
+<Question>
+A 70B model in BF16 is split over 4 H100s with tensor parallelism, so each GPU holds a quarter of the weights. What is the ideal decode step time at batch 1?
+
+<Answer>
+Weights are $70.6 \times 10^9 \times 2 \approx 141$ GB, so about 35 GB per GPU. All four read in parallel at 3.35 TB/s each: $35 / 3350 \approx 10.5$ ms per step, or about 95 tokens per second. Real systems lose some of that to the all-reduce between GPUs.
+</Answer>
+</Question>
+
+<Question>
+On the 8B model, roughly how long is a prompt at which prefill switches from memory-bound to compute-bound on an H100?
+
+<Answer>
+At the ridge point: when $2Nn/\pi = W/\beta$, that is $n = W\pi / (2N\beta) = 2N \pi / (2N\beta) = \pi/\beta \approx 295$ tokens. Below a few hundred tokens prefill costs about one weight read; above that it grows linearly with $n$.
+</Answer>
+</Question>
+
+<Question>
+A request has a 4,000-token prompt and asks for 500 output tokens on the 8B model. Which phase dominates the total time?
+
+<Answer>
+Prefill: $2 \times 8 \times 10^9 \times 4000 / 989 \times 10^{12} \approx 65$ ms. Decode: $500 \times 4.8 \approx 2{,}400$ ms. Decode dominates by more than 30×, even though prefill did 4,000 tokens of work in one go.
+</Answer>
+</Question>
+
+<Question>
+Why can't decode simply process all output tokens in parallel like prefill does?
+
+<Answer>
+Each output token is sampled from the logits of the previous step, so token $t+1$ is not known until step $t$ finishes. Prefill is parallel only because every prompt token is given in advance. Speculative decoding works around this by guessing several tokens and checking them in one parallel pass.
+</Answer>
+</Question>

@@ -1,0 +1,110 @@
+import { TurtleViz } from '../../viz/TurtleViz'
+
+export const meta = {
+  title: 'Building a DSL end to end',
+  summary: 'A turtle-graphics language from scratch: grammar, parser, AST and interpreter, using everything in the course.',
+  plain: 'This lesson builds a complete little language for drawing. A turtle carrying a pen walks around the screen, following commands such as "forward 50" and "turn right 90", and the drawing is its trail. You will see each piece of the course in its place: a grammar says what programs look like, a parser turns text into a tree, and an interpreter walks the tree to draw. Finally, letting users give names to their own commands turns a fixed language into one they can grow.',
+  terms: [
+    ['turtle graphics', 'A classic way of drawing with code, in which a pen-carrying turtle moves and turns on command and leaves a trail.'],
+    ['state', 'Everything the interpreter needs to remember between commands; for the turtle, its position and the direction it faces.'],
+    ['heading', 'The direction the turtle is facing, measured in degrees.'],
+    ['procedure', 'A named block of commands that can be used, or called, like a built-in command.'],
+    ['abstraction', 'Giving a name to a pattern so it can be reused and talked about as a single thing.'],
+  ],
+  goals: [
+    'Write an EBNF grammar for a small command language',
+    'Map each grammar rule to a parser function and an AST node',
+    'Implement an interpreter as a walk over the AST',
+    'Add an abstraction mechanism (procedures) and explain what it changes',
+  ],
+  notation: [
+    ['\\text{program} ::= \\{\\, \\text{command} \\,\\}', 'program is zero or more commands', 'The top-level rule'],
+    ['\\llbracket \\textsf{repeat}\\ n\\ [c] \\rrbracket = \\llbracket c \\rrbracket^n', 'repeat means run c n times', 'Semantics of repeat'],
+    ['\\langle x, y, \\theta \\rangle', 'turtle state', 'Position and heading'],
+  ],
+}
+
+Time to put the whole pipeline to work on a language of our own. **Turtle graphics**, from the Logo language of 1966 ([Solomon et al., 2020](https://doi.org/10.1145/3386329)), is the classic educational DSL. A turtle carrying a pen moves and turns on command, and the drawing is its trail. `fd 50` moves it forward 50 units; `rt 90` turns it 90 degrees to the right.
+
+We build it in five steps, each one a lesson from earlier in the course.
+
+## 1. Design the grammar
+
+In the EBNF of lesson 2.5, where braces mean "zero or more" and `|` means "or":
+
+```
+program = { command } ;
+command = ( "fd" | "bk" | "lt" | "rt" ) number
+        | "penup" | "pendown" | "color" name
+        | "repeat" number "[" { command } "]"
+        | "define" name "[" { command } "]"
+        | name ;
+```
+
+A program is a sequence of commands. A command is a move or turn with a number; lifting or lowering the pen, or changing its colour; a `repeat` with a block of commands in brackets; a `define` that names a block; or the name of a block defined earlier. The figure also accepts the long forms `forward`, `back`, `left` and `right`.
+
+`repeat` blocks can contain other `repeat` blocks, so the brackets nest to any depth and must match. By the pumping lemma (lesson 1.5), no regular language can check that. We need a context-free grammar, and so a parser with a stack.
+
+## 2. Design the AST
+
+One node type per construct (lesson 4.1). Spelling details disappear: `fd` and `forward` become the same node, `bk 10` becomes a move of minus 10, and the brackets are gone.
+
+```ts
+type Cmd =
+  | { k: 'move'; n: number } | { k: 'turn'; n: number }
+  | { k: 'pen'; down: boolean } | { k: 'color'; c: string }
+  | { k: 'repeat'; n: number; body: Cmd[] }
+  | { k: 'define'; name: string; body: Cmd[] } | { k: 'call'; name: string }
+```
+
+## 3. Parse with recursive descent
+
+Recursive descent (lesson 3.3) means one function per nonterminal, each calling the others. Here: one function reads a list of commands, and the `repeat` and `define` cases call it again, recursively, for the bracketed block. That recursion is where the parser's stack lives. The whole parser is about 35 lines.
+
+## 4. Interpret
+
+The meaning of a program is a walk over the AST that updates the turtle's **state**: its position $x, y$ and its **heading** $\theta$ ("theta"), the direction it faces in degrees. We write the state as $\langle x, y, \theta \rangle$.
+
+- A `move` adds a line segment from the old position to the new one.
+- A `turn` changes $\theta$.
+- `repeat n [c]` runs the block $c$ exactly $n$ times in a row. In the double-bracket notation of module 5: $\llbracket \textsf{repeat}\ n\ [c] \rrbracket = \llbracket c \rrbracket^n$, "the meaning of repeat is the meaning of $c$, done $n$ times".
+
+<TurtleViz />
+
+Look at the AST: the outer `repeat 36 [...]` of the flower is **one node**, even though the program draws 144 segments (36 rounds of 4). The program is a compact description, and the interpreter expands it. Drag the *draw* slider to see the order in which the expansion happens.
+
+## 5. Add abstraction
+
+`define petal [...]` gives a block a name, which can then be used like a built-in command. A named block like this is a **procedure**. That one feature changes the character of the language: users can now **extend the vocabulary** in their own terms. Giving a name to a pattern so it can be reused as one thing is called **abstraction**.
+
+Procedures need a new table that maps names to their bodies: the binding and scope of lesson 4.2 again, now for commands instead of values.
+
+<Callout type="lens">
+"Can users define new words?" is among the most important design decisions for a representation shared with AI. Without abstraction, every request is spelled out in primitives. With it, people and models can build a **shared vocabulary** over time ("do the usual cleanup", "draw a petal"), and the definitions stay inspectable. Many malleable-software and end-user programming systems, and the skill libraries of AI agents ([Wang et al., 2023](https://arxiv.org/abs/2305.16291)), are in effect `define` statements.
+</Callout>
+
+## Check yourself
+
+<Question>
+Write a program that draws a regular hexagon with side 50.
+
+<Answer>
+`repeat 6 [ fd 50 rt 60 ]`. To get back to the start, the turtle must turn a full 360 degrees in total, so each of the $n$ corners of a regular $n$-sided shape turns $360/n$ degrees.
+</Answer>
+</Question>
+
+<Question>
+How many AST nodes does `repeat 4 [ fd 50 rt 90 ]` have, and how many segments does it draw?
+
+<Answer>
+Three command nodes: one `repeat` node whose body holds a `move` and a `turn` (the figure also draws a `program` node at the root). It draws 4 segments, a square. The AST grows with the length of the program, the drawing with how often it is run.
+</Answer>
+</Question>
+
+<Question>
+Can a turtle program loop forever? What would you add to make the language Turing-complete (lesson 2.7)?
+
+<Answer>
+Every `repeat` has a fixed literal count, so loops always end. A procedure *can* call itself, as in `define f [ fd 1 f ]`, but with no conditionals nothing could ever stop the recursion, so the interpreter simply refuses past a depth of 40. To become Turing-complete, the language would need variables, arithmetic and conditionals together with recursion, as full Logo has. The cost is that you could then no longer guarantee that every program finishes.
+</Answer>
+</Question>

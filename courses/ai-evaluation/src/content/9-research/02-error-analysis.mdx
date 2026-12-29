@@ -1,0 +1,131 @@
+import { ErrorViz } from '../../viz/research/ErrorViz'
+
+export const meta = {
+  title: 'Error analysis',
+  summary: 'Read the failures one by one and write down why each one happened. It is the cheapest way to learn what a score means.',
+  goals: [
+    'Turn a pile of failures into a short list of causes',
+    'Tell failures of the model from failures of the test',
+    'Decide how many failures to read',
+    'Report causes with counts and agreement between readers',
+  ],
+  terms: [
+    ['Error analysis', 'Reading wrong answers and sorting them by cause.', '20 missed a detail, 12 invented a fact'],
+    ['Open notes', 'Free descriptions in your own words, made before you have categories.', '"Used last year\'s price"'],
+    ['Codebook', 'The list of causes, each with a definition and an example.', '"Missed a detail" means the answer was in the text'],
+    ['Test failure', 'A case counted as wrong because of the question or the grader.', 'The key says "4 km" and the model says "4,000 m"'],
+  ],
+}
+
+A model gets 70% on your test. What should you fix?
+
+The number cannot tell you. The 60 wrong answers can. Reading them takes an afternoon, and most papers skip it.
+
+## The idea in plain words
+
+A doctor does not treat "38.9 degrees". The fever says that something is wrong. The doctor looks for the cause, because an infection and heatstroke need different treatment.
+
+A score is the fever. **Error analysis** is the examination. You read the failures one by one and write down why each one happened. Then you count.
+
+You will find two very different groups.
+
+- **Failures of the model.** It missed a detail, invented a fact or stopped too early.
+- **Failures of the test.** The question was unclear, the answer key was wrong, or the grader rejected a good answer. These are **test failures**.
+
+The second group is not the model's fault. Until you have read the failures, you do not know how large it is.
+
+## See it
+
+An invented evaluation with 200 questions. The model got 140 right, so it scored 70%. You read the 60 failures in random order.
+
+<ErrorViz />
+
+<Callout type="try">
+
+1. After 10 failures, two causes share the first place with three each. It is too early to say anything.
+2. Read 30. **Missed a detail** leads with ten. The bad grader is already second with seven.
+3. Read all 60. The grader was wrong 14 times, and 8 questions were unclear.
+4. Turn on **Correct the grader's mistakes**. The score rises from 70% to 77%.
+5. Also turn on **Remove unclear questions**. The score is now 80.2%. The model never changed.
+
+</Callout>
+
+In this example more than a third of the "model errors" were errors of the test.
+
+## How to do it
+
+1. **Take a random sample of failures.** If you pick the interesting ones, your counts mean nothing.
+2. **Write open notes.** Describe what went wrong in your own words. Do not use categories yet.
+3. **Group the notes.** Five to eight causes are usually enough. Give each a name, a definition and an example. This is your **codebook**.
+4. **Let a second person sort the same cases.** They use only your codebook. If you disagree often, the definitions are unclear. The lesson on [human raters](#/learn/judges/human-raters) shows how to measure agreement.
+5. **Count and report.** Give numbers, and show one real example per cause.
+
+For long agent runs, look for the **first** thing that went wrong. Later mistakes often follow from it.
+
+If you know qualitative research, you know this method. It is [open coding](https://doi.org/10.1007/BF00988593) followed by a codebook.
+
+## How many should you read?
+
+Read until new failures stop giving you new causes. Interview studies use [the same rule](https://doi.org/10.1177/1525822X05279903). Then keep going for a while, because the counts need more cases than the list does.
+
+Counts have [error bars](#/learn/statistics/error-bars) too. If 10 of 30 failures share a cause, the true share is roughly between 16% and 50%. That is enough to say "this is common". It is not enough to say "this is a third of all failures".
+
+## Read some correct answers too
+
+A right answer can come from a wrong path. The model may have guessed, used a shortcut or found the answer in its tools. If you read only failures, you will never see this. Take 20 correct answers at random and check how the model got there. Twenty is a rule of thumb. If one in ten came from a wrong path, you see at least one with a chance of 88%.
+
+<Callout type="example">
+
+Researchers read questions from [MMLU](https://arxiv.org/abs/2009.03300), one of the most used benchmarks, by hand. They estimated that [6.49% of the questions contain an error](https://arxiv.org/abs/2406.04127), such as a wrong answer key or an unclear question.
+
+If two models differ by one or two points on this test, errors like these can matter. Reading the questions is what revealed them.
+
+</Callout>
+
+<Callout type="warn">
+
+**Fixing the test only where it hurts your model.** If you read only your own model's failures and correct the grader there, your model goes up and the others do not. Correct the rule, then grade **all** models again. Look for wrong answers that were counted as right as well.
+
+</Callout>
+
+<Callout type="research">
+
+A model can help you sort thousands of failures. Use it after you have built the codebook by hand, and check it on cases you sorted yourself. If you let it invent the categories, you get causes that sound reasonable and may not match what happened.
+
+A good error analysis can be the main result of a paper. "Models fail at X" is a score. "Models fail at X because they lose track of who said what" is something others can work on.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why should the failures you read be a random sample?
+
+<Answer>
+Otherwise the counts reflect what caught your eye. A random sample lets you say how common each cause is.
+</Answer>
+</Question>
+
+<Question>
+You correct the grader and your model gains 7 points. What must you do before reporting it?
+
+<Answer>
+Grade all other models again with the corrected grader. They may gain just as much, and then the ranking stays the same.
+</Answer>
+</Question>
+
+<Question>
+Why write open notes before making categories?
+
+<Answer>
+Categories made in advance hide what you did not expect. Open notes let the causes come from the cases.
+</Answer>
+</Question>
+
+<Question>
+Two readers agree on the cause in only half of the cases. What is the likely problem?
+
+<Answer>
+The codebook. The definitions overlap or are too loose. Discuss the cases where you disagree, sharpen the definitions, and sort a fresh sample.
+</Answer>
+</Question>

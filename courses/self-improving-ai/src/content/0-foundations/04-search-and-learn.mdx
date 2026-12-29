@@ -1,0 +1,120 @@
+import { ExpertViz } from '../../viz/foundations/ExpertViz'
+
+export const meta = {
+  title: 'Think slowly, then learn to do it fast',
+  summary: 'AlphaGo Zero became superhuman without human games. It searched for better moves and then trained itself to see them at once.',
+  goals: [
+    'Explain expert iteration as two steps that feed each other',
+    'Say why search alone or copying alone gets stuck',
+    'Recognize the same pattern in the training of language models',
+  ],
+  terms: [
+    ['Policy', 'The part of a system that chooses what to do.', 'A network that picks the next move'],
+    ['Search', 'Trying out options in thought before acting.', 'Looking five moves ahead'],
+    ['Expert iteration', 'Search finds better actions, and the policy learns to copy them.', 'AlphaGo Zero'],
+    ['Distillation', 'Training one system to copy the behavior of another.', 'A fast model that copies a slow one'],
+  ],
+  papers: ['anthony-2017', 'silver-2017', 'silver-2017-chess'],
+}
+
+A chess beginner needs a minute to see that a move loses the queen. A master sees it at once. The master once needed that minute too. How does slow thinking become fast?
+
+## The idea in plain words
+
+You solve a problem slowly on paper. Then you practice until you know it by heart. Now you have time to think about harder problems, and the cycle starts again.
+
+A computer can do the same with two players in one system. The fast player answers at once. The slow player takes the fast one and adds **search**, which means that it tries out many moves in thought before it chooses. The slow player is always a bit stronger. So the fast player can learn from it.
+
+## Two steps that feed each other
+
+[Anthony et al. (2017)](https://arxiv.org/abs/1705.08439) named this loop **expert iteration**.
+
+1. **Search.** Use the fast player to guide a search. The result is better than what the fast player would do alone.
+2. **Learn.** Train the fast player to choose what the search found.
+
+After step 2, the fast player is stronger. That makes the next search stronger too.
+
+<ExpertViz />
+
+<Callout type="try">
+
+1. Press nothing yet. Both lines rise together, and the slow player stays 20 points ahead.
+2. Set **share copied** to 0. The search still helps, but nothing is learned, and both lines are flat.
+3. Set the share back to 0.5 and **gain from searching** to 0. The fast player copies itself, and nothing changes.
+
+</Callout>
+
+You need both steps. Search creates something better than what you have, and learning keeps it.
+
+## AlphaGo Zero
+
+[Silver et al. (2017)](https://doi.org/10.1038/nature24270) used this loop for Go. The network started with random moves and knew only the rules. It played against itself, with a search before each move. Then it was trained on two things, the move that the search chose and who won the game.
+
+The result, AlphaGo Zero, beat the version of AlphaGo that had defeated a world champion by 100 games to 0. That older version had learned from human games. [AlphaZero](https://arxiv.org/abs/1712.01815) then used the same loop for chess and shogi.
+
+Playing against yourself has its own traps, such as running in circles. The course on multi-agent systems explains them in [Playing against yourself](/courses/multi-agent-systems/#/learn/learning/self-play).
+
+## The same loop in language models
+
+Later modules use the same two steps under other names.
+
+| | Search | Learn |
+| --- | --- | --- |
+| Go | Look ahead through many moves | Train the network on the chosen move |
+| [STaR](#/learn/training/learning-from-your-own-answers) | Write many solutions, keep the correct ones | Train the model on them |
+| [Skill library](#/learn/experience/building-skills) | Try until the program works | Store the program |
+
+<Callout type="example">
+
+A fast player has a strength of 100. Search adds 20 points, and training closes half of the difference.
+
+- After round 1, the fast player has $100 + 0.5 \times 20 = 110$, and the slow player has 130.
+- After round 2, the fast player has $110 + 10 = 120$, and the slow player has 140.
+
+After two rounds, the fast player is as strong as the slow player was at the start. It needs no search for that anymore.
+
+</Callout>
+
+<Callout type="warn">
+
+**Expecting the same success everywhere.** Go has clear rules, a perfect simulator and a winner in every game. The test is free and always right. Most real tasks have none of these, so the loop is much harder to build there.
+
+</Callout>
+
+<Callout type="research">
+
+Training a fast system to copy a slow one is called **distillation**. For any agent with a slow and expensive method, ask if its results can be distilled. The question is then what gets lost, for example the ability to handle a case that is truly new.
+
+</Callout>
+
+<Callout type="plain">
+
+Search makes a system better for one moment. Learning makes the gain permanent. Alternate the two and each one makes the other stronger, as long as you can tell who won.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does training a network on its own moves, without search, not make it better?
+
+<Answer>
+It copies what it already does. Search is the step that adds something better than the network has.
+</Answer>
+</Question>
+
+<Question>
+A company lets a model think for an hour on each hard problem and then trains the model on the solutions that passed a test. Which step is which?
+
+<Answer>
+The hour of thinking and the test are the search step. The training is the learning step. This is expert iteration.
+</Answer>
+</Question>
+
+<Question>
+What does Go have that writing a novel does not have?
+
+<Answer>
+A clear winner. The score of a game costs nothing and is always right, and no such test exists for a novel.
+</Answer>
+</Question>

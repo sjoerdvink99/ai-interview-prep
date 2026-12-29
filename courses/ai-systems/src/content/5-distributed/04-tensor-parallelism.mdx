@@ -1,0 +1,130 @@
+import { TensorParallelViz } from '../../viz/distributed/TensorParallelViz'
+
+export const meta = {
+  title: 'Tensor parallelism',
+  summary:
+    'Split every weight matrix across GPUs so that each layer is computed by several GPUs at once. Fast and memory-efficient, but it talks constantly, so it lives inside a node.',
+  goals: [
+    'Split an MLP block column-wise then row-wise so it needs a single all-reduce',
+    'Apply the same split to attention by dividing the heads',
+    'Estimate the communication-to-compute ratio of tensor parallelism for a given model and degree',
+    'Explain why the tensor-parallel degree is almost always at most 8',
+    'Say how sequence parallelism extends tensor parallelism to activations',
+  ],
+  notation: [
+    ['t', 't', 'Tensor-parallel degree: GPUs that share each layer'],
+    ['A = [A_1, \\dots, A_t]', 'A split by columns', 'First MLP matrix cut into t column blocks, one per GPU'],
+    ['B = [B_1; \\dots; B_t]', 'B split by rows', 'Second MLP matrix cut into t row blocks, one per GPU'],
+    ['Z = \\sum_g \\sigma(XA_g)\\,B_g', 'Z equals sum over g', 'The MLP output as a sum of per-GPU partial results'],
+    ['T', 'T', 'Tokens processed in one forward pass (batch × sequence length)'],
+    ['2\\frac{t-1}{t}\\cdot 2Td', 'all-reduce bytes', 'Bytes each GPU sends to all-reduce one BF16 activation of shape T × d'],
+  ],
+}
+
+[ZeRO-3](#/learn/distributed/zero-and-fsdp) shards weights for storage but gathers each full layer before computing it. **Tensor parallelism** (TP), popularized for transformers by [Megatron-LM](https://arxiv.org/abs/1909.08053), goes further: each GPU computes only its slice of every matrix multiply, and the full weight matrix never exists on any single GPU. The trick is to split the matrices so that the slices rarely need to talk.
+
+## Splitting the MLP
+
+A transformer MLP computes $Z = \sigma(XA)\,B$, where $X$ holds $T$ token vectors of size $d$, $A$ maps $d$ to the hidden size $d_{\text{ff}}$, and $B$ maps back.
+
+**Step 1: split $A$ by columns.** Give GPU $g$ the columns $A_g$. Each GPU computes $Y_g = \sigma(XA_g)$, its own slice of the hidden layer. Every GPU already has the full $X$, and the activation $\sigma$ works element by element, so **no communication** is needed.
+
+**Step 2: split $B$ by rows.** GPU $g$ gets the rows $B_g$ that match its slice of the hidden layer. Then
+
+$$
+Z = YB = [Y_1, \dots, Y_t]\begin{bmatrix} B_1 \\ \vdots \\ B_t \end{bmatrix} = \sum_g Y_g B_g
+$$
+
+Each GPU computes one full-size but partial term $Y_gB_g$, and a single **all-reduce** adds them up.
+
+The order matters: splitting $A$ by rows instead would need an all-reduce before $\sigma$, because $\sigma(a + b) \ne \sigma(a) + \sigma(b)$.
+
+## Splitting attention
+
+Attention heads are already independent. Split $W_Q$, $W_K$ and $W_V$ by columns so that each GPU gets $h/t$ whole heads, run attention locally, and split the output matrix $W_O$ by rows. Again one all-reduce. So each transformer layer needs **two all-reduces in the forward pass** and two in the backward pass.
+
+## The cost
+
+Each all-reduce sums a BF16 activation of $T \times d$ values. For the 70B model with $T = 4{,}096$ tokens, that is $4{,}096 \times 8{,}192 \times 2 = 67$ MB. With $t = 8$ on NVLink (450 GB/s per direction), the two forward all-reduces of one layer move
+
+$$
+2 \times 2\,\frac{7}{8} \times 67\ \text{MB} = 235\ \text{MB} \ \rightarrow\ 0.52\ \text{ms}
+$$
+
+The layer's matrix multiplies cost $2 \times 856\text{M} \times 4{,}096 \approx 7.0$ TFLOP, split 8 ways: $0.89$ ms at H100 peak. Communication is about 60% of compute. Workable with overlap, but substantial.
+
+Now the same on InfiniBand at 50 GB/s: 4.7 ms of communication for 0.89 ms of compute. TP across nodes would make the GPUs idle more than 80% of the time.
+
+<TensorParallelViz />
+
+<Callout type="try">
+  1. Click a slice of $A$. The same GPU's slice of $Y$ and its row block of $B$ light up: that GPU never needs anyone else's slice until the final sum. 2. With
+  70B on NVLink, step $t$ from 2 to 8. Communication relative to compute climbs from 8% to 59%: compute shrinks as $1/t$ while the all-reduce grows toward
+  $2\times$ the activation. 3. Switch to 8B at $t = 8$. The ratio passes 100%: a smaller $d$ means much less compute per byte of activation. Small models should
+  use little or no TP. 4. Switch to InfiniBand. Even $t = 2$ is expensive.
+</Callout>
+
+## Why compute shrinks faster than communication
+
+Per layer, compute is about $25Td^2 / t$ FLOPs (with $d_{\text{ff}} \approx 3.5d$ and SwiGLU, roughly), while communication is about $8Td\,\frac{t-1}{t}$ bytes. Their ratio is
+
+$$
+\frac{\text{comm}}{\text{compute}} \propto \frac{(t-1)}{d}
+$$
+
+So larger models (larger $d$) tolerate more TP, and every doubling of $t$ more than doubles the relative cost. In practice $t$ is capped by the NVLink domain: 8 GPUs in an HGX H100 node, up to 72 in an NVL72 rack.
+
+## Sequence parallelism
+
+TP divides the weights and the matrix multiplies, but the operations between them (LayerNorm, dropout, residual adds) still run on the full $T \times d$ activation on every GPU, and their activations are stored $t$ times over. **Sequence parallelism** ([Korthikanti et al., 2022](https://arxiv.org/abs/2205.05198)) splits those activations along the sequence instead. The all-reduce becomes a reduce-scatter (into sequence shards) followed later by an all-gather: the same bytes, but activation memory now also divides by $t$.
+
+<Callout type="plain">
+  Each GPU owns a vertical slice of the first matrix and a horizontal slice of the second. They work alone through the middle of the layer and only add up their
+  answers at the end.
+</Callout>
+
+<Callout type="interview">
+  "Why is TP kept within a node while DP and PP span nodes?" Strong answer: TP all-reduces activations twice per layer in forward and twice in backward, on the
+  critical path, so it needs NVLink bandwidth; give the 0.5 ms versus 4.7 ms numbers. DP communicates once per step and overlaps with backward; PP sends one
+  activation per micro-batch between neighbours. Bonus: TP also [helps inference latency](https://arxiv.org/abs/2211.05102), because every GPU works on every token.
+</Callout>
+
+<Callout type="prod">
+  Megatron-LM and NeMo implement TP with sequence parallelism for training; vLLM, SGLang and TensorRT-LLM use the same column-then-row split to serve models too
+  large for one GPU, typically with `tensor_parallel_size` 2, 4 or 8 inside a node. Megatron can also overlap TP communication with the
+  matrix multiplies to hide part of the cost.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why is $A$ split by columns and $B$ by rows, and not the other way round?
+
+<Answer>
+Column-splitting $A$ gives each GPU a complete slice of the hidden layer, so the non-linearity $\sigma$ can be applied locally. Row-splitting $B$ then consumes exactly that slice and produces a partial sum. The other way round, $XA$ would come out as partial sums that must be all-reduced before $\sigma$, adding a second all-reduce.
+</Answer>
+</Question>
+
+<Question>
+A model has 64 attention heads and you use $t = 8$. How many heads does each GPU compute, and does the model's grouped-query attention with 8 KV heads cause a problem?
+
+<Answer>
+$64/8 = 8$ query heads per GPU. With 8 KV heads and $t = 8$, each GPU gets exactly one KV head shared by its 8 query heads, a clean split. With $t = 16$ there would be fewer KV heads than GPUs, so KV heads would have to be replicated.
+</Answer>
+</Question>
+
+<Question>
+With $t = 4$ and the 70B model, how many bytes does each GPU send for one layer's forward all-reduces at $T = 4{,}096$?
+
+<Answer>
+Each activation is 67 MB. One all-reduce sends $2 \times \frac{3}{4} \times 67 = 100.5$ MB per GPU; two of them send about 201 MB, which takes about 0.45 ms at 450 GB/s.
+</Answer>
+</Question>
+
+<Question>
+TP with $t = 8$ divides the weights by 8, like ZeRO-3 on 8 GPUs. What does TP divide that ZeRO-3 does not?
+
+<Answer>
+The compute and, with sequence parallelism, the activation memory of each layer. Under ZeRO-3 every GPU still runs the full layer on its own data, so per-layer working memory and per-token latency are unchanged. Under TP each GPU does $1/t$ of the work for every token.
+</Answer>
+</Question>

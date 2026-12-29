@@ -1,0 +1,114 @@
+import { ManyTriesViz } from '../../viz/answers/ManyTriesViz'
+
+export const meta = {
+  title: 'Try many times and pick one',
+  summary: 'A model that fails once may succeed on the hundredth try. The hard part is to know which try succeeded.',
+  goals: [
+    'Tell coverage from the accuracy of the final answer',
+    'Explain why more tries stop helping when the check is weak',
+    'Describe how a verifier is trained',
+    'Say when to think longer and when to try more often',
+  ],
+  terms: [
+    ['Sampling', 'Asking a model the same question again and getting a different answer.', '100 solutions to one problem'],
+    ['Coverage', 'The share of problems that at least one try solves.', '56% of the issues with 250 tries'],
+    ['Best-of-n', 'Make n tries and keep the one with the highest score.', 'Best of 100 with a trained verifier'],
+    ['Process supervision', 'Judging every step of a solution instead of only the end.', 'Step 3 is wrong'],
+  ],
+  papers: ['cobbe-2021', 'lightman-2023', 'brown-2024', 'snell-2024'],
+}
+
+A coding model fixes 16 of 100 software bugs. You let the same model try 250 times on each bug, and now some try works for 56 of them. The model did not change. Did it get better?
+
+## The idea in plain words
+
+You have a big ring of keys and one of them fits the door. Trying all of them works well, because the door tells you which key is right. Now imagine a door that never opens and never gives a sign. The same ring of keys is useless.
+
+Many tries help when something can tell you which one is good.
+
+## Coverage and picking
+
+[Brown et al. (2024)](https://arxiv.org/abs/2407.21787) let models try up to tens of thousands of times. They measured **coverage**, which is the share of problems that at least one try solves. It kept growing over the whole range. On real software bugs from the benchmark SWE-bench Lite, it went from 15.9% with one try to 56% with 250 tries.
+
+Coverage tells you what is possible. To use it, you must pick the right try. When there is no automatic check, the paper found that picking by majority vote or with a scoring model stops improving after a few hundred tries.
+
+<ManyTriesViz />
+
+<Callout type="try">
+
+1. Drag the number of tries from 0 to 3, which is from 1 to 1,000. The blue line keeps rising. The orange line goes flat.
+2. The distance between the lines is what you lose because you cannot find the good answer.
+3. Raise the accuracy of the check to 0.99 and then to 1. The orange line moves up to the blue one.
+
+</Callout>
+
+The orange line is flat for a simple reason. On a hard problem, nearly all tries are wrong, so most of the answers that pass the check are wrong answers that fooled it. More tries bring more of both.
+
+<Callout type="example">
+
+A model solves a problem in 1 of 100 tries. Your check is right 90% of the time. You make 1,000 tries.
+
+- About 10 tries are right, and 9 of them pass.
+- About 990 tries are wrong, and 99 of them pass.
+
+108 answers pass, and 9 of them are right. If you pick one, your chance is about 8%. More tries do not change that number.
+
+</Callout>
+
+## Training the check
+
+[Cobbe et al. (2021)](https://arxiv.org/abs/2110.14168) trained a **verifier** for math problems. They let a model write 100 solutions for each training problem and marked each one as right or wrong with the answer key. A second model learned to predict that mark. At test time, the system writes 100 solutions and returns the one with the highest score.
+
+This **best-of-n** method helped about as much as making the model 30 times larger.
+
+[Lightman et al. (2023)](https://arxiv.org/abs/2305.20050) went one step further. People marked every step of a solution instead of only the end. This is **process supervision**. The verifier trained this way picked right answers more often, with 78% on a set of hard math problems.
+
+## Longer or more often
+
+Extra computing time can also go into longer thinking or into revising. [Snell et al. (2024)](https://arxiv.org/abs/2408.03314) compared the options and found that the best choice depends on how hard the question is. With the right choice for each question, they needed about four times less computing than with best-of-n. On questions where the small model had some chance of success, extra thinking could beat a model 14 times larger. On the hardest questions, it helped little.
+
+The lesson [Planning, reflection and verification](/courses/multi-agent-systems/#/learn/agents/planning-and-reflection) in the course on multi-agent systems shows the math of retrying with an imperfect check.
+
+<Callout type="warn">
+
+**Reporting coverage as performance.** "Solves 56% of the bugs" and "for 56% of the bugs, one of 250 tries was right" are different claims. The second needs a check that finds the right one.
+
+</Callout>
+
+<Callout type="research">
+
+Coverage is a cheap first experiment. Before you train anything, sample 100 answers from your model. If the right answer is often among them, work on the check. If it never appears, more tries will not help, and the model has to learn something new.
+
+</Callout>
+
+<Callout type="plain">
+
+More tries make it likely that a right answer exists. Only a good check lets you find it. When you are limited by the check, more tries are wasted.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Coverage is 70%, and the system answers 40% correctly. What should you improve?
+
+<Answer>
+The check. The right answer is there for 70% of the problems, and the system fails to pick it for many of them.
+</Answer>
+</Question>
+
+<Question>
+Why does the benefit of 10,000 tries depend on the kind of task?
+
+<Answer>
+Code and formal proofs can be checked automatically, so every new solution can be found. In an essay nothing tells you which of the 10,000 is best.
+</Answer>
+</Question>
+
+<Question>
+Why might judging every step work better than judging only the final answer?
+
+<Answer>
+A wrong method can reach the right answer by luck, and then the final mark teaches the verifier something false. Marks per step show where the error is.
+</Answer>
+</Question>

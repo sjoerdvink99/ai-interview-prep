@@ -1,0 +1,129 @@
+import { StringsViz } from '../../viz/StringsViz'
+
+export const meta = {
+  title: 'Alphabets and strings',
+  summary: 'Everything in this course is built from finite sequences of symbols. Here are the three words you need: alphabet, string and length.',
+  plain: 'Think of a set of Scrabble tiles. The alphabet is which tiles exist, and a string is any row of tiles you lay down, including the row with no tiles at all. There are infinitely many possible rows, but each single row is always finite. Everything later in the course is built from these rows.',
+  goals: [
+    'Define an alphabet Σ and a string over Σ',
+    'Explain the difference between ε, the empty string, and ∅, the empty set',
+    'Read and compute |w|, uv, wⁿ and wᴿ',
+    'Explain why Σ* is infinite but every string in it is finite',
+  ],
+  notation: [
+    ['\\Sigma', 'sigma', 'An alphabet: a finite, non-empty set of symbols'],
+    ['w \\in \\Sigma^*', 'w is a string over sigma', 'A finite sequence of symbols from Σ'],
+    ['\\varepsilon', 'epsilon', 'The empty string, of length 0'],
+    ['|w|', 'length of w', 'The number of symbols in w'],
+    ['uv', 'u concatenated with v', 'u followed by v'],
+    ['w^n', 'w to the n', 'w repeated n times; w⁰ = ε'],
+    ['w^R', 'w reversed', 'The symbols of w in reverse order'],
+    ['\\Sigma^k', 'sigma to the k', 'All strings of length exactly k'],
+    ['\\Sigma^*', 'sigma star', 'All finite strings over Σ, including ε'],
+    ['\\Sigma^+', 'sigma plus', 'All non-empty strings: Σ* minus ε'],
+  ],
+  terms: [
+    ['Symbol', 'An atomic mark that can be told apart from the others, such as a, 0 or a token type; it has no meaning of its own.'],
+    ['Alphabet', 'A finite, non-empty set of symbols that strings are allowed to use.'],
+    ['String', 'A finite sequence of symbols from an alphabet, also called a word.'],
+    ['Length of a string', 'The number of symbols in the string, counting repeats.'],
+    ['Empty string', 'The string with no symbols at all, written ε; it has length 0.'],
+    ['Concatenation', 'Writing one string directly after another to make a longer string.'],
+    ['Reversal', 'The same symbols as a string, read from right to left.'],
+    ['Palindrome', 'A string that reads the same forwards and backwards, such as abba.'],
+    ['Kleene star (of an alphabet)', 'The set of all finite strings you can write with an alphabet, including the empty string, written Σ*.'],
+  ],
+}
+
+Formal language theory starts small. You need a set of symbols and the sequences you can write with them. Grammars, parsers and compilers are all built on top of these two ideas.
+
+This lesson uses the set notation from lesson 0.2: $\in$ ("is an element of"), $\cup$ ("union") and curly braces for listing a set.
+
+## Alphabets: which symbols exist
+
+An **alphabet** is a finite, non-empty set of symbols, written $\Sigma$ ("sigma"). The symbols carry no meaning of their own. All that matters is that you can tell them apart.
+
+- $\Sigma = \{a, b\}$ is the standard toy alphabet.
+- $\Sigma = \{0, 1\}$ is the alphabet of binary.
+- For a programming language, $\Sigma$ might be all Unicode characters. After *lexing* (splitting source code into words, module 3), it might instead be the set of token types such as `if`, `id` and `+`.
+
+That last point comes back in module 3. What counts as a "symbol" depends on the level you are working at.
+
+## Strings: rows of symbols
+
+A **string** (or *word*) over $\Sigma$ is a finite sequence of symbols from $\Sigma$. For example, `abba` is a string over $\{a, b\}$. By convention, names for strings come from the end of the alphabet: $w, u, v, x, y, z$.
+
+Five operations on strings come up constantly. Each is shown with an example.
+
+- **Length**: $|w|$ is the number of symbols in $w$. For example, $|abba| = 4$.
+- **The empty string** $\varepsilon$ ("epsilon") has no symbols, so $|\varepsilon| = 0$. It is a real string, the way 0 is a real number.
+- **Concatenation**: $uv$ means "write $u$, then $v$". With $u = ab$ and $v = ba$, $uv = abba$. Lengths add up: $|uv| = |u| + |v|$. Gluing on the empty string changes nothing: $\varepsilon w = w \varepsilon = w$.
+- **Powers** repeat a string: $w^3 = www$, so $(ab)^3 = ababab$. By convention $w^0 = \varepsilon$, "zero copies".
+- **Reversal**: $w^R$ is $w$ read backwards, so $(abb)^R = bba$. A **palindrome** is a string equal to its own reversal, $w = w^R$, such as `abba`.
+
+The figure below has two halves. In the bottom half, click symbols to build a string $w$ and watch its length, reversal and powers update. Try building a palindrome such as `aba` and check that $w$ and $w^R$ agree.
+
+<StringsViz />
+
+The top half lists every string of each length. Move the $n$ slider and notice two things: the list for length 0 holds exactly one string, $\varepsilon$, and each extra length multiplies the count by the size of the alphabet.
+
+## Σ*: all strings, sliced by length
+
+$\Sigma^k$ is the set of all strings of length exactly $k$. It has $|\Sigma|^k$ elements, because each of the $k$ positions has $|\Sigma|$ choices. Over $\{a, b\}$, $\Sigma^2 = \{aa, ab, ba, bb\}$, which has $2^2 = 4$ elements.
+
+Collecting every length into one set gives $\Sigma^*$ ("sigma star"), the **Kleene star** of $\Sigma$, named after [Kleene (1956)](https://doi.org/10.1515/9781400882618-002). In symbols, it is the union of all the slices:
+
+$$
+\Sigma^* = \Sigma^0 \cup \Sigma^1 \cup \Sigma^2 \cup \cdots = \bigcup_{k \ge 0} \Sigma^k
+$$
+
+Read aloud: "sigma star is the union, over every $k$ from zero up, of the strings of length $k$". The big $\bigcup$ is just shorthand for the long chain of $\cup$ on the left. Leaving out length 0 gives $\Sigma^+$ ("sigma plus"), all the *non-empty* strings.
+
+Two facts sit side by side here:
+
+- $\Sigma^*$ is **infinite**: there is no longest string.
+- **Every element of $\Sigma^*$ is finite**: each string has some definite length.
+
+The figure lists $\Sigma^*$ in order of length, and alphabetically within each length: $\varepsilon, a, b, aa, ab, ba, bb, aaa, \dots$. Any string you choose shows up at some finite position in this list. So you can number all strings 1, 2, 3, … without missing any. Mathematicians call an infinite set that can be numbered like this *countably infinite*, an idea that goes back to [Cantor (1874)](https://doi.org/10.1515/crll.1874.77.258).
+
+<Callout type="warn">
+$\varepsilon$, $\emptyset$ and $\{\varepsilon\}$ are three different things. $\varepsilon$ is a string. $\emptyset$ is a set with no strings in it. $\{\varepsilon\}$ is a set with exactly one string in it, the empty one. Think of envelopes: $\{\varepsilon\}$ is an envelope holding one blank sheet of paper, while $\emptyset$ is an envelope holding nothing at all. Mixing them up is a common error.
+</Callout>
+
+<Callout type="lens">
+When you design a representation that people and models share, the first decision is what counts as a symbol. Characters, words, LLM tokens, UI actions such as "click node" or "drag slider", and AST nodes are all valid alphabets. The same theory applies at every level. The alphabet decides what can be said at all, and how fine-grained any later analysis can be: you cannot reason about a single character if your symbols are whole LLM tokens.
+</Callout>
+
+## Check yourself
+
+<Question>
+Is $\varepsilon \in \Sigma^+$? Is $\varepsilon \in \Sigma^*$?
+
+<Answer>
+$\varepsilon \notin \Sigma^+$, because $\Sigma^+$ holds only strings of length at least 1. $\varepsilon \in \Sigma^*$, because $\Sigma^0 = \{\varepsilon\}$ is one of the slices in the union.
+</Answer>
+</Question>
+
+<Question>
+Let $\Sigma = \{a, b, c\}$. How many strings are in $\Sigma^3$? How many strings have length at most 2 (a set written $\Sigma^{\le 2}$)?
+
+<Answer>
+$|\Sigma^3| = 3^3 = 27$. For length at most 2, add the slices: $3^0 + 3^1 + 3^2 = 1 + 3 + 9 = 13$. Don't forget the $1$, which counts $\varepsilon$.
+</Answer>
+</Question>
+
+<Question>
+Show that $(uv)^R = v^R u^R$ with $u = ab$ and $v = c$.
+
+<Answer>
+$uv = abc$, so $(uv)^R = cba$. Also $v^R u^R = c \cdot ba = cba$. The two agree: reversal flips the order of the pieces as well as the symbols inside each piece.
+</Answer>
+</Question>
+
+<Question>
+Over $\Sigma = \{a, b\}$, list the palindromes of length 3. How many palindromes of length $n$ are there in general?
+
+<Answer>
+Length 3: $aaa, aba, bab, bbb$, so 4. A palindrome is fixed by its first half: the remaining symbols must mirror it. For length $n$ you choose the first $\lceil n/2 \rceil$ symbols freely (that is $n/2$ rounded up, which includes the middle symbol when $n$ is odd), so there are $2^{\lceil n/2 \rceil}$ palindromes. Check: $n = 3$ gives $2^2 = 4$.
+</Answer>
+</Question>

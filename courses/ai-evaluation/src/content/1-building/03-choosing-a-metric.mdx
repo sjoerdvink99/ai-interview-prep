@@ -1,0 +1,141 @@
+import { MetricViz } from '../../viz/building/MetricViz'
+
+export const meta = {
+  title: 'Choosing a metric',
+  summary: 'The metric turns answers into a number. Two metrics can tell opposite stories about the same answers.',
+  goals: [
+    'Explain why a strict metric can create a sudden jump',
+    'Choose between exact match, partial credit and human or model judgment',
+    'Use precision and recall when one kind of case is rare',
+    'Match the metric to the cost of a mistake',
+  ],
+  terms: [
+    ['Metric', 'The rule that turns graded answers into a number.', 'Percentage correct'],
+    ['Exact match', 'An answer counts only if it is identical to the key.', '"1234" passes and "1235" fails'],
+    ['Partial credit', 'An answer earns points for the part that is right.', 'Three of four digits right gives 75%'],
+    ['Precision', 'Of everything the model flagged, the share that was right.', '15 of 30 flagged posts were harmful'],
+    ['Recall', 'Of everything it should have flagged, the share it found.', 'It found 15 of 20 harmful posts'],
+  ],
+}
+
+A small model cannot add long numbers. A slightly larger one cannot either. Then the next one suddenly can.
+
+Did something new appear inside that model? Or did we measure in a way that hides slow progress?
+
+## The idea in plain words
+
+Think of a combination lock with ten digits. You know nine of them. The lock stays closed.
+
+Someone who only checks "open or closed" sees no difference between you and a person who knows two digits. Someone who counts digits sees that you are almost there. The first person will call it a sudden breakthrough when you learn the last digit.
+
+Both are honest ways to measure. They answer different questions. "Can you open it?" matters to the owner of the safe. "How close are you?" matters to someone who tracks your progress.
+
+## See it
+
+Each step on the horizontal axis is a slightly better model. The blue line shows how many digits it gets right. The orange line shows how often the whole answer is right.
+
+<MetricViz />
+
+<Callout type="try">
+
+1. Set the answer to 1 digit. The two lines are the same.
+2. Set it back to 10 digits. Blue still rises in a straight line. Orange stays near zero and then shoots up.
+3. Move the model step to 4. It gets 76% of the digits right and 6% of the whole answers.
+4. Move to step 8. That is 91% of the digits and 40% of the answers. At step 10 it is 99% and 90%.
+
+</Callout>
+
+The formula is short. If every digit is right with chance $p$ and mistakes are independent, the chance that all of them are right is
+
+<Breakdown
+  tex="p^{k}"
+  parts={[
+    ['p', 'the chance that one digit is right'],
+    ['k', 'the number of digits in the answer'],
+  ]}
+/>
+
+With $p = 0.91$ and $k = 10$ you multiply 0.91 by itself ten times and get about 0.39. Small mistakes add up quickly when everything must be right.
+
+[Schaeffer and colleagues](https://arxiv.org/abs/2304.15004) found this pattern in research on ["emergent abilities"](https://arxiv.org/abs/2206.07682), which are skills that seem to appear suddenly in large models. On a large collection of tasks called [BIG-Bench](https://arxiv.org/abs/2206.04615), more than 92% of these jumps appeared under just two strict metrics. When they gave partial credit to the same outputs on arithmetic, the jump became a smooth climb.
+
+## Common choices
+
+| Metric           | Good for                            | Watch out for                                             |
+| ---------------- | ----------------------------------- | --------------------------------------------------------- |
+| Exact match      | Short answers with one correct form | "12.0" and "12" may count as different                    |
+| Partial credit   | Tracking progress, long answers     | A high score may still be useless in practice             |
+| Running tests    | Code                                | Passes anything the tests forgot to check                 |
+| Human ratings    | Tone, clarity, usefulness           | Slow, and people disagree                                 |
+| A model as judge | Open answers in large numbers       | The judge has its own [biases](#/learn/judges/llm-judges) |
+
+Exact match is by far the most common. In the review by [Bean and colleagues](https://arxiv.org/abs/2511.04703), 81% of 445 benchmarks used it for at least part of the score.
+
+## When one kind of case is rare
+
+Percentage correct can fool you when most cases are the same.
+
+<Callout type="example">
+
+You test a filter for harmful posts. In 1,000 posts, 20 are harmful.
+
+**Filter A** never flags anything. It is right about 980 posts, so its accuracy is **98%**. It finds zero harmful posts.
+
+**Filter B** flags 30 posts, and 15 of those are harmful. It missed 5 harmful posts and wrongly flagged 15 good ones. That makes 20 mistakes, so its accuracy is also **98%**.
+
+Accuracy says they are equal. Two other numbers show the difference.
+
+- **Recall** asks how many harmful posts were found. Filter B found 15 of 20, which is 75%. Filter A found 0%.
+- **Precision** asks how many flags were right. For filter B that is 15 of 30, or 50%.
+
+</Callout>
+
+You can usually trade one for the other. A filter that flags more finds more harmful posts and also bothers more innocent people. Decide which mistake costs more, and pick the metric that shows it.
+
+<Callout type="warn">
+
+**Choosing the metric after seeing the results.** With five metrics, there is often one where your method wins. Choose the main metric before you run the test and write it down. Show the others too.
+
+</Callout>
+
+<Callout type="research">
+
+When you see a surprising jump or a surprising winner, score the same outputs with a second metric. This costs nothing, because the outputs already exist. If the finding disappears, you learned something about the metric and not about the model.
+
+Save raw outputs for this reason. A file with only the scores cannot be scored again.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can exact match make slow progress look like a sudden jump?
+
+<Answer>
+The whole answer only counts when every part is right. Progress on the parts stays invisible until almost all of them are correct. Then the score rises quickly.
+</Answer>
+</Question>
+
+<Question>
+A model gets each step of a 5-step task right 90% of the time. How often does it finish the whole task?
+
+<Answer>
+If the steps are independent, 0.9 multiplied by itself five times gives about 0.59. It finishes about 59% of the tasks.
+</Answer>
+</Question>
+
+<Question>
+A test for a rare disease has 99% accuracy. What do you ask next?
+
+<Answer>
+How many sick people did it find? If only 1% of people are sick, a test that always says "healthy" also has 99% accuracy.
+</Answer>
+</Question>
+
+<Question>
+Is partial credit always better than exact match?
+
+<Answer>
+No. If a bank transfer has one wrong digit, it is simply wrong. Use exact match when only a perfect answer is useful, and partial credit when you want to see progress.
+</Answer>
+</Question>

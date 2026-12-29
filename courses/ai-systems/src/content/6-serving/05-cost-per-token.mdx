@@ -1,0 +1,127 @@
+import { CostViz } from '../../viz/serving/CostViz'
+
+export const meta = {
+  title: 'Cost per token',
+  summary:
+    'From the price of a GPU-hour to the price of a million tokens, why output tokens cost more than input tokens, and when running your own model beats paying for an API.',
+  goals: [
+    'Convert a GPU-hour price and a throughput into dollars per million tokens',
+    'Explain why output tokens cost several times more than input tokens to produce',
+    'Show how utilization multiplies the real cost, and compute a break-even utilization against an API price',
+    'List the levers that lower cost per token and what each one trades away',
+  ],
+  notation: [
+    ['c', 'c', 'Price of one GPU-hour, in dollars'],
+    ['g', 'g', 'GPUs per model replica'],
+    ['\\tau', 'tau', 'Tokens per second one replica produces at full load'],
+    ['u', 'u', 'Utilization: average load as a fraction of full load'],
+    [
+      '\\frac{\\$}{\\text{Mtok}} = \\frac{10^6\\, g\\, c}{3600\\, \\tau\\, u}',
+      'dollars per million tokens',
+      'Cost of a million tokens on self-hosted hardware',
+    ],
+    ['u^{*}', 'u star', 'Break-even utilization: below it, an API at the same quality is cheaper'],
+  ],
+}
+
+Every serving decision ends up as a line in a budget. The unit everyone compares is **dollars per million tokens**, because that is how APIs price their models. Getting from GPUs to that number takes one formula, and the interesting part is everything that formula hides.
+
+## From GPU-hours to tokens
+
+A replica uses $g$ GPUs at $c$ dollars per GPU-hour, and produces $\tau$ tokens per second when busy. In one hour it makes $3600\,\tau$ tokens and costs $g\,c$. If it is busy only a fraction $u$ of the time, it still costs the same:
+
+<Breakdown
+  tex="\frac{\$}{\text{Mtok}} = \frac{10^6 \cdot g \cdot c}{3600 \cdot \tau \cdot u}"
+  parts={[
+    ['g \\cdot c', 'dollars per hour for the replica, busy or not'],
+    ['3600 \\cdot \\tau', 'tokens per hour at full load'],
+    ['u', 'utilization: idle time is paid for but makes no tokens'],
+    ['10^6', 'converts per-token to per-million-tokens'],
+  ]}
+/>
+
+**Worked example.** The 8B model on one H100 at \$3 per GPU-hour. The [throughput-latency lesson](#/learn/serving/throughput-vs-latency) found an ideal goodput of about 8,900 output tokens per second at a 60 tokens/s SLO. Real engines reach less, so assume 60% of that and take $\tau = 5{,}300$. Then $3600 \times 5300 \approx 19.1$ M tokens per hour, and the cost is $3 / 19.1 \approx 0.16$ dollars per million output tokens at full utilization.
+
+## Input tokens are cheap, output tokens are not
+
+Input tokens go through prefill, which is compute-bound: each costs about $2N$ FLOPs and thousands are processed in parallel. For the 8B model, $2N = 1.6\times10^{10}$ FLOPs. At 50% of the H100's 989 TFLOP/s, one GPU prefills about $4.9\times10^{14} / 1.6\times10^{10} \approx 31{,}000$ tokens per second: about \$0.027 per million at \$3/hour.
+
+Output tokens go through decode, which is [memory-bound](https://arxiv.org/abs/2211.05102) and limited by how many sequences fit in memory: about 5,300 tokens per second in our example. Same GPU, same hour, six times fewer tokens. That is why APIs charge several times more for output than for input, and why long reasoning traces, which are all output, are expensive.
+
+## Utilization is the hidden multiplier
+
+The formula divides by $u$. A replica that is busy 25% of the time costs four times its full-load price per token. Real traffic follows a daily cycle and has bursts, and you must provision for the peak and the SLO, not the average, so average utilization is often far below the peak. An API provider pools traffic from many customers and keeps its GPUs busier than you can, which is a large part of why APIs are often cheaper than self-hosting at small scale.
+
+## See it
+
+<CostViz />
+
+<Callout type="try">
+  1. With the defaults (4 GPUs at \$3, 5,000 tokens/s, API at \$1), find the break-even utilization: about 67%. Below it, the API is cheaper. 2. Drag
+  utilization down to 20%. The cost per token is now five times its full-load floor, and the dot turns rose. 3. Double the throughput (say, FP8 weights or
+  speculative decoding). The break-even drops to about 33%: efficiency gains matter most when you cannot keep GPUs busy. 4. Read the break-even volume: the
+  number of tokens per month you need before self-hosting wins at this API price.
+</Callout>
+
+## Self-host or API?
+
+The fixed cost of a 4-GPU replica at \$3 per GPU-hour is $4 \times 3 \times 730 \approx 8{,}760$ dollars per month. Against an API at \$1 per million tokens, break-even is 8.76 billion tokens per month, or about $8.76\times10^9 / (730 \times 3600) \approx 3{,}300$ tokens per second on average, around the clock. That ignores engineering time, redundancy (at least two replicas for availability), storage and monitoring, which all push break-even higher. In return, self-hosting gives control over data, latency, model choice and fine-tuning. The honest answer is usually: start on an API, self-host when volume is high and steady, or when data or customization requires it.
+
+## Levers that lower cost
+
+- **Bigger effective batch**: more tokens per weight read. Trades per-user speed.
+- **Quantization**: FP8 or INT4 weights halve or quarter the bytes per step. Trades a little quality, which you must measure.
+- **[Speculative decoding](https://arxiv.org/abs/2211.17192)**: more tokens per step at small batch. Helps latency most, throughput less at large batch.
+- **[Prefix caching](https://arxiv.org/abs/2312.07104)**: skip prefill for repeated prefixes. Free when traffic has shared prefixes.
+- **Smaller or distilled models, and routing** easy requests to them.
+- **Cheaper GPU-hours**: reserved or committed capacity, spot instances for batch work, and asynchronous batch APIs, which providers often discount by about half.
+
+<Callout type="plain">
+  Cost per token is GPU price divided by tokens made. Output tokens are made slowly, so they cost more. Idle GPUs cost the same as busy ones, so utilization
+  often matters more than raw speed.
+</Callout>
+
+<Callout type="interview">
+  "Estimate the cost of serving this feature" or "should we self-host?" Walk the chain out loud: traffic in tokens per second (split input and output),
+  throughput per replica from napkin math, replicas needed at peak with headroom, GPU-hours per month, dollars per million tokens at realistic utilization, and
+  a comparison with API pricing including the fixed costs people forget.
+</Callout>
+
+<Callout type="prod">
+  GPU-hour prices vary a lot by provider, region, commitment and generation, and they fall as new chips arrive, so treat any single number as an assumption and
+  state it. The \$3 per H100-hour used here is a round planning figure, not a quote.
+</Callout>
+
+## Check yourself
+
+<Question>
+A 70B model runs on 8 H100s at \$2.50 per GPU-hour and produces 12,000 output tokens per second at full load. What is the cost per million tokens at full load and at 40% utilization?
+
+<Answer>
+Per hour the replica costs $8 \times 2.5 = 20$ dollars and makes $12000 \times 3600 = 43.2$ M tokens, so $20/43.2 \approx 0.46$ dollars per million at full load. At $u = 0.4$: $0.46 / 0.4 \approx 1.16$ dollars per million.
+</Answer>
+</Question>
+
+<Question>
+Why does prefill cost so much less per token than decode on the same GPU?
+
+<Answer>
+Prefill processes thousands of tokens per forward pass, so each read of the weights is shared by all of them and the GPU runs near its compute limit. Decode produces one token per sequence per step, limited by memory bandwidth and by how many sequences' KV caches fit. Same hardware-hour, far fewer tokens.
+</Answer>
+</Question>
+
+<Question>
+A replica's full-load cost is \$0.40 per million tokens and a comparable API charges \$0.60. What is the break-even utilization?
+
+<Answer>
+$u^{*} = 0.40 / 0.60 \approx 67\%$. If you cannot keep the replica at least two-thirds busy on average, the API is cheaper even before engineering costs.
+</Answer>
+</Question>
+
+<Question>
+Your average traffic is 2,000 output tokens per second, but the evening peak is 3× that. Each replica delivers 5,000 tokens per second within the SLO. What utilization will you see if you provision for the peak with one spare replica?
+
+<Answer>
+Peak is 6,000 tokens/s, needing 2 replicas, plus 1 spare: 3 replicas, 15,000 tokens/s of capacity. Average utilization is $2000 / 15000 \approx 13\%$, so real cost per token is about 7.5× the full-load figure. This is where autoscaling, pooling traffic, or an API earns its keep.
+</Answer>
+</Question>

@@ -1,0 +1,150 @@
+import { AirLapViz } from '../../viz/cooling/AirLapViz'
+import { FanViz } from '../../viz/cooling/FanViz'
+import { HallViz } from '../../viz/cooling/HallViz'
+
+export const meta = {
+  title: 'Airflow',
+  summary: 'Cold air must reach the front of every server, and hot air must not come back. Roofs, doors and cheap plastic panels do more than bigger fans.',
+  goals: [
+    'Follow one lap of the air through a data hall',
+    'Tell hot air that sneaks back from cold air that is wasted',
+    'Explain why containment and blanking panels belong together',
+    'Use the cube law to work out what a slower fan saves',
+  ],
+  terms: [
+    ['Raised floor', 'A second floor on short legs, with a space below that carries cold air.', 'Floor tiles with holes let the air out in front of the racks'],
+    ['Cold aisle', 'The aisle that the fronts of the servers face. It holds the cold air.', 'Servers breathe in from here'],
+    ['Hot aisle', 'The aisle behind the servers, where the hot air comes out.', 'Often more than 30 °C'],
+    ['Recirculation', 'Hot air that slips back to the front of a server.', 'Hot air that curls over the top of a rack'],
+    ['Bypass', 'Cold air that returns to the cooling unit without cooling anything.', 'Air from a floor tile in the wrong place'],
+    ['Containment', 'Walls, doors or a roof that keep hot and cold air apart.', 'A glass roof over the cold aisle'],
+    ['Blanking panel', 'A plate that covers an empty slot in a rack.', 'A plastic cover that clicks into place without tools'],
+    ['Cube law', 'The power of a fan grows with its speed to the third power.', 'Half the speed needs an eighth of the power'],
+  ],
+  notation: [['P = P_{\\text{full}} \\times s^3', 'P equals P full times s cubed', 'Power of a fan that turns at a share s of its full speed']],
+}
+
+A data hall can have more than enough cold air and still have servers that overheat. The air is there. It goes to the wrong place. This lesson is about steering it.
+
+## The idea in plain words
+
+Think of a fridge with the door open. The motor runs harder and harder, and the milk still gets warm. A bigger motor would help a little. Closing the door helps far more.
+
+A data hall has the same problem. Cold air and hot air share one room, and they mix if you let them. In the big story of power in, computing, heat out, air is the first carrier of the heat. The [cooling tour](#/learn/datacenters/cooling) showed how much air a rack needs. Here you follow where that air goes.
+
+<AirLapViz />
+
+The space under a **raised floor** works like one wide duct. The racks stand in rows, front to front and back to back. So every aisle is either a **cold aisle** or a **hot aisle**.
+
+## Two ways to leak
+
+Air takes the easy way. That gives two kinds of leaks.
+
+- **Recirculation** is hot air that slips back to the front. It goes over the top of a rack, around the end of a row, or through an empty slot. The server then breathes its own exhaust.
+- **Bypass** is cold air that never meets a server. It flows straight back to the cooling unit. The fans moved it for nothing.
+
+The first one makes servers hot. The second one wastes electricity. Operators often fight the first by blowing harder, and that makes the second worse.
+
+There are two simple cures. **Containment** puts a roof and doors on an aisle, so the hot and cold air cannot meet. A **blanking panel** covers an empty slot, so the air cannot take a shortcut through the rack.
+
+<HallViz />
+
+<Callout type="try">
+
+1. Look at the start. The servers breathe air of 33 °C, although the cooling unit sends out 20 °C.
+2. Turn up the air to 135%. The servers are just below 27 °C, but the fans now use 2.5 times the power.
+3. Go back to 100% and add only the roof and doors. The air drops to 22.5 °C. The gaps still leak.
+4. Add the blanking panels. The air is now 20.2 °C, with the fans at their lowest setting.
+
+</Callout>
+
+A panel is a cheap piece of plastic or metal. The US [ENERGY STAR program](https://www.energystar.gov/products/data_center_equipment/16-more-ways-cut-energy-waste-data-center/manage-airflow-cooling-efficiency) writes that one panel of 30 cm can lower the temperature in a rack by 11 °C.
+
+## Why slower fans save so much
+
+Once the leaks are closed, you need less air. This is where the money is.
+
+A fan that turns twice as fast moves twice the air. But it needs **eight times** the power. This is the **cube law**. In words, take the speed as a share of full speed and multiply it by itself three times:
+
+$$
+P = P_{\text{full}} \times s^3
+$$
+
+$P$ is the power the fan uses, $P_{\text{full}}$ is its power at full speed, and $s$ is its speed as a share of full speed. You know the feeling from cycling. Going a little faster into the wind costs a lot more effort.
+
+It also gives a surprising result. Several slow fans beat one fast fan.
+
+<FanViz />
+
+<Callout type="try">
+
+1. Start with one fan at 100%. It uses 5 kW.
+2. Let two fans share the same air. Each runs at half speed and uses 0.63 kW. Together they use 1.25 kW.
+3. Use all four. They need only 0.31 kW for the same air.
+4. Go back to one fan and lower the air to 80%. The power falls to about half.
+
+</Callout>
+
+So a spare fan should not stand still. Letting it share the work makes every fan slower and cheaper to run. Real fans save a bit less than the formula says, because part of the push goes into keeping up pressure under the floor.
+
+<Callout type="example">
+
+The fans in a hall use 20 kW at full speed, as much as ten kettles. After the leaks are closed, 80% of the speed is enough.
+
+- New power is 20 × 0.8 × 0.8 × 0.8 ≈ **10.2 kW**.
+- The saving is about 9.8 kW, all day and all year. Over 8,760 hours that is about **86,000 kWh**.
+- An average US home uses about 10,500 kWh a year. This is the electricity of eight homes, for a fifth less air.
+
+</Callout>
+
+<Callout type="warn">
+
+**Treating a hot spot with colder air.** One server is too hot, so somebody lowers the temperature of the whole hall. Now every other server is colder than it needs to be, and the leak is still there. First find out how hot air reaches that one server.
+
+</Callout>
+
+<Callout type="field">
+
+Berkeley Lab tested these steps one by one in a [California state data center](https://www.osti.gov/servlets/purl/982930) in 2009. Software that ran only the cooling units that were needed came early, and it cut the fan energy by 60%. Then came curtains around the hot aisles. The fan energy went **up** again, because hot air pushed back through the empty slots in the racks. At last the slots were covered, and the fan energy fell to slightly below where it was before the curtains.
+
+</Callout>
+
+<Callout type="plain">
+
+Keep hot and cold air apart, and close every gap. Then you need less air, and the fans can slow down. A fan at half speed needs only an eighth of the power.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Hot air curls over the top of a rack and into the cold aisle. Is this recirculation or bypass?
+
+<Answer>
+Recirculation. Hot air returns to the front of a server. Bypass is the opposite case, cold air that returns to the cooling unit without passing a server.
+</Answer>
+</Question>
+
+<Question>
+A fan slows down from 100% to 70% of its speed. How much power does it still need?
+
+<Answer>
+About 34%. The power follows the cube of the speed, and 0.7 × 0.7 × 0.7 ≈ 0.34.
+</Answer>
+</Question>
+
+<Question>
+A hall has a roof on its cold aisles but no blanking panels. Why can this disappoint?
+
+<Answer>
+The empty slots connect the hot aisle with the cold aisle. Hot air passes straight through the rack to the front of the servers. The two measures work together.
+</Answer>
+</Question>
+
+<Question>
+A cooling unit has two fans, and one can move all the air alone. Should the second one stay off as a spare?
+
+<Answer>
+No. With both running at half speed, each needs an eighth of full power, so together they use a quarter. If one fails, the other speeds up and takes over.
+</Answer>
+</Question>

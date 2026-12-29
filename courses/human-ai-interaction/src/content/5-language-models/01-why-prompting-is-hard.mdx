@@ -1,0 +1,110 @@
+import { PromptTestViz } from '../../viz/language-models/PromptTestViz'
+
+export const meta = {
+  title: 'Why prompting is hard',
+  summary: 'Anyone can type a request. Writing one that works again and again is hard, because people test it on one case and stop.',
+  goals: [
+    'Describe how people without training write prompts',
+    'Say why one good answer proves little',
+    'Test a prompt on several cases',
+    'Explain why a model does not follow instructions like a person',
+  ],
+  terms: [
+    ['Prompt', 'The text you give a language model.', '"Summarize this message"'],
+    ['Test case', 'One input on which you check the result.', 'A long complaint'],
+    ['Overgeneralize', 'To draw a broad conclusion from one case.', '"It works" after one try'],
+  ],
+  papers: ['zamfirescu-2023', 'arawjo-2024'],
+}
+
+You write a prompt that summarizes messages. You try it on one message, and the result is great. You put it in your app. On Monday it writes the name of a patient in a public summary.
+
+## The idea in plain words
+
+If you teach a new colleague one task and they do it well once, you can expect more or less the same tomorrow. We carry this expectation over to language models. It does not hold. A small change in the message or in the prompt can change the result a lot.
+
+A prompt is less like an instruction to a person and more like a rule in a machine. You only know what it does after you have tried it on many different cases.
+
+## See it
+
+<PromptTestViz />
+
+<Callout type="try">
+
+1. Keep the first prompt. It has a score of 100%, and it has been tried on one message.
+2. Press **Try another message** until all six are tried. The score falls to 17%.
+3. Go through the other prompts. Each one fixes some messages. Only the last one passes all six, and you could write it only after seeing what went wrong.
+
+</Callout>
+
+## What people do
+
+[Zamfirescu-Pereira et al. (2023)](https://doi.org/10.1145/3544548.3581388) asked ten people without training in AI to improve a chatbot by changing its prompt. They saw the same habits again and again.
+
+- **They tried things at random.** They changed a few words, looked at one conversation, and changed something else.
+- **They drew big conclusions from one case.** If it worked once, they thought that it worked. If it failed once, they thought that the model could not do it.
+- **They treated the model like a person.** Several were always polite. Some expected it to understand an instruction as a person would, and were surprised when it said exactly what they had forbidden.
+
+None of this is silly. It is how you would teach a human.
+
+## Work like a tester
+
+The cure is a boring one that programmers have used for decades. Collect cases first, and then check every version against all of them.
+
+[Arawjo et al. (2024)](https://arxiv.org/abs/2309.09128) built a tool for this called **ChainForge**. You write a few versions of a prompt, choose a few models and a list of inputs. The tool shows all answers in one table. You see at a glance which version fails where.
+
+<Callout type="example">
+
+A prompt that sorts customer messages into *refund*, *question* or *other*.
+
+1. Collect 20 real messages. Add some odd ones, such as an empty message, one in Spanish, and one that asks two things.
+2. Write down the right answer for each.
+3. Run the prompt on all 20. Suppose it gets 15.
+4. Read the 5 mistakes. Three of them ask two things at once. Add a rule for that.
+5. Run all 20 again, because your new rule may have broken something else.
+
+</Callout>
+
+<Callout type="warn">
+
+**Fixing the prompt for the last failure only.** Each fix can break a case that worked before. If you do not run the old cases again, you walk in circles.
+
+</Callout>
+
+<Callout type="research">
+
+If your system depends on a prompt, treat the prompt as part of the method. Publish it, say how you developed it, and report how it does on cases that you did not use while writing it. The [AI Evaluation](/courses/ai-evaluation/) course explains how to build such tests.
+
+</Callout>
+
+<Callout type="plain">
+
+One good answer shows that a prompt can work. It does not show that it does. Collect different cases, check all of them after every change, and do not expect the model to read your mind as a person would.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Your prompt failed once, and you conclude that the model cannot do the task. What is wrong?
+
+<Answer>
+You drew a broad conclusion from one case. Try several cases and several versions of the prompt before you decide.
+</Answer>
+</Question>
+
+<Question>
+Why run old test cases again after a change?
+
+<Answer>
+A change that fixes one case can break others. Without the old cases you would not notice.
+</Answer>
+</Question>
+
+<Question>
+Why is it a problem to think of the model as a person?
+
+<Answer>
+You expect it to understand hints and to behave the same way tomorrow. It may do neither.
+</Answer>
+</Question>

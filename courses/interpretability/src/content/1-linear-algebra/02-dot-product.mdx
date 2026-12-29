@@ -1,0 +1,148 @@
+import { VectorViz } from '../../viz/VectorViz'
+
+export const meta = {
+  title: 'The dot product',
+  summary: 'One number that measures how much two vectors point the same way. The most important operation in this curriculum.',
+  goals: [
+    'Compute a dot product by hand from components',
+    'Explain the geometric formula u·v = ‖u‖‖v‖cos θ',
+    'Say what a positive, zero and negative dot product mean',
+    'Compute cosine similarity and say why it ignores length',
+  ],
+  notation: [
+    ['\\mathbf{u}\\cdot\\mathbf{v}', 'u dot v', 'Dot product: multiply matching components and add'],
+    ['\\langle \\mathbf{u}, \\mathbf{v} \\rangle', 'inner product of u and v', 'Another way to write the dot product'],
+    ['\\mathbf{u}^\\top\\mathbf{v}', 'u transpose v', 'The dot product written as a row times a column'],
+    ['\\theta', 'theta', 'The angle between the two vectors'],
+    ['\\cos\\theta', 'cosine theta', '1 when aligned, 0 when perpendicular, −1 when opposite'],
+    ['\\mathbf{u} \\perp \\mathbf{v}', 'u is perpendicular to v', 'Orthogonal: their dot product is zero'],
+  ],
+}
+
+Almost everything a neural network does is a dot product. Every neuron computes one. Convolutions slide one across an image. [Attention](https://arxiv.org/abs/1706.03762) scores and logits are dot products. Asking "how strongly does this activation express the concept *honesty*?" is a dot product too. It pays to really own this one.
+
+## The idea: how much do two arrows agree?
+
+Take two [vectors](#/learn/linear-algebra/vectors) (arrows from the origin). The **dot product** turns them into a single number that measures how much they point the same way.
+
+<Callout type="plain">
+Big and positive: the arrows point the same way. Zero: they are at a right angle. Negative: they point in opposite directions. Longer arrows make the number bigger.
+</Callout>
+
+## Computing it from the numbers
+
+Multiply matching components and add the results:
+
+<Breakdown
+  tex="\mathbf{u}\cdot\mathbf{v} = \sum_{i=1}^{n} u_i v_i = u_1 v_1 + u_2 v_2 + \dots + u_n v_n"
+  parts={[
+    ['\\mathbf{u}, \\mathbf{v}', 'two vectors with the same number of components, n'],
+    ['u_i', 'the i-th number in u (so u₁ is the first, u₂ the second)'],
+    ['u_i v_i', 'multiply the i-th numbers of both vectors'],
+    ['\\sum_{i=1}^{n}', 'add up those products for i = 1, 2, …, n'],
+  ]}
+/>
+
+Worked example with $\mathbf{u} = (3, 1)$ and $\mathbf{v} = (1, 2)$:
+
+1. Multiply the first components: $3 \cdot 1 = 3$.
+2. Multiply the second components: $1 \cdot 2 = 2$.
+3. Add: $3 + 2 = 5$.
+
+So $\mathbf{u}\cdot\mathbf{v} = 5$. Notice the answer is a **number**, not a vector.
+
+## Computing it from lengths and an angle
+
+The same number also comes from geometry. First, a one-line recap of **cosine**: for an angle $\theta$ (theta), $\cos\theta$ is $1$ when $\theta = 0°$, falls to $0$ at $90°$, and reaches $-1$ at $180°$. It measures "how aligned" an angle is.
+
+<Breakdown
+  tex="\mathbf{u}\cdot\mathbf{v} = \|\mathbf{u}\|\,\|\mathbf{v}\|\cos\theta"
+  parts={[
+    ['\\|\\mathbf{u}\\|,\\ \\|\\mathbf{v}\\|', 'the lengths of the two arrows'],
+    ['\\theta', 'the angle between the arrows'],
+    ['\\cos\\theta', 'the alignment: 1 same way, 0 right angle, −1 opposite'],
+  ]}
+/>
+
+Both formulas always give the same number. That is surprising: the first only uses the numbers inside the vectors, the second only uses lengths and an angle. Check it yourself in the figure.
+
+<VectorViz mode="dot" />
+
+<Callout type="try">
+1. Drag $\mathbf{v}$ until it is at a right angle to $\mathbf{u}$ ($\theta = 90°$). The dot product becomes $0$.
+2. Keep dragging past $90°$. The dot product turns negative.
+3. Drag $\mathbf{u}$ to $(1.5, 0.5)$ and then to $(3, 1)$, which is twice as long in the same direction. The dot product doubles, but $\cos\theta$ stays the same.
+</Callout>
+
+## What the sign tells you
+
+- **Positive**: the vectors point roughly the same way ($\theta < 90°$).
+- **Zero**: they are perpendicular, also called **orthogonal**, written $\mathbf{u}\perp\mathbf{v}$. Neither has any part along the other.
+- **Negative**: they point in roughly opposite directions ($\theta > 90°$).
+
+<Callout>
+The dot product asks: **how much of $\mathbf{u}$ goes in the direction of $\mathbf{v}$**, scaled by how long $\mathbf{v}$ is.
+</Callout>
+
+## Cosine similarity: direction only
+
+The dot product grows when either arrow gets longer. Often you only care whether two vectors point the same way, not how long they are. Then divide the lengths back out:
+
+<Breakdown
+  tex="\cos\theta = \frac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}"
+  parts={[
+    ['\\mathbf{u}\\cdot\\mathbf{v}', 'the dot product'],
+    ['\\|\\mathbf{u}\\|\\,\\|\\mathbf{v}\\|', 'the product of the two lengths'],
+    ['\\cos\\theta', 'the result, always between −1 and 1'],
+  ]}
+/>
+
+This is **cosine similarity**. Worked example with $\mathbf{u} = (3, 4)$ and $\mathbf{v} = (4, 3)$:
+
+1. Dot product: $3 \cdot 4 + 4 \cdot 3 = 24$.
+2. Lengths: $\|\mathbf{u}\| = \sqrt{9 + 16} = 5$ and $\|\mathbf{v}\| = 5$.
+3. Divide: $24 / (5 \cdot 5) = 0.96$. Very close to $1$, so the two arrows point almost the same way.
+
+Embedding search ([Mikolov et al., 2013](https://arxiv.org/abs/1301.3781)), comparing steering vectors across layers, and checking whether two features are related all use cosine similarity.
+
+## Notation you will see
+
+Papers write the same operation in several ways. $\mathbf{u}\cdot\mathbf{v}$, $\langle\mathbf{u},\mathbf{v}\rangle$ and $\mathbf{u}^\top\mathbf{v}$ all mean the same thing. The last one treats $\mathbf{u}$ as a column of numbers, flips it into a row with the **transpose** $^\top$, and multiplies the row by the column $\mathbf{v}$. ML papers use it most, because it fits [matrix notation](#/learn/linear-algebra/matrix-multiplication).
+
+<Callout type="steer">
+A **steering vector** ([Turner et al., 2023](https://arxiv.org/abs/2308.10248)) $\mathbf{v}$ is a direction in activation space. To measure how strongly an activation $\mathbf{h}$ expresses that concept, researchers compute $\mathbf{h}\cdot\hat{\mathbf{v}}$, where $\hat{\mathbf{v}}$ is the length-1 version of $\mathbf{v}$. That number is the concept's "dial reading".
+</Callout>
+
+## Check yourself
+
+<Question>
+Compute $\mathbf{u}\cdot\mathbf{v}$ for $\mathbf{u} = (2, -1)$ and $\mathbf{v} = (3, 4)$.
+
+<Answer>
+$2\cdot 3 + (-1)\cdot 4 = 6 - 4 = 2$. Positive, so they point roughly the same way.
+</Answer>
+</Question>
+
+<Question>
+Is $(1, 2)$ perpendicular to $(-2, 1)$?
+
+<Answer>
+Yes. Their dot product is $1\cdot(-2) + 2\cdot 1 = -2 + 2 = 0$, and a zero dot product means a right angle.
+</Answer>
+</Question>
+
+<Question>
+Two embeddings have cosine similarity $-1$. What does that mean geometrically?
+
+<Answer>
+They point in exactly opposite directions: $\theta = 180°$. One is a negative multiple of the other.
+</Answer>
+</Question>
+
+<Question>
+If you double the length of $\mathbf{u}$, what happens to $\mathbf{u}\cdot\mathbf{v}$? To $\cos\theta$?
+
+<Answer>
+The dot product doubles, because $\|\mathbf{u}\|$ appears once in $\|\mathbf{u}\|\,\|\mathbf{v}\|\cos\theta$. Cosine similarity stays the same, because the lengths are divided back out and only the direction is left.
+</Answer>
+</Question>

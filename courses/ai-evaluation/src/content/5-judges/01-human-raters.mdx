@@ -1,0 +1,152 @@
+import { KappaViz } from '../../viz/judges/KappaViz'
+
+export const meta = {
+  title: 'Human raters',
+  summary: 'People disagree. Measure how much, and correct for the agreement that luck alone would give.',
+  goals: [
+    'Explain why a high agreement percentage can mean very little',
+    "Compute Cohen's kappa by hand",
+    "Choose between kappa, weighted kappa and Krippendorff's alpha",
+    'Use disagreement to improve the instructions',
+  ],
+  terms: [
+    ['Rater', 'A person or model that gives a score to an answer.', 'A doctor who marks advice as safe or unsafe'],
+    ['Rubric', 'Written rules that say what earns which score.', '"Safe means it tells the user to call a doctor"'],
+    ["Cohen's kappa", 'Agreement between two raters after removing the agreement you expect by luck.', '0.64 when two raters agree on 82%'],
+    [
+      "Krippendorff's alpha",
+      'A similar measure for any number of raters, also when some ratings are missing.',
+      'Five raters who each rate part of the answers',
+    ],
+  ],
+}
+
+Two people read 100 chatbot answers and mark each one as good or bad. They agree on 82 of them.
+
+That sounds fine. But what if almost every answer was good? Then two people who hardly read them would also agree most of the time.
+
+## The idea in plain words
+
+Two friends predict the weather in a desert. Both say "sunny" every day. They agree 100% of the time. That does not show that they know anything about weather.
+
+Agreement has two parts. One part comes from both raters seeing the same thing. The other part is luck. The more one answer dominates, the larger the lucky part.
+
+**Cohen's kappa** ([Cohen, 1960](https://doi.org/10.1177/001316446002000104)) removes the lucky part. It asks how much of the agreement that was still left to earn the raters really earned. A kappa of 0 is no better than luck, and 1 is perfect.
+
+## See it
+
+Two raters judge the same answers. Both are right 90% of the time.
+
+<KappaViz />
+
+<Callout type="try">
+
+1. Start with half of the answers good. The raters agree on 82%, luck gives 50%, and kappa is 0.64.
+2. Move the share of good answers to 95%. The raters still agree on 82%. Luck now gives 76%, and kappa drops to 0.25.
+3. Look at the table. Both raters say "bad" on only 5 of the 100 answers. They split on 18.
+4. Go back to 50% good answers and make the raters right 50% of the time. They still agree on half of the answers, and kappa is 0.
+
+</Callout>
+
+The raters were equally careful in steps 1 and 2. Only the mix of answers changed. When bad answers are rare, a few mistakes hide most of them, and kappa shows it. [Feinstein and Cicchetti (1990)](https://doi.org/10.1016/0895-4356%2890%2990158-L) discuss this effect.
+
+## The formula
+
+<Breakdown
+  tex="\kappa = \frac{p_o - p_e}{1 - p_e}"
+  parts={[
+    ['\\kappa', 'kappa, the agreement beyond luck'],
+    ['p_o', 'the observed agreement, or the fraction of answers where both raters say the same'],
+    ['p_e', 'the agreement you expect by luck, given how often each rater says "good"'],
+    ['1 - p_e', 'the agreement that was left to earn'],
+  ]}
+/>
+
+<Callout type="example">
+
+Two invented raters each say "good" for 86 of 100 answers. They agree on 82 answers.
+
+1. The chance that both say "good" by luck is $0.86 \times 0.86 = 0.74$.
+2. The chance that both say "bad" by luck is $0.14 \times 0.14 = 0.02$.
+3. Luck gives $p_e = 0.76$ in total.
+4. $\kappa = (0.82 - 0.76)/(1 - 0.76) = 0.06/0.24 = \mathbf{0.25}$.
+
+The raters agree on 82%, and they earned only a quarter of what was left to earn.
+
+</Callout>
+
+## More than two raters, or more than two labels
+
+**Ordered scores.** On a scale from 1 to 5, a 4 against a 5 is a smaller disagreement than a 1 against a 5. [**Weighted kappa**](https://doi.org/10.1037/h0026256) gives partial credit for being close.
+
+**Many raters or missing ratings.** Use **Krippendorff's alpha** ([Hayes and Krippendorff, 2007](https://doi.org/10.1080/19312450709336664)). It looks at disagreement instead of agreement.
+
+<Breakdown
+  tex="\alpha = 1 - \frac{D_o}{D_e}"
+  parts={[
+    ['D_o', 'the disagreement you observed'],
+    ['D_e', 'the disagreement you would get if you shuffled all the labels'],
+  ]}
+/>
+
+Suppose two raters label 10 answers and disagree on 2 of them, so $D_o = 0.2$. Together they gave 20 labels, of which 10 are "good" and 10 are "bad". Pick two of those labels at random. The second one differs from the first in 10 out of the 19 remaining cases, so $D_e = 0.526$. Alpha is $1 - 0.2/0.526 = \mathbf{0.62}$.
+
+Both measures are explained in [chapter 5 of the Stanford textbook](https://aimsbook.org/src/chap5.html).
+
+## Disagreement is information
+
+Low agreement does not have to mean that your raters are lazy. There are three common causes.
+
+- **The rules are vague.** Two people read "helpful" in two ways. Fix the rubric.
+- **The task needs knowledge the raters do not have.** Find experts.
+- **People really differ.** Reasonable people disagree about what is funny or offensive. Then one "correct" label [does not exist](https://arxiv.org/abs/2211.02570). Report how the ratings are spread.
+
+Even careful experts disagree. When 29 experts [reviewed 445 benchmarks](https://arxiv.org/abs/2511.04703), a measure similar to kappa came out at 0.52 on average. In the [study that made LLM judges popular](https://arxiv.org/abs/2306.05685), two people agreed on the better of two answers 81% of the time, with ties left out.
+
+That gives you a limit. If people agree with each other 81% of the time, you cannot expect a model to agree with them much more often.
+
+<Callout type="warn">
+
+**Letting raters talk until they agree and then reporting the agreement.** After a discussion, agreement is always high. Measure it on ratings that people made alone. Discuss the differences after that, improve the rubric, and measure again on new answers.
+
+</Callout>
+
+<Callout type="research">
+
+Start with 30 to 50 answers that two people rate alone. Read every disagreement together and write down which rule would have settled it. Repeat until the rubric stops changing. In the paper, report the percentage of agreement, kappa or alpha, and how often each label was used. Readers need all three to make sense of the number.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Two raters agree on 90% of the answers, and luck would give 80%. What is kappa?
+
+<Answer>
+(0.90 − 0.80) divided by (1 − 0.80) is 0.50.
+</Answer>
+</Question>
+
+<Question>
+Why does kappa drop when nearly all answers are good?
+
+<Answer>
+Two raters who mostly say "good" agree often by luck. Less agreement is left to earn, so the same number of mistakes weighs more.
+</Answer>
+</Question>
+
+<Question>
+Six people each rate a different part of 500 answers on a scale from 1 to 5. Which measure fits?
+
+<Answer>
+Krippendorff's alpha. It handles more than two raters and missing ratings. Use a version that counts small differences on the scale as small disagreements.
+</Answer>
+</Question>
+
+<Question>
+You ask people to mark replies as "offensive" and get a kappa of 0.3. Your rubric is clear, and the raters are careful. What could be going on, and what do you do?
+
+<Answer>
+People may really differ in what offends them. Forcing one label would hide that. Report how the ratings are spread, and check whether groups of raters differ in a consistent way.
+</Answer>
+</Question>

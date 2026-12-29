@@ -1,0 +1,186 @@
+import { ReliabilityViz } from '../../viz/statistics/ReliabilityViz'
+
+export const meta = {
+  title: 'Reliability',
+  summary: 'A reliable test ranks models the same way when you repeat it with other questions.',
+  goals: [
+    'Explain reliability as the share of score differences that is real',
+    'Predict what happens when a test gets longer',
+    "Compute Cronbach's alpha for a small table by hand",
+    'Tell the difference between reliable and valid',
+  ],
+  terms: [
+    [
+      'Reliability',
+      'The share of the differences between scores that comes from real differences between models.',
+      '0.90 means 90% real and 10% noise',
+    ],
+    [
+      "Cronbach's alpha",
+      'An estimate of reliability from a single test, based on how well the questions agree.',
+      '0.96 for the small table in this lesson',
+    ],
+    ['Standard error of measurement', 'How far one score typically is from the score the model deserves, in points.', '2.4 points'],
+    [
+      'Systematic error',
+      'An error that pushes the same way every time. Repeating does not reveal it.',
+      'A judge that always prefers long answers',
+    ],
+  ],
+}
+
+You rank 30 models with a test. A colleague ranks the same models with a new test of the same kind.
+
+Will you get the same ranking? If not, neither ranking is worth much.
+
+## The idea in plain words
+
+You step on a bathroom scale. It says 70 kilos. You step off and on again, and it says 64. Then 75. You would throw this scale away, because you cannot use it to see who in your family is heavier.
+
+A scale that says 70, 70.2 and 69.9 is **reliable**. Repeating it gives nearly the same answer.
+
+A test is a scale for models. Models get different scores for two reasons. Some are really better, and some were lucky with the questions. **Reliability is the share of the differences that is real.** It runs from 0 to 1.
+
+## See it
+
+Thirty models take two tests with different questions of the same kind. Each dot is one model.
+
+<ReliabilityViz />
+
+<Callout type="try">
+
+1. Start with 50 questions and models from weak to strong. The dots stay near the line, and the reliability is 0.90.
+2. Use 10 questions per test. It drops to 0.64. Go up to 200 questions and it reaches 0.97.
+3. Go back to 50 questions and choose models that are all similar. The reliability falls to 0.39, although the test did not change at all.
+4. Now use 200 questions. You still only get 0.70.
+
+</Callout>
+
+Step 3 is the surprise. Reliability belongs to a test **and** a group of models. It is easy to rank a beginner and an expert. It is hard to rank ten experts. A benchmark that separated the models of 2023 can be useless for the best models of today. See [saturation and gaming](#/learn/validity/saturation-and-gaming).
+
+## The definition
+
+<Breakdown
+  tex="\text{reliability} = \frac{V_{\text{real}}}{V_{\text{real}} + V_{\text{noise}}}"
+  parts={[
+    ['V_{\\text{real}}', 'how much the models really differ, measured as a variance'],
+    ['V_{\\text{noise}}', 'how much scores move because of luck'],
+    ['V_{\\text{real}} + V_{\\text{noise}}', 'all the differences you see in the scores'],
+  ]}
+/>
+
+If the real variance is 9 and the noise is 1, the reliability is $9 / (9 + 1) = 0.90$. If you compare similar models, the real variance may be only 1. The noise is still 1, so the reliability drops to 0.50.
+
+## Longer tests are more reliable
+
+You can predict how much you gain. This is the Spearman–Brown formula, published in 1910 by both [Spearman](https://doi.org/10.1111/j.2044-8295.1910.tb00206.x) and [Brown](https://doi.org/10.1111/j.2044-8295.1910.tb00207.x).
+
+<Breakdown
+  tex="\rho_K = \frac{K\rho}{1 + (K-1)\rho}"
+  parts={[
+    ['\\rho', 'the reliability of the test you have now'],
+    ['K', 'how many times longer the new test is'],
+    ['\\rho_K', 'the reliability of the longer test'],
+  ]}
+/>
+
+Take a test of 40 questions with a reliability of 0.75 and double it. The top is $2 \times 0.75 = 1.50$. The bottom is $1 + 0.75 = 1.75$. The new reliability is **0.86**. With 160 questions it is $3.00 / 3.25 = 0.92$. Each step gives you less.
+
+## Reliability from one test
+
+You rarely have two versions of a test. **Cronbach's alpha** ([Cronbach, 1951](https://doi.org/10.1007/BF02310555)) needs only one. It checks whether the questions agree on who is good.
+
+<Breakdown
+  tex="\alpha = \frac{M}{M-1}\left(1 - \frac{\sum_j \sigma_j^2}{\sigma_X^2}\right)"
+  parts={[
+    ['M', 'the number of questions'],
+    ['\\sigma_j^2', 'the variance of the scores on question j, over all models'],
+    ['\\sum_j \\sigma_j^2', 'those variances added up over all questions'],
+    ['\\sigma_X^2', 'the variance of the total scores of the models'],
+  ]}
+/>
+
+If the questions agree, a good model collects points everywhere. The totals then lie far apart, $\sigma_X^2$ is large and alpha is close to 1.
+
+<Callout type="example">
+
+Three invented models answer four questions. Each answer gets 0 to 10 points.
+
+|          | Q1  | Q2  | Q3  | Q4  | Total |
+| -------- | --- | --- | --- | --- | ----- |
+| Model A  | 9   | 7   | 8   | 4   | 28    |
+| Model B  | 7   | 6   | 5   | 2   | 20    |
+| Model C  | 5   | 2   | 5   | 0   | 12    |
+| Variance | 4   | 7   | 3   | 4   | 64    |
+
+1. For Q1 the average is 7. The distances are 2, 0 and −2, the squares add up to 8, and dividing by $3 - 1$ gives 4. The other columns work the same way.
+2. The question variances add up to $4 + 7 + 3 + 4 = 18$.
+3. $18 / 64 = 0.281$, and $1 - 0.281 = 0.719$.
+4. Multiply by $4/3$ to get **0.96**.
+
+The questions agree almost perfectly that A beats B and B beats C.
+
+</Callout>
+
+## From reliability to points
+
+Reliability has no unit. To get an error in points, use the **standard error of measurement**.
+
+<Breakdown
+  tex="\text{SEM} = \sigma_X\sqrt{1 - \rho}"
+  parts={[
+    ['\\text{SEM}', 'how far one score typically is from the score the model deserves'],
+    ['\\sigma_X', 'the standard deviation of the scores, or how spread out they are'],
+    ['1 - \\rho', 'the share of the differences that is noise'],
+  ]}
+/>
+
+With a spread of 6 points and a reliability of 0.84, the error is $6 \times \sqrt{0.16} = 2.4$ points. Two models that are 1 point apart cannot be ranked with this test.
+
+The formulas in this lesson are covered in more depth in [chapter 5 of the Stanford textbook](https://aimsbook.org/src/chap5.html).
+
+<Callout type="warn">
+
+**Thinking that reliable means correct.** A scale that always shows 5 kilos too much is perfectly reliable. In the same way, a judge that always prefers long answers gives stable scores. Reliability only sees random errors. A **systematic error** repeats itself every time, so it stays invisible. You need [validity](#/learn/validity/types-of-validity) for that.
+
+</Callout>
+
+<Callout type="research">
+
+Before you publish a benchmark, split its questions randomly into two halves and rank the models with each half. If the rankings differ, say so and add questions. Do this with models that are close to each other, since those are the ones people will want to compare. Each half is shorter than the full test, so use Spearman–Brown with $K = 2$ to get the reliability of the whole.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What does a reliability of 0.70 mean?
+
+<Answer>
+70% of the variance in the scores comes from real differences between the models. The other 30% is noise.
+</Answer>
+</Question>
+
+<Question>
+A test has a reliability of 0.60. What do you get if you make it three times as long?
+
+<Answer>
+The top is 3 × 0.60 = 1.80. The bottom is 1 + 2 × 0.60 = 2.20. The new reliability is 0.82.
+</Answer>
+</Question>
+
+<Question>
+A benchmark had a reliability of 0.95 two years ago. Now it is 0.50, and nobody changed the questions. How is that possible?
+
+<Answer>
+The models changed. If today's models all score close together, the real differences are small, and the same amount of noise takes up a larger share.
+</Answer>
+</Question>
+
+<Question>
+Your LLM judge gives the same scores every time you run it. A colleague says the judge is therefore good. What do you answer?
+
+<Answer>
+It is reliable, which is necessary but not enough. The judge could make the same mistake every time, such as preferring confident answers. Compare its scores with careful human judgments to find out.
+</Answer>
+</Question>

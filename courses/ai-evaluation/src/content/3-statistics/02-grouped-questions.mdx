@@ -1,0 +1,169 @@
+import { GroupViz } from '../../viz/statistics/GroupViz'
+
+export const meta = {
+  title: 'Grouped questions',
+  summary: 'Ten questions about one text are not ten separate pieces of evidence. Error bars must take that into account.',
+  goals: [
+    'Recognize when questions belong together',
+    'Explain why grouped questions make the simple error bar too narrow',
+    'Compute how many separate questions a grouped test is worth',
+    'Use a clustered standard error',
+  ],
+  terms: [
+    [
+      'Cluster',
+      'A group of questions that share something, so their results tend to move together.',
+      'Ten questions about the same news article',
+    ],
+    ['Independent', 'Knowing one result tells you nothing about the next.', 'Two questions on unrelated topics'],
+    [
+      'Clustered standard error',
+      'A standard error that counts how much results inside a group move together.',
+      '1.34 instead of 0.44 points on DROP',
+    ],
+    [
+      'Effective number of questions',
+      'How many separate questions would give the same error bar.',
+      '200 grouped questions can be worth 36',
+    ],
+  ],
+}
+
+A reading test has 20 texts with 10 questions each. That makes 200 questions.
+
+The model completely misreads one text. It now gets almost all 10 questions about it wrong. Did you learn ten things, or one?
+
+## The idea in plain words
+
+You want to know what a city thinks about a new park. You ring 20 doorbells and ask everyone in each house. You speak to 100 people.
+
+People who live together often share opinions. So you did not really hear 100 separate voices. You heard something closer to 20 households.
+
+Questions work the same way. Questions about the same text, the same codebase or the same picture form a **cluster**. When the model understands the text, it gets many of them right. When it does not, it gets many of them wrong. The formula from [the last lesson](#/learn/statistics/error-bars) assumes that questions are **independent**, so it gives you an error bar that is too narrow.
+
+## See it
+
+A test has 200 questions, and the model has a true accuracy of 70%.
+
+<GroupViz />
+
+<Callout type="try">
+
+1. Start with 10 questions per passage and a similarity of 0.5. Many groups are almost entirely green or entirely orange.
+2. Compare the margins. Ignoring the groups gives 6.4 points. The honest margin is 14.9 points. The 200 questions are worth only 36 separate ones.
+3. Set the similarity to 0. Now the groups do not matter, and both margins are 6.4.
+4. Choose 20 questions per passage and a similarity of 1. All questions in a group have the same result. You have 200 questions and only 10 pieces of evidence.
+
+</Callout>
+
+## How much wider does it get?
+
+If all groups have the same size, a short formula tells you. [Moulton (1986)](https://doi.org/10.1016/0304-4076%2886%2990021-7) showed how much it can matter in practice.
+
+<Breakdown
+  tex="\text{SE}_{\text{grouped}} = \text{SE}_{\text{simple}} \times \sqrt{1 + (m - 1)\rho}"
+  parts={[
+    ['\\text{SE}_{\\text{simple}}', 'the standard error from the last lesson, which ignores groups'],
+    ['m', 'the number of questions in each group'],
+    ['\\rho', 'how similar results inside a group are, from 0 (unrelated) to 1 (always the same)'],
+    ['m - 1', 'how many group members each question has besides itself'],
+  ]}
+/>
+
+<Callout type="example">
+
+Take 200 questions, a score of 70%, groups of 10 and a similarity of 0.5.
+
+1. The simple standard error is $\sqrt{0.7 \times 0.3 / 200} = 0.0324$, or 3.24 points.
+2. The part under the root is $1 + 9 \times 0.5 = 5.5$.
+3. The square root of 5.5 is 2.35.
+4. The grouped standard error is $3.24 \times 2.35 = 7.6$ points.
+
+Divide the 200 questions by 5.5 and you get **36**. That is the number of separate questions your test is worth.
+
+</Callout>
+
+## The general formula
+
+Real groups have different sizes, and you do not know the similarity in advance. The **clustered standard error** ([Liang and Zeger, 1986](https://doi.org/10.1093/biomet/73.1.13)) works directly on the results.
+
+<Breakdown
+  tex="\text{SE}_{\text{clustered}} = \sqrt{\text{SE}_{\text{simple}}^2 + \frac{1}{n^2}\sum_{c}\sum_{i}\sum_{j \neq i}(s_{i,c} - \bar{s})(s_{j,c} - \bar{s})}"
+  parts={[
+    ['c', 'one group, such as one text'],
+    ['i,\\ j', 'two different questions in that group'],
+    ['s_{i,c} - \\bar{s}', 'how far question i in group c is from the average score'],
+    [
+      '(s_{i,c} - \\bar{s})(s_{j,c} - \\bar{s})',
+      'positive when both questions are on the same side of the average, so when they move together',
+    ],
+    ['n', 'the total number of questions'],
+  ]}
+/>
+
+You add up all pairs inside each group. If the pairs move together, the sum is positive and the error grows.
+
+Here is a tiny invented test with three texts and two questions each. The results are (1, 1), (1, 1) and (0, 0). The average is 0.667.
+
+1. A right answer is 0.333 above the average. A wrong answer is 0.667 below it.
+2. The six squares add up to 1.333. Divide by 5 and by 6 to get a simple squared error of 0.0444. Its root is 0.21.
+3. Each pair counts twice, once in each order. The pairs give 0.222, 0.222 and 0.889, which add up to 1.333. Divide by $6^2 = 36$ to get 0.0370.
+4. Together that is 0.0815. The square root is **0.29** instead of 0.21.
+
+## It matters on real benchmarks
+
+[Miller](https://arxiv.org/abs/2411.00640) computed both versions from real results of Anthropic models on three benchmarks.
+
+| Benchmark | Questions | Groups | Simple error | Clustered error |
+| --------- | --------- | ------ | ------------ | --------------- |
+| [DROP](https://arxiv.org/abs/1903.00161) | 9,622     | 588    | 0.44         | 1.34            |
+| [MGSM](https://arxiv.org/abs/2210.03057) | 2,500     | 250    | 0.86         | 1.62            |
+| [RACE-H](https://arxiv.org/abs/1704.04683) | 3,498     | 1,045  | 0.46         | 0.51            |
+
+The errors are in points. On DROP the honest error bar is three times as wide. On RACE-H the difference is small. You cannot guess this from the outside, so compute it.
+
+<Callout type="warn">
+
+**Counting questions when you should count groups.** "We tested on 5,000 questions" sounds strong. If they are about 25 documents, a model that struggles with a few of those documents can shift the whole score. Always ask how many separate sources the questions come from.
+
+</Callout>
+
+<Callout type="research">
+
+When you build a test, prefer many sources with a few questions each over a few sources with many questions. Store a group name with every question, such as the document or the repository. You need it to compute the clustered error later. In user studies the same rule holds for people, because ten answers from one person form a group.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does grouping make the simple error bar too narrow?
+
+<Answer>
+The simple formula treats every question as new evidence. Questions in a group repeat part of the same evidence, so you have learned less than the number of questions suggests.
+</Answer>
+</Question>
+
+<Question>
+A test has groups of 5 questions with a similarity of 0.5. How many times wider is the error bar?
+
+<Answer>
+The part under the root is 1 + 4 × 0.5 = 3. The square root is 1.73, so the error bar is 1.73 times as wide.
+</Answer>
+</Question>
+
+<Question>
+When can you ignore the groups?
+
+<Answer>
+When results inside a group are unrelated, so the similarity is about 0. You find out by computing the clustered error and comparing it with the simple one.
+</Answer>
+</Question>
+
+<Question>
+You test a coding agent on 300 bugs from 12 code repositories. What are the groups, and why?
+
+<Answer>
+The repositories. Bugs in the same repository share a language, a structure and a test setup. If the agent cannot get one repository to run, it fails on all bugs in it.
+</Answer>
+</Question>

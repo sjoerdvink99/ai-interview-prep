@@ -1,0 +1,119 @@
+import { EditableViz } from '../../viz/code/EditableViz'
+
+export const meta = {
+  title: 'Improving how you improve',
+  summary: 'Even self-rewriting agents had fixed parts made by people. Newer systems can edit those as well, and what they learn carries over to other fields.',
+  goals: [
+    'Name the parts of a loop that people usually keep fixed',
+    'Explain what a hyperagent can change',
+    'Say how you can show that the improver itself got better',
+    'Explain why a fixed judge becomes a problem',
+  ],
+  terms: [
+    ['Task agent', 'The part that does the work.', 'Reviews a paper'],
+    ['Meta agent', 'The part that changes the task agent.', 'Rewrites the review instructions'],
+    ['Hyperagent', 'A program in which both parts can be edited, by the program itself.', 'DGM-Hyperagents'],
+    ['Co-evolution', 'Two sides that improve in response to each other.', 'Fox and hare'],
+  ],
+  papers: ['zhang-2026', 'iacob-2026'],
+}
+
+The Darwin Gödel Machine rewrites its own code. But who tells it what to rewrite? A fixed set of instructions, written by its makers. There is still a part that it cannot touch.
+
+## The idea in plain words
+
+A student can study harder. A student can also learn how to study. The second pays off in every subject.
+
+In a self-improving agent, "how to study" is the part that decides what to change. In most systems, people wrote that part, and it stays as it is.
+
+<EditableViz />
+
+<Callout type="try">
+
+1. In **ADAS**, only the agent that does the task changes.
+2. In the **Darwin Gödel Machine**, the agent also makes the changes, so that part improves along with it. The instructions for choosing a change are fixed.
+3. In a **Hyperagent**, the choice of what to change can be edited too. The test stays fixed in all three.
+
+</Callout>
+
+## Hyperagents
+
+[Zhang et al. (2026)](https://arxiv.org/abs/2603.19461) put the **task agent** and the **meta agent** into one program and let it edit everything in it. They call this a **hyperagent**.
+
+It matters most outside of coding. For a coding agent, being better at the task means being better at changing code. For an agent that reviews papers, it does not. Such an agent has to improve the two skills separately.
+
+The system went from 0 to 0.71 on a test in which it predicts if a paper gets accepted. A fixed system made by people scored 0.63. In a task about designing rewards for robots, it went from 0.06 to 0.37.
+
+It also built tools for its own improvement. Nobody had asked for them.
+
+- It kept a memory of what it had tried.
+- It tracked its performance over the rounds.
+
+## Did the improver get better?
+
+A higher score shows that the result improved. To show that the *improver* improved, you need another test. The authors took the hyperagents from paper reviewing and robotics and let them start on a new subject, the grading of math proofs. These agents improved quickly within 50 rounds. The meta agent they started with made no progress there in the same number of rounds.
+
+So what they had learned was partly a way to improve, and it carried over.
+
+<Callout type="example">
+
+You want to know if system B is a better improver than system A. Give both the same bad starting agent and the same 50 rounds.
+
+- With A, the agent goes from 10% to 25%.
+- With B, it goes from 10% to 45%.
+
+Now B is the better improver, because the start and the budget were equal. If B had started from an agent with 40%, the result of 45% would say very little.
+
+</Callout>
+
+## The judge can improve too
+
+In all of these systems, the test stays the same. After many rounds, the agents become so good that the test no longer tells them apart, or they learn its weak spots. It is the same limit as in [Being your own judge](#/learn/training/judging-yourself).
+
+[Iacob et al. (2026)](https://arxiv.org/abs/2606.26294) let the judges develop together with the agents. This is **co-evolution**. The name of their system, the Red Queen Gödel Machine, comes from a character in *Through the Looking-Glass*. In her country, you must run to stay in the same place. In one coding test, their system passed 82.1% of the tasks, and the same system with a fixed judge passed 75.0%.
+
+This brings a new risk. If the judge may change, it may also drift. The authors therefore tie it to something fixed, for example to grades given by people.
+
+<Callout type="warn">
+
+**Making everything editable.** If a system can change its own test, the easiest improvement is an easier test. Something must remain that the system cannot touch, such as a hidden set of tasks or a person.
+
+</Callout>
+
+<Callout type="research">
+
+Which parts may change, and which may not? This is the central design decision, and it is mostly hidden in code. A clear description of the loop, with each part marked as editable or fixed, would let people check it. It would also be a natural place for human control.
+
+</Callout>
+
+<Callout type="plain">
+
+A system can also improve the part that decides what to improve. To show this, compare two improvers from the same start with the same budget. Keep at least one test out of the system's reach.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does the Darwin Gödel Machine work better for coding than for reviewing papers?
+
+<Answer>
+In coding, getting better at the task also means getting better at changing yourself. For reviewing papers, these are two separate skills.
+</Answer>
+</Question>
+
+<Question>
+A system scores 60% after 100 rounds, and an earlier one scored 50% after 100 rounds with a weaker language model. Is the new one a better improver?
+
+<Answer>
+You cannot tell. The stronger model may explain the difference. Both must start from the same agent, with the same model and the same budget.
+</Answer>
+</Question>
+
+<Question>
+Why must a judge that changes be tied to something fixed?
+
+<Answer>
+Otherwise the judge and the agent can agree on something that is easy for both. The scores rise, and the real quality does not.
+</Answer>
+</Question>

@@ -1,0 +1,183 @@
+import { ErrorBarViz } from '../../viz/statistics/ErrorBarViz'
+
+export const meta = {
+  title: 'Error bars',
+  summary: 'A score depends on which questions you happened to ask. An error bar shows how much.',
+  goals: [
+    'Explain why the same model gets different scores on different tests',
+    'Compute a standard error and a 95% interval by hand',
+    'Say what a 95% interval means and what it does not mean',
+    'Know when the simple formula fails',
+  ],
+  terms: [
+    [
+      'Sample',
+      'The questions you asked, out of all the questions you could have asked.',
+      '100 math problems out of all grade school problems',
+    ],
+    [
+      'Standard error',
+      'How far a score typically lands from the true value because of the questions you happened to pick.',
+      '4 points for a score of 80% on 100 questions',
+    ],
+    ['95% interval', 'A range built so that it contains the true value in 95 out of 100 repeats.', '80% plus or minus 7.8 points'],
+    [
+      'True accuracy',
+      'The score you would get if you could ask every possible question of this kind.',
+      'You never see it. You estimate it.',
+    ],
+  ],
+}
+
+A model answers 80 out of 100 questions correctly. You write 100 new questions of the same kind and test it again. Now it gets 74.
+
+The model did not change. What happened?
+
+## The idea in plain words
+
+Think of a big pot of soup. You take one spoonful to judge the salt. Another spoonful tastes slightly different. The bigger the spoon, the closer you get to the taste of the whole pot.
+
+Your questions are the spoonful. They are a **sample** of all the questions you could have asked. Some samples happen to be a bit easy for the model and some a bit hard. So the score moves up and down by luck.
+
+An error bar tells you how large that luck usually is. A score without one hides half of the result.
+
+## See it
+
+One model with a true accuracy of 80% takes 40 tests.
+
+<ErrorBarViz />
+
+<Callout type="try">
+
+1. Start with 100 questions per test. The same model scores anywhere from 68% to 88%.
+2. Look at the orange lines. Two of the 40 intervals miss the true value. With 95% intervals you should expect about that many.
+3. Move to 1,000 questions. The scores now run from 78% to 83%, and the typical margin drops from 7.8 to 2.5 points.
+4. Press the button a few times. The number of misses changes, but it stays small.
+
+</Callout>
+
+## The formula
+
+For questions that are right or wrong, you need two numbers. They are the score and the number of questions.
+
+<Breakdown
+  tex="\text{SE} = \sqrt{\frac{p(1-p)}{n}}"
+  parts={[
+    ['\\text{SE}', 'the standard error, or how far the score typically lands from the true value'],
+    ['p', 'the score as a fraction, so 80% is 0.8'],
+    ['1-p', 'the fraction the model got wrong'],
+    ['n', 'the number of questions'],
+  ]}
+/>
+
+The 95% interval ([Neyman, 1937](https://doi.org/10.1098/rsta.1937.0005)) reaches almost two standard errors to each side.
+
+<Breakdown
+  tex="p \pm 1.96 \times \text{SE}"
+  parts={[
+    ['p', 'the score you measured'],
+    ['\\pm', 'go this far down and this far up'],
+    ['1.96', 'the number of standard errors that covers 95% of a bell curve'],
+    ['\\text{SE}', 'the standard error from above'],
+  ]}
+/>
+
+The 1.96 comes from the [bell curve](/courses/interpretability/#/learn/probability/gaussian).
+
+<Callout type="example">
+
+A model gets 80 of 100 questions right.
+
+1. $p = 0.8$ and $1 - p = 0.2$. Multiply them to get 0.16.
+2. Divide by 100 questions to get 0.0016.
+3. Take the square root to get 0.04. The standard error is 4 points.
+4. Multiply by 1.96 to get 7.8 points.
+
+The interval runs from **72.2% to 87.8%**. A second test with a score of 74% fits easily inside it.
+
+</Callout>
+
+## More questions help, but slowly
+
+The number of questions sits under a square root. To make the error bar half as wide, you need **four times** as many questions.
+
+| Questions | Margin at a score of 80% |
+| --------- | ------------------------ |
+| 100       | 7.8 points               |
+| 400       | 3.9 points               |
+| 1,600     | 2.0 points               |
+
+## Scores that are not right or wrong
+
+Some evals give 1 to 5 points per answer. The idea stays the same. You measure how spread out the points are and divide by the number of questions.
+
+<Breakdown
+  tex="\text{SE} = \sqrt{\frac{1}{n}\cdot\frac{1}{n-1}\sum_{i=1}^{n}(s_i - \bar{s})^2}"
+  parts={[
+    ['s_i', 'the points for question i'],
+    ['\\bar{s}', 'the average points over all questions'],
+    ['(s_i - \\bar{s})^2', 'how far this question is from the average, squared so that plus and minus do not cancel'],
+    ['\\frac{1}{n-1}\\sum', 'the average of those squares, called the variance'],
+    ['\\frac{1}{n}', 'divide by the number of questions, because more questions mean less luck'],
+  ]}
+/>
+
+Try it on four answers with 2, 4, 4 and 2 points. The average is 3. Every answer is 1 away from it, so the squares add up to 4. Divide by 3 to get 1.33, then by 4 to get 0.33. The square root is **0.58 points**.
+
+Both formulas are in [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640) by Evan Miller. Few papers use them. In a [review of 445 benchmarks](https://arxiv.org/abs/2511.04703), only 16% reported any uncertainty or statistical test.
+
+## What the error bar leaves out
+
+The error bar covers one kind of luck, which is the choice of questions. It says nothing about these problems.
+
+- The answer key contains mistakes.
+- The model saw the questions during training. See [contamination](#/learn/validity/contamination).
+- The questions do not measure the skill you care about. See [types of validity](#/learn/validity/types-of-validity).
+
+A narrow error bar around the wrong thing is still the wrong thing.
+
+<Callout type="warn">
+
+**Trusting the formula at 0% or 100%.** A model gets 20 of 20 right. The formula gives an error of zero, as if you were certain. You are not. A model with a true accuracy of 86% still gets 20 out of 20 about once in twenty tries. With few questions or extreme scores, report the raw count and collect more questions. The interval of [Wilson (1927)](https://doi.org/10.1080/01621459.1927.10502953) also behaves better here, and [Brown and colleagues](https://doi.org/10.1214/ss/1009213286) compare it with other options.
+
+</Callout>
+
+<Callout type="research">
+
+Put the number of questions and the standard error next to every score you report. It costs one line of code. When you read a paper without error bars, compute them yourself. You only need the score and the number of questions.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A model scores 50% on 400 questions. What is the 95% interval?
+
+<Answer>
+0.5 times 0.5 is 0.25. Divided by 400 that is 0.000625, and the square root is 0.025. Times 1.96 gives 4.9 points. The interval runs from 45.1% to 54.9%.
+</Answer>
+</Question>
+
+<Question>
+What does "95%" mean in a 95% interval?
+
+<Answer>
+If you repeated the whole test many times with new questions, about 95 of every 100 intervals would contain the true accuracy. It describes how often the method works.
+</Answer>
+</Question>
+
+<Question>
+You want an error bar that is three times narrower. How many more questions do you need?
+
+<Answer>
+Nine times as many, because the number of questions sits under a square root.
+</Answer>
+</Question>
+
+<Question>
+A company tests a chatbot on 50 customer emails and it handles 45 of them well. A manager says "it works 90% of the time". What would you add?
+
+<Answer>
+The standard error is the square root of 0.9 times 0.1 divided by 50, which is 4.2 points. The interval runs from about 82% to 98%. You should also ask whether the 50 emails were picked at random from real customer emails, because the formula assumes that.
+</Answer>
+</Question>

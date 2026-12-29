@@ -1,0 +1,187 @@
+import { SAEVariantsViz } from '../../viz/SAEVariantsViz'
+
+export const meta = {
+  title: 'SAE variants and their failure modes',
+  summary: 'ReLU, TopK and JumpReLU sparse autoencoders, how researchers judge them, and the open problems: feature splitting, absorption, dead latents and dark matter.',
+  goals: [
+    'Explain the trade-off between sparsity and reconstruction, and read a curve of FVU against L0',
+    'Write the ReLU, TopK and JumpReLU rules and say how each one decides which latents fire',
+    'Explain shrinkage and why TopK and JumpReLU avoid it',
+    'Describe feature splitting and feature absorption, and how Matryoshka SAEs reduce absorption',
+    'Name three ways SAEs are evaluated and one known limitation',
+  ],
+  notation: [
+    ['\\mathbf{p}', 'p', 'Pre-activations: one raw score per latent, before deciding which fire'],
+    ['\\mathbf{f}', 'f', 'Latent activations after the activation function: mostly zeros'],
+    ['\\hat{\\mathbf{x}}', 'x hat', 'The reconstruction of x from the active latents: W_dec f + b_dec'],
+    ['\\|\\mathbf{f}\\|_0', 'L zero of f', 'How many latents are active (non-zero)'],
+    ['\\text{FVU}', 'fraction of variance unexplained', 'Reconstruction error relative to the data’s spread; 0 is perfect'],
+    ['\\text{top-}k(\\mathbf{p})', 'top k of p', 'The k largest entries of p'],
+    ['H(z)', 'Heaviside of z', 'A step: 1 if z > 0, otherwise 0'],
+    ['\\theta_i', 'theta i', 'JumpReLU’s learned threshold for latent i'],
+    ['\\mathbb{1}[\\cdot]', 'indicator', '1 if the condition in brackets is true, otherwise 0'],
+  ],
+}
+
+**What you need.** This lesson builds on three earlier ones:
+
+- A [sparse autoencoder](#/learn/steering/sparse-autoencoders) (SAE) rewrites an activation as a sum of a few dictionary directions, called **latents** or features.
+- [Superposition](#/learn/steering/superposition) means directions overlap, so one feature's score leaks into others.
+- [Activation functions](/courses/ai-foundations/#/learn/neural-networks/activation-functions) such as ReLU decide what passes through a layer.
+
+## Why this matters
+
+SAEs are the main tool for turning a tangle of activations into readable features. Since 2024, a lot of interpretability research has gone into building **better SAEs** and into understanding **where they fail**. If you use SAE features to explain or steer a model, these failure modes decide whether you can trust the result.
+
+## The idea in one picture
+
+An SAE is like describing a photo with a short list of tags. Fewer tags make the description easier to read but leave out detail. More tags capture more detail but get harder to read. Every SAE makes this trade, and the activation function is the rule for deciding which tags make the list.
+
+## The trade-off: few latents vs good reconstruction
+
+Every SAE balances two goals:
+
+- **Sparsity**: how few latents are active per input. It is measured by $L_0 = \|\mathbf{f}\|_0$, the count of non-zero latents.
+- **Fidelity**: how well the reconstruction $\hat{\mathbf{x}}$ matches $\mathbf{x}$. It is measured by the **fraction of variance unexplained**:
+
+<Breakdown
+  tex="\text{FVU} = \frac{\mathbb{E}\,\|\mathbf{x} - \hat{\mathbf{x}}\|^2}{\mathbb{E}\,\|\mathbf{x} - \mathbb{E}[\mathbf{x}]\|^2}"
+  parts={[
+    ['\\|\\mathbf{x} - \\hat{\\mathbf{x}}\\|^2', 'squared reconstruction error for one input'],
+    ['\\|\\mathbf{x} - \\mathbb{E}[\\mathbf{x}]\\|^2', 'squared distance from the average input: how spread out the data is'],
+    ['\\mathbb{E}', 'average over many inputs'],
+    ['\\text{FVU}', '0 means perfect reconstruction; 1 means no better than always guessing the average'],
+  ]}
+/>
+
+Fewer active latents usually means a worse reconstruction. If you plot FVU against $L_0$ for many SAEs, you get a curve called a **Pareto frontier**. A better architecture has its curve further down (less error) and to the left (fewer latents). Comparing two SAEs at one setting is misleading; compare their curves.
+
+## Three rules for which latents fire
+
+All three start from the same raw scores, one per latent:
+
+$$
+\mathbf{p} = W_{\text{enc}}\mathbf{x} + \mathbf{b}_{\text{enc}}
+$$
+
+**1. ReLU with an L1 penalty** ([Bricken et al. 2023](https://transformer-circuits.pub/2023/monosemantic-features/index.html)). Keep positive scores: $f_i = \max(0, p_i)$. Sparsity comes from adding $\lambda\|\mathbf{f}\|_1$, the sum of all activations, to the training loss. That penalty pushes *every* active value toward zero, so the values that survive are too small. This is called **shrinkage** ([Rajamanoharan et al. 2024a](https://arxiv.org/abs/2404.16014)). In the figure, the threshold $\theta$ plays the role of that penalty: $f_i = \max(0, p_i - \theta)$.
+
+**2. TopK** ([Gao et al. 2024](https://arxiv.org/abs/2406.04093)). Keep the $k$ largest scores and set the rest to zero:
+
+<Breakdown
+  tex="f_i = p_i \cdot \mathbb{1}\big[p_i \in \text{top-}k(\mathbf{p})\big]"
+  parts={[
+    ['p_i', 'latent i’s raw score'],
+    ['\\text{top-}k(\\mathbf{p})', 'the k largest scores'],
+    ['\\mathbb{1}[\\dots]', '1 if latent i is among them, otherwise 0'],
+  ]}
+/>
+
+You set $L_0 = k$ directly, and no penalty is needed, so there is no shrinkage. The catch: every input gets exactly $k$ latents, whether it is simple or complicated. **BatchTopK** ([Bussmann et al. 2024](https://arxiv.org/abs/2412.06410)) relaxes this by picking the largest scores across a whole batch of inputs.
+
+**3. JumpReLU** ([Rajamanoharan et al. 2024b](https://arxiv.org/abs/2407.14435)). Each latent has its own learned threshold $\theta_i$. Below it the latent is off. Above it, the full score passes through:
+
+<Breakdown
+  tex="f_i = p_i \cdot H(p_i - \theta_i)"
+  parts={[
+    ['\\theta_i', 'latent i’s threshold, learned during training'],
+    ['H(p_i - \\theta_i)', '1 if the score clears the threshold, otherwise 0'],
+    ['p_i \\cdot H(\\dots)', 'either the full score or nothing: no shrinkage'],
+  ]}
+/>
+
+A step function has slope zero almost everywhere, so ordinary gradients cannot train $\theta_i$. Training uses **straight-through estimators** ([Bengio et al. 2013](https://arxiv.org/abs/1308.3432)): made-up but useful gradients that let the thresholds learn anyway. JumpReLU SAEs power Google DeepMind's open [Gemma Scope](https://arxiv.org/abs/2408.05147) release.
+
+**Worked example.** Take four raw scores:
+
+$$
+\mathbf{p} = (1.1,\ 0.7,\ 0.2,\ -0.4)
+$$
+
+- ReLU with $\theta = 0.5$: $(0.6,\ 0.2,\ 0,\ 0)$. Two latents fire, but both are shrunk by $0.5$.
+- TopK with $k = 2$: $(1.1,\ 0.7,\ 0,\ 0)$. The two largest pass through unchanged.
+- JumpReLU with $\theta = 0.5$: $(1.1,\ 0.7,\ 0,\ 0)$. Same two latents, full values.
+
+In the figure, the input was built from latents 2, 7 and 11, plus a little noise.
+
+<SAEVariantsViz />
+
+<Callout type="try">
+1. JumpReLU starts at $\theta = 0.30$. Four latents fire: the three true ones (2, 7, 11) plus latent 9. Latent 9 was never in the input; its direction overlaps with the true ones, so its score leaks above the threshold. That is superposition at work.
+2. Raise $\theta$ to $0.60$. JumpReLU keeps the same four latents and its error stays near $0.20$. Now switch to **ReLU**: same latents, but the error jumps to about $0.53$, because every value is shrunk by $0.6$.
+3. Switch to **TopK** and set $k = 3$. It keeps latents 2, 9 and 11 and misses the true latent 7, whose score ($0.68$) is a hair below latent 9's ($0.69$).
+</Callout>
+
+Even with exactly the right latents, the error in this toy is not zero, because the toy encoder is not trained: its scores are not exactly the true amounts.
+
+<Callout type="plain">
+All three rules start from the same scores and differ only in how they pick the few latents that fire. ReLU with a penalty shrinks the winners. TopK always keeps exactly $k$. JumpReLU gives each latent its own bar to clear and keeps the full value of those that clear it.
+</Callout>
+
+<Callout>
+An SAE is a **choice of basis**: a set of directions picked by optimizing a stand-in goal. Different architectures, sizes and sparsity levels give different dictionaries that all look reasonable. There is no single "true" set of features that a perfect SAE would recover.
+</Callout>
+
+## Failure modes researchers are working on
+
+**Feature splitting** (Bricken et al. 2023). Train a larger dictionary and one broad feature, such as "mathematics", splits into narrower ones, such as "algebra" and "geometry". Which level you get depends on the dictionary size, not on the model.
+
+**Feature absorption** ([Chanin et al. 2024](https://arxiv.org/abs/2409.14507)). Suppose a general feature ("starts with S") and a specific one ("the word *snake*") both apply to the word *snake*. Sparsity rewards firing one latent instead of two, so the specific latent learns to cover both, and the general latent silently stops firing on *snake*. The general feature now has holes you cannot predict, which is a problem if you wanted to use it as a classifier or as a steering handle.
+
+**Matryoshka SAEs** ([Bussmann et al. 2025](https://arxiv.org/abs/2503.17547)) reduce absorption with nested dictionaries, like Russian dolls. A first block of latents must reconstruct $\mathbf{x}$ on its own, then a larger block that contains the first, and so on. General concepts get pushed into the early latents and specific ones into later latents, so a general feature is less likely to split or be absorbed when the dictionary grows.
+
+**Dead latents** never fire on any input and waste capacity. TopK training adds an extra loss term to revive them.
+
+**Dark matter** ([Engels et al. 2024](https://arxiv.org/abs/2410.14670)). The leftover error $\mathbf{x} - \hat{\mathbf{x}}$ is not only random noise. A surprisingly large part of it can be predicted from $\mathbf{x}$ with a linear map, which suggests SAEs systematically miss some structure.
+
+<Callout type="warn">
+Low reconstruction error does not guarantee useful features. The standard checks are:
+
+1. Put $\hat{\mathbf{x}}$ back into the model and measure how much worse the model gets at its task.
+2. Have humans or language models rate whether latents are interpretable.
+3. Test whether latents work as probes or steering vectors.
+
+Benchmark suites such as SAEBench ([Karvonen et al. 2025](https://arxiv.org/abs/2503.09532)) combine these checks. In 2025 the Google DeepMind team ([Smith et al. 2025](https://www.lesswrong.com/posts/4uXCAJNuPKtKBsi28/negative-results-for-saes-on-downstream-tasks)) reported that probes built on SAE features did worse than plain linear probes at detecting harmful intent in new kinds of prompts. Whether SAEs are the right tool, or one tool among several, is an open debate.
+</Callout>
+
+## Not only for language
+
+The recipe works on any activation vector. SAEs have been trained on vision transformers and CLIP image encoders ([Stevens et al. 2025](https://arxiv.org/abs/2502.06755)), where latents pick out visual concepts such as textures and objects. They have been trained inside diffusion models ([Surkov et al. 2024](https://arxiv.org/abs/2410.22366)), where clamping a latent edits the generated image. They have been trained on protein language models ([Simon & Zou 2024](https://arxiv.org/abs/2412.12101)), where latents line up with binding sites and structural motifs. The trade-offs above apply in every case.
+
+<Callout type="steer">
+To steer with an SAE feature, you add a multiple of its decoder direction $W_{\text{dec}}[:, i]$, or you clamp $f_i$ to a value. The architecture matters here. Shrinkage means ReLU latents underestimate their natural size, so you may pick too small a value. Absorption means a "general" feature may not fire, and so may not steer, on exactly the inputs you care about.
+</Callout>
+
+## Check yourself
+
+<Question>
+Raw scores are $(0.9,\ 0.4,\ 0.3)$. What does each rule output: ReLU with $\theta = 0.35$, TopK with $k = 1$, and JumpReLU with $\theta = 0.35$?
+
+<Answer>
+ReLU: $(0.55,\ 0.05,\ 0)$, two latents, both shrunk. TopK: $(0.9,\ 0,\ 0)$, only the largest. JumpReLU: $(0.9,\ 0.4,\ 0)$, two latents at full value.
+</Answer>
+</Question>
+
+<Question>
+Two SAEs have FVU $0.10$ and $0.08$. Can you say which is better?
+
+<Answer>
+Not without knowing their $L_0$. An SAE with more active latents usually reconstructs better. Compare them at the same $L_0$, or compare their whole FVU-versus-$L_0$ curves.
+</Answer>
+</Question>
+
+<Question>
+Why does TopK avoid shrinkage while ReLU with an L1 penalty does not?
+
+<Answer>
+The L1 penalty adds a cost proportional to every active value, so training shrinks them all. TopK controls sparsity only by choosing which latents to keep. The kept latents pass their full value, and nothing in the loss punishes their size.
+</Answer>
+</Question>
+
+<Question>
+A latent labelled "starts with S" never fires on the word *snake*. What is the likely explanation, and which architecture was designed to reduce it?
+
+<Answer>
+Feature absorption: a more specific *snake* latent has taken over the "starts with S" job on that word, because firing one latent is sparser than firing two. Matryoshka SAEs reduce this by making early, general latents reconstruct the input on their own.
+</Answer>
+</Question>

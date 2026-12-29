@@ -1,0 +1,293 @@
+:root {
+  --accent: #a63fb5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #d58be0;
+  }
+}
+
+@media (max-width: 640px) {
+  .prose table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+.callout-example {
+  --accent: var(--c1);
+}
+
+.callout-research {
+  --accent: var(--c4);
+}
+
+.callout-try {
+  --accent: var(--c6);
+}
+
+.callout-warn {
+  --accent: var(--c2);
+}
+
+.callout-plain {
+  --accent: var(--c3);
+}
+
+.glossary-section {
+  margin-top: 56px;
+}
+
+.glossary-section h2 {
+  margin-bottom: 14px;
+  font-size: 22px;
+}
+
+.glossary-scroll {
+  overflow-x: auto;
+  border-radius: var(--radius);
+}
+
+.glossary {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  border-style: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.glossary th {
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: left;
+  background: var(--surface-2);
+}
+
+.glossary td {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.glossary-term {
+  width: 26%;
+  white-space: nowrap;
+}
+
+.glossary-example {
+  width: 28%;
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+.glossary-source a {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.viz-label {
+  font-size: 13px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.viz-text {
+  font-size: 12px;
+}
+
+.viz-text:not([fill]) {
+  fill: var(--muted);
+}
+
+.readout output {
+  text-align: right;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--sidebar);
+    z-index: 10;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+
+  .menu-open .sidebar {
+    transform: none;
+    box-shadow: 0 0 40px rgb(0 0 0 / 0.15);
+  }
+
+  .menu-toggle {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 11;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  main {
+    padding: 64px 20px 80px;
+  }
+
+  .figure {
+    margin-inline: -8px;
+    padding: 14px;
+  }
+
+  .figure-body.has-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .glossary-term {
+    white-space: normal;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
+
+  .lesson-header h1 {
+    font-size: 32px;
+  }
+}
+
+.figure-stack > svg {
+  width: 100%;
+  height: auto;
+}
+
+.control-label {
+  margin: 0 0 -6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.prose .code-box {
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.prose pre {
+  margin: 22px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  overflow-x: auto;
+  line-height: 1.55;
+}
+
+.prose pre code {
+  padding: 0;
+  font-size: 13.5px;
+  background: none;
+}
+
+.row-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.row-button span:nth-child(2) {
+  color: var(--muted);
+}
+
+.page {
+  max-width: 520px;
+  min-height: 176px;
+  margin: 0 auto;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.page span {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.prose .page pre {
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-table th,
+.score-table td {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.score-table thead th {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.text-field {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}

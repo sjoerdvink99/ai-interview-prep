@@ -1,0 +1,149 @@
+import { ProjectionViz } from '../../viz/ProjectionViz'
+
+export const meta = {
+  title: 'Linear projections',
+  summary: 'Every 2D plot of high-dimensional data is a projection that throws information away. See what gets lost, how to measure it, and why even random projections keep distances surprisingly well.',
+  goals: [
+    'Write a projection to 2D as a matrix P and compute one projected point by hand',
+    'Read a Shepard diagram and say what dots below the diagonal mean',
+    'State the Johnson–Lindenstrauss lemma in plain words',
+    'Contrast PCA (data-dependent) and random projections',
+  ],
+  notation: [
+    ['P \\in \\mathbb{R}^{k \\times D}', 'P, a k by D matrix', 'Projection matrix: turns a D-dimensional point into k numbers'],
+    ['\\mathbf{y}_i = P\\mathbf{x}_i', 'y i equals P times x i', 'The low-dimensional picture of point i'],
+    ['d_{ij} = \\|\\mathbf{x}_i - \\mathbf{x}_j\\|', 'd i j', 'Distance between points i and j before projecting'],
+    ['\\hat{d}_{ij} = \\|\\mathbf{y}_i - \\mathbf{y}_j\\|', 'd hat i j', 'Distance between the same two points after projecting'],
+    ['\\varepsilon', 'epsilon', 'How much relative distortion you are willing to accept, e.g. 0.1 = 10%'],
+    ['k = O\\!\\left(\\frac{\\log n}{\\varepsilon^2}\\right)', 'k is on the order of log n over epsilon squared', 'How many dimensions a random projection needs to keep all distances'],
+    ['\\ker P', 'the kernel of P', 'Directions P maps to zero: everything there is invisible in the plot'],
+  ],
+}
+
+Every scatter plot of activations you will ever see in a paper is a **projection**: a rule for turning thousands of numbers into two. This lesson is about what that rule keeps, what it throws away, and how to tell.
+
+## A projection is a few dot products
+
+You already know how to [project onto one direction](#/learn/linear-algebra/projection): take the dot product with a unit vector, and you get one number per point. To make a 2D plot, do that with two directions. Stack the two directions as the rows of a matrix $P$:
+
+<Breakdown
+  tex="\mathbf{y}_i = P\,\mathbf{x}_i = \begin{bmatrix} \text{direction 1} \cdot \mathbf{x}_i \\ \text{direction 2} \cdot \mathbf{x}_i \end{bmatrix}"
+  parts={[
+    ['\\mathbf{x}_i', 'point i in the original space, with D numbers'],
+    ['P', 'a matrix with 2 rows; each row is one direction to look along'],
+    ['\\mathbf{y}_i', 'the 2 numbers you actually plot: the x and y coordinates on screen'],
+  ]}
+/>
+
+**Worked example.** Take the 3D point $\mathbf{x} = (2, 1, 3)$ and the projection that keeps the first two coordinates:
+
+$$
+P = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \end{bmatrix}, \qquad P\mathbf{x} = \begin{bmatrix} 1\cdot 2 + 0\cdot 1 + 0\cdot 3 \\ 0\cdot 2 + 1\cdot 1 + 0\cdot 3 \end{bmatrix} = \begin{bmatrix} 2 \\ 1 \end{bmatrix}
+$$
+
+The third coordinate, $3$, is gone. Any two points that differ only in that coordinate land on the same spot. [PCA](#/learn/linear-algebra/pca) is one particular way of choosing the two rows.
+
+## What a projection hides
+
+Directions that $P$ sends to zero are called the **kernel** of $P$. Everything along them is invisible. In the example above the kernel is the third axis. When you project from 512 dimensions to 2, the kernel has 510 dimensions: almost everything is hidden.
+
+The figure shows two rings that are linked like chain links in 3D. Your screen shows a 2D projection, and you control the camera.
+
+<ProjectionViz />
+
+<Callout type="try">
+1. Drag the left panel slowly. From some angles you see two crossing rings; from others one ring flattens into a line. The rings cross in every view, but no single view shows which one passes in front, so you cannot tell that they are linked.
+2. Watch the right panel while you rotate. When the rings overlap on screen, many dots drop far below the diagonal.
+3. Click **PCA view**. The relative stress usually drops: PCA picks the view that spreads the points out most.
+4. Click **Random view** a few times and compare the stress with PCA's.
+</Callout>
+
+## Measuring distortion: the Shepard diagram
+
+The right panel is a **Shepard diagram**, named after [Shepard (1962)](https://doi.org/10.1007/BF02289630). Each dot is one *pair* of points. Its horizontal position is their true distance $d_{ij}$, and its vertical position is their distance on screen $\hat{d}_{ij}$.
+
+- **On the diagonal**: the pair kept its distance.
+- **Below the diagonal**: the pair was squashed together. A projection onto perpendicular unit directions can only shrink distances, never stretch them, so dots never go above the diagonal.
+- **A tall vertical smear**: pairs that were equally far apart now look very different.
+
+To summarize the whole diagram in one number, use the **relative stress**, a variant of the stress of [Kruskal (1964)](https://doi.org/10.1007/BF02289565):
+
+<Breakdown
+  tex="\text{relative stress} = \sqrt{\frac{\sum_{i<j} \left(d_{ij} - \hat{d}_{ij}\right)^2}{\sum_{i<j} d_{ij}^2}}"
+  parts={[
+    ['d_{ij} - \\hat{d}_{ij}', 'how much the distance between i and j changed'],
+    ['\\sum_{i<j}', 'add up over every pair once'],
+    ['\\text{the fraction}', 'total squared change, relative to the total squared distance'],
+    ['\\text{result}', '0 means perfect; larger means more distortion'],
+  ]}
+/>
+
+<Callout type="plain">
+A projection is a shadow. Points that are far apart can cast shadows on top of each other, but points that cast far-apart shadows really are far apart. So in a linear projection: **trust separations, distrust overlaps.**
+</Callout>
+
+## The Johnson–Lindenstrauss lemma
+
+Here is a surprise from the [previous lesson](#/learn/dimensionality-reduction/high-dimensional-geometry)'s geometry. Pick the rows of $P$ completely at random. In high dimensions this preserves distances remarkably well. The **Johnson–Lindenstrauss lemma** ([Johnson & Lindenstrauss 1984](https://doi.org/10.1090/conm/026/737400)) makes this precise:
+
+<Breakdown
+  tex="k = O\!\left(\frac{\log n}{\varepsilon^2}\right)"
+  parts={[
+    ['n', 'how many points you have'],
+    ['\\varepsilon', 'the distortion you accept, e.g. 0.1 means every distance stays within ±10%'],
+    ['k', 'how many random directions you need'],
+    ['O(\\cdot)', '"on the order of": ignore constant factors'],
+  ]}
+/>
+
+In words: for $n$ points in *any* number of dimensions, a random projection to about $\log n / \varepsilon^2$ dimensions, rescaled to make up for the lost length, keeps **every** pairwise distance within a factor $1 \pm \varepsilon$, with high probability. The original dimension $D$ does not appear at all.
+
+**Worked example.** With $n = 10{,}000$ activations and $\varepsilon = 0.1$: $\log(10{,}000) \approx 9.2$ and $\varepsilon^2 = 0.01$, so $\log n / \varepsilon^2 \approx 920$. In a standard version of the bound ([Dasgupta & Gupta 2003](https://doi.org/10.1002/rsa.10073)) the hidden constant is about $8.6$ for this $\varepsilon$, which gives about $7{,}900$ random directions. That number is the same whether the activations started in ten thousand or a million dimensions.
+
+The catch: $k$ is in the thousands here, not $2$. JL explains why compressing a very large space to a few thousand dimensions is safe. It does not promise a faithful 2D picture.
+
+<Callout>
+**PCA** looks at the data and keeps the directions with the most variance. **Random projections** ignore the data and rely on high-dimensional geometry. Both are linear, so both keep straight lines straight and averages as averages. Nonlinear methods such as [t-SNE](#/learn/dimensionality-reduction/t-sne) do not.
+</Callout>
+
+<Callout type="warn">
+A low average stress does not mean every pair is safe. Two points that look close in a projection may be far apart in the original space. Never conclude that a model "can't tell A from B" because A and B overlap in a 2D plot.
+</Callout>
+
+<Callout type="steer">
+Linear projections are the honest default for activation plots, because steering is linear too. If you add a steering vector $\alpha\mathbf{v}$ to every activation, every projected point moves by exactly the same amount, $\alpha P\mathbf{v}$: a uniform shift you can see. In a nonlinear embedding the same intervention can look like points teleporting between clusters. When studying a vision model's embeddings or an RL agent's states, first plot the projection onto your concept direction and one or two principal components.
+</Callout>
+
+## Check yourself
+
+<Question>
+Compute $P\mathbf{x}$ for $P = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & 1 \end{bmatrix}$ and $\mathbf{x} = (4, 7, -2)$. What was lost?
+
+<Answer>
+$P\mathbf{x} = (4, -2)$: the first and third coordinates. The second coordinate, $7$, is in the kernel and is invisible in the plot.
+</Answer>
+</Question>
+
+<Question>
+A projection maps $\mathbb{R}^{512} \to \mathbb{R}^2$. How many dimensions are hidden?
+
+<Answer>
+If $P$ has two independent rows, its kernel has $512 - 2 = 510$ dimensions. Almost everything is hidden.
+</Answer>
+</Question>
+
+<Question>
+In a Shepard diagram for a projection onto perpendicular unit directions, can any dot lie above the diagonal?
+
+<Answer>
+No. Such a projection never makes a vector longer, so the on-screen distance $\hat{d}_{ij}$ is never larger than the true distance $d_{ij}$.
+</Answer>
+</Question>
+
+<Question>
+Two classes of image embeddings overlap in a PCA plot. Can you conclude the model doesn't distinguish them?
+
+<Answer>
+No. They may be separated along a direction the projection throws away. Test with a linear probe in the full space, or look at other components, before concluding anything.
+</Answer>
+</Question>

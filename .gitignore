@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+progress.json
+progress.json.*.tmp
+
+.env
+.env.*
+!.env.example
+*.log
+
+.claude/settings.local.json
+.DS_Store

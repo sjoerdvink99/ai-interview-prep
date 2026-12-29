@@ -1,0 +1,134 @@
+import { HighRiskChecklistViz } from '../../viz/eu/HighRiskChecklistViz'
+
+export const meta = {
+  title: 'High-risk systems',
+  summary:
+    'The core of the AI Act: AI used in products and decisions that shape people’s safety and life chances, such as medical devices, hiring, credit, education and policing. How a system becomes high-risk, the filter that lets some out, what providers must do before the market and what deployers must do in use, and the new dates after the Omnibus.',
+  goals: [
+    'Explain the two routes into the high-risk tier: Annex I products and Annex III areas',
+    'Apply the Article 6(3) filter to decide whether an Annex III system is high-risk after all',
+    'List the provider requirements in Articles 9 to 15 and the steps to a CE mark',
+    'List the deployer duties, and say who must do a fundamental rights impact assessment',
+    'State when the high-risk rules apply after the Digital Omnibus',
+  ],
+  terms: [
+    ['High-risk AI system', 'An AI system in a regulated product or a listed sensitive area, which must meet strict requirements before it is sold', 'A CV-ranking tool, AI in a medical device'],
+    ['Annex III', 'The Act’s list of sensitive areas where AI is high-risk, from biometrics to justice and elections', 'Employment, credit, education, migration'],
+    ['Profiling', 'Automated processing of personal data to evaluate or predict aspects of a person, such as performance, reliability or behaviour', 'Ranking applicants by predicted job success'],
+    ['Conformity assessment', 'The check, usually by the provider itself, that a system meets the requirements before it goes on the market', 'Internal control under a quality management system'],
+    ['Notified body', 'An independent organisation designated by a member state to carry out third-party conformity assessments', 'Already used for medical devices'],
+    ['Quality management system', 'The provider’s documented processes for design, testing, data, changes and incidents across the system’s life', 'Comparable to ISO-style management systems'],
+    ['Fundamental rights impact assessment (FRIA)', 'A deployer’s assessment, before use, of who could be affected and how, and what oversight and complaint routes exist', 'A city agency using AI to decide on benefits'],
+  ],
+}
+
+The bans in the [previous lesson](#/learn/eu/prohibited-practices) cover a handful of practices. The high-risk rules cover far more: any AI system that helps decide who gets a job, a loan, a school place, asylum or a benefit, plus AI built into products like medical devices. This is where most of the [AI Act’s](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) compliance work lies, and where the [2026 Digital Omnibus](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) made its biggest change: it pushed the start date back.
+
+## The idea in plain words
+
+If an AI system can seriously affect someone’s health, safety or rights, its maker has to build it carefully and prove it before selling it, the way a maker of medical devices does: manage risks, check the training data for bias, document everything, log what the system does, explain how to use it, design it so a human can supervise it, and test that it works. The organisation that uses it must then actually supervise it, keep records and tell the people affected.
+
+## Two routes in
+
+**Annex I: AI in regulated products** (Article 6(1)). If an AI system is a product, or a safety component of a product, covered by the EU safety laws listed in Annex I, and that product needs a third-party conformity check, the AI is high-risk. Think of AI in medical devices, toys, lifts or radio equipment. These systems go through their sector’s existing conformity procedure, with the AI Act’s requirements added.
+
+**Annex III: sensitive areas** (Article 6(2)). AI used for these purposes is high-risk:
+
+| area | examples |
+| --- | --- |
+| biometrics | remote biometric identification, emotion recognition, categorisation by sensitive traits (where not banned) |
+| critical infrastructure | safety components in road traffic, water, gas, heating, electricity and digital infrastructure |
+| education | admissions, grading, assessing the level of education, proctoring exams |
+| employment | recruiting and screening applicants, decisions on promotion and dismissal, allocating tasks, monitoring performance |
+| essential services | eligibility for public benefits, creditworthiness, pricing life and health insurance, triaging emergency calls |
+| law enforcement | assessing victim risk, evaluating evidence, risk of reoffending, profiling in investigations |
+| migration and borders | assessing security or health risks, examining asylum and visa applications |
+| justice and democracy | helping courts research and apply the law; influencing elections or voting behaviour |
+
+## The Article 6(3) filter
+
+Not everything in an Annex III area is risky. A system there is **not** high-risk if it does not pose a significant risk of harm and only:
+
+- performs a narrow procedural task, such as turning unstructured CVs into structured data;
+- improves the result of a human activity already completed, such as polishing the wording of a letter;
+- detects patterns or deviations in past decisions without replacing or influencing the human assessment without proper review;
+- performs a preparatory task for an assessment, such as translating documents.
+
+There is one hard exception: a system that **profiles** people is always high-risk. The provider decides whether the filter applies, but must document its reasoning and still register the system, through a simplified procedure since the Omnibus. A regulator that disagrees can treat the system as high-risk.
+
+## What the provider must do
+
+| article | requirement | for a CV-screening tool |
+| --- | --- | --- |
+| 9 | **risk management** across the whole life cycle | identify risks such as discrimination or over-reliance, reduce them, test |
+| 10 | **data governance** | representative, relevant data; examine and correct biases |
+| 11 | **technical documentation** | how it was built and tested, enough for an authority to check |
+| 12 | **record-keeping** | automatic logs of what the system did |
+| 13 | **transparency to deployers** | instructions for use: purpose, accuracy, limits, how to oversee |
+| 14 | **human oversight** | designed so people can understand, override and stop it |
+| 15 | **accuracy, robustness, cybersecurity** | declared accuracy levels; resilient to errors and attacks |
+
+On top of these, the provider needs a **quality management system**, must pass a **conformity assessment** (for most Annex III systems a documented self-assessment; for some biometric systems a notified body), sign an EU declaration of conformity, affix the **CE mark**, **register** the system in the EU database, and afterwards run **post-market monitoring** and report serious incidents. [Harmonised standards from CEN-CENELEC](https://digital-strategy.ec.europa.eu/en/policies/ai-act-standardisation), most of them still being finalised in late 2026, will spell out how to meet each requirement ([risk-management standards](#/learn/frameworks/risk-management-standards)).
+
+## What the deployer must do
+
+The employer, bank or agency using the system has its own duties under Article 26: use it according to the instructions; assign human oversight to people with the competence, training and authority to do it ([human oversight](#/learn/practice/human-oversight) explains why that is hard); make sure input data it controls is relevant; monitor the system and report risks and serious incidents; keep the logs for at least six months; inform workers’ representatives before using high-risk AI at work; and tell people when a high-risk system is used to make decisions about them.
+
+Public bodies, private companies providing public services, and deployers using AI for credit scoring or life and health insurance pricing must also carry out a **fundamental rights impact assessment** (Article 27) before first use ([impact assessments](#/learn/practice/impact-assessments)). People affected by a decision based on a high-risk system also get a right to an explanation of the system’s role in it.
+
+## See it
+
+<HighRiskChecklistViz />
+
+<Callout type="try">
+1. Start with the default: the provider has done the engineering work but not the paperwork. Count what blocks the CE mark.
+2. Click “all provider duties”. The tool may now be sold, but the employer is not compliant until it does its own part.
+3. Turn on “employer is a public body” and watch the impact assessment appear.
+4. Switch to “only formats CVs”. Most duties fall away through the 6(3) filter, but not all: the provider must still document its assessment and register. Ask yourself whether a tool that also highlights “promising” CVs would still pass.
+</Callout>
+
+<Callout type="plain">
+AI is high-risk under the EU AI Act if it is part of a regulated product such as a medical device, or if it is used in a sensitive area such as hiring, credit, education, policing, migration or justice, unless it only does a narrow or preparatory task without profiling people. Providers must manage risks, check data for bias, document, log, explain, enable human oversight and test before getting a CE mark. Users must supervise, keep logs and inform people, and public bodies must assess the impact on rights. The rules apply from December 2027, or August 2028 for regulated products.
+</Callout>
+
+<Callout type="now">
+The Digital Omnibus, in force since 27 July 2026, moved the start of the high-risk rules from 2 August 2026 to **2 December 2027** for Annex III systems and from 2 August 2027 to **2 August 2028** for Annex I products. The main reason was that the harmonised standards were late. Systems already on the market before these dates are generally caught only if their design changes significantly afterwards, while high-risk systems used by public authorities must comply by August 2030. Until then, [GDPR’s](https://eur-lex.europa.eu/eli/reg/2016/679/oj) rules on automated decisions and EU anti-discrimination law already apply to AI hiring and credit tools.
+</Callout>
+
+<Callout type="compare">
+In the US there is no federal equivalent. New York City’s [Local Law 144](https://www.nyc.gov/site/dca/about/automated-employment-decision-tools.page) (in force 2023) requires an annual independent bias audit of automated hiring tools and notice to candidates, but no pre-market checks; Colorado’s [broader 2024 law](https://leg.colorado.gov/bills/sb24-205) was repealed in 2026 and replaced by [a narrower automated-decision law](https://leg.colorado.gov/bills/sb26-189) that applies from 2027 ([state laws](#/learn/us/state-laws-and-preemption)). The EU puts most of the burden on the provider before sale; the US approaches put it on the user after deployment, through audits and existing anti-discrimination law.
+</Callout>
+
+## Check yourself
+
+<Question>
+Name the two routes by which an AI system becomes high-risk, with an example of each.
+
+<Answer>
+Annex I: the AI is a product, or a safety component of a product, covered by listed EU safety law that needs third-party conformity assessment, such as AI in a medical device. Annex III: the AI is used for a listed sensitive purpose, such as screening job applicants or scoring creditworthiness.
+</Answer>
+</Question>
+
+<Question>
+A tool used by a bank translates loan applications from Polish into Dutch before a human assesses them. Is it high-risk?
+
+<Answer>
+Credit scoring is an Annex III area, but the tool only performs a preparatory task and does not profile anyone, so under the Article 6(3) filter it is not high-risk, provided it does not pose a significant risk of harm. The provider must document that assessment and register the system.
+</Answer>
+</Question>
+
+<Question>
+Which of these are provider duties and which are deployer duties: keep logs for six months, examine training data for bias, inform workers’ representatives, draw up technical documentation, affix the CE mark?
+
+<Answer>
+Provider: examine training data for bias, draw up technical documentation, affix the CE mark (and design the system to log automatically). Deployer: keep the logs for at least six months and inform workers’ representatives.
+</Answer>
+</Question>
+
+<Question>
+Why did the Omnibus delay the high-risk rules but not the bans or the general-purpose model rules?
+
+<Answer>
+The high-risk rules depend on harmonised standards that tell providers how to show compliance, and those were late; without them companies faced uncertainty and conformity assessment was hard to run. The bans need no standards, and the general-purpose model rules have the Code of Practice as their implementation tool, so neither was blocked in the same way.
+</Answer>
+</Question>

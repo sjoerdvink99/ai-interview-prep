@@ -1,0 +1,115 @@
+import { PreemptionTreeViz } from '../../viz/us/PreemptionTreeViz'
+
+export const meta = {
+  title: 'State laws and preemption',
+  summary:
+    'Without a federal AI law, US states have written their own: on hiring tools, algorithmic discrimination, chatbots, deepfakes and frontier models. Colorado’s broad law was challenged and replaced before it ever applied. Since 2025 the federal government has tried to stop the patchwork. How preemption works, why an executive order cannot do it alone, and the case for and against one national standard.',
+  goals: [
+    'Give examples of state and local AI laws by topic, including hiring, discrimination, disclosure, deepfakes and companion chatbots',
+    'Tell the story of Colorado’s AI Act from 2024 to its replacement in 2026',
+    'Explain preemption and the Supremacy Clause, and why an executive order cannot itself override state law',
+    'Describe the failed 2025 moratorium, EO 14365, the Justice Department task force and the March 2026 legislative recommendations',
+    'Give the strongest case for a single national standard and for leaving room for states',
+  ],
+  terms: [
+    ['Federalism', 'The division of power between the national government and the 50 states, each with its own legislature, courts and laws', 'States regulate insurance, employment and consumer protection alongside federal law'],
+    ['Supremacy Clause', 'Article VI of the US Constitution: the Constitution, federal statutes and treaties are the supreme law, and conflicting state laws give way', 'A state law that contradicts a federal statute is unenforceable'],
+    ['Preemption', 'When valid federal law displaces state law, either because Congress says so (express) or because the two conflict or federal law occupies the whole field (implied)', 'A federal AI statute that bars states from regulating frontier models'],
+    ['Dormant Commerce Clause', 'A doctrine that courts read into the Constitution: states may not discriminate against or unduly burden commerce between states', 'An argument against state rules on models sold nationwide'],
+    ['Moratorium', 'A temporary ban, here a proposed federal ban on states enforcing their AI laws', 'The 10-year moratorium removed from the 2025 budget bill'],
+    ['Algorithmic discrimination', 'Unlawful differential treatment or impact on people because of a protected trait, caused by an automated system', 'A credit model that disadvantages applicants by race through proxies'],
+    ['Laboratories of democracy', 'The idea, from a 1932 Supreme Court dissent by Justice Brandeis, that states can try policies that others then copy or avoid', 'State privacy laws before any federal one'],
+  ],
+}
+
+As of late 2026, the most detailed AI rules in the United States are state laws. Nearly every state legislature has considered AI bills since 2023, and dozens of laws have passed, on topics from hiring to deepfakes. This patchwork is now the centre of a political fight: the federal government, backed by much of the industry, wants one national standard that overrides it; many states, from both parties, want to keep the power to protect their residents.
+
+## The idea in plain words
+
+The US is a federation: the states are not branches of the national government, and they make their own laws on most everyday matters, including consumer protection and employment. Federal law wins only where there is a conflict. That rule is the **Supremacy Clause** of the Constitution, and the mechanism is called **preemption**: when Congress passes a valid law that says it overrides state laws on a topic, or when a state law makes it impossible to follow federal law, the state law gives way.
+
+The key point for AI is who can preempt. **Congress** can, by statute. A federal **agency** can, but only with a rule made under power Congress gave it. **Courts** can strike down state laws that violate the Constitution. The **president alone cannot**: an executive order is not law that binds states, so it can only point the other levers at state laws.
+
+## The patchwork
+
+| topic | examples (status late 2026) |
+| --- | --- |
+| **hiring** | New York City’s [Local Law 144](https://www.nyc.gov/site/dca/about/automated-employment-decision-tools.page) (enforced since July 2023): annual bias audits of automated hiring tools and notice to candidates; Illinois: [consent for AI analysis of video interviews](https://www.ilga.gov/legislation/ilcs/ilcs3.asp?ActID=4015) (2020) and, from January 2026, [a ban on discriminatory use of AI](https://ilga.gov/ftp/legislation/103/BillStatus/HTML/10300HB3773.html) in employment decisions |
+| **broad algorithmic discrimination** | Colorado’s [2024 AI Act](https://leg.colorado.gov/bills/sb24-205), replaced in 2026 by [a narrower automated-decision law](https://leg.colorado.gov/bills/sb26-189) (below) |
+| **narrow prohibitions** | Texas’s [Responsible AI Governance Act](https://capitol.texas.gov/BillLookup/History.aspx?LegSess=89R&Bill=HB149) (TRAIGA, in force January 2026): bans developing or deploying AI with intent to discriminate, manipulate people into self-harm or crime, or produce child sexual abuse material; disclosure duties for government agencies and health care providers; a regulatory sandbox |
+| **disclosure** | Utah’s [AI Policy Act](https://le.utah.gov/~2024/bills/static/SB0149.html) (2024): businesses must disclose that a person is talking to AI if clearly asked, and since [a 2025 amendment](https://le.utah.gov/~2025/bills/static/SB0226.html) regulated professions must disclose it up front only in high-risk interactions |
+| **deepfakes and elections** | most states punish non-consensual intimate deepfakes; many regulate deceptive election deepfakes, though courts have blocked some such laws, including two of California’s 2024 laws, one on free-speech grounds and one because a federal law on platform liability preempts it |
+| **companion chatbots** | California’s [SB 243](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB243) (in force January 2026): disclosure that the companion is AI, protocols for users who express suicidal thoughts, and extra protections for known minors; a 2026 law ([SB 1119](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB1119)) adds stronger child-safety duties, most of them from July 2027 |
+| **frontier models** | California’s [SB 53](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB53) and New York’s [RAISE Act](https://www.nysenate.gov/legislation/bills/2025/S8828), covered in [frontier model laws](#/learn/us/frontier-model-laws) |
+
+## Colorado: a law that never applied
+
+Colorado’s **SB 24-205**, signed in May 2024, was the first broad US law on high-risk AI. Developers and deployers of AI used in consequential decisions, such as hiring, lending, housing and healthcare, would have had a duty of reasonable care to avoid algorithmic discrimination, with impact assessments, risk-management programmes and notices to consumers. It was meant to apply from February 2026.
+
+Even its supporters expected changes. In a special session in August 2025 the legislature pushed the start to June 2026. In April 2026 **xAI** sued to block the law and the [**Justice Department intervened**](https://www.justice.gov/opa/pr/justice-department-intervenes-xai-lawsuit-challenging-colorados-algorithmic-discrimination) on its side; on 27 April the state agreed to a court order pausing enforcement. In May 2026 Colorado **repealed and replaced** it with **SB 26-189**, a narrower law on automated decision-making technology. It keeps notices, disclosures and consumer rights, including for job applicants and employees, but drops the impact assessments and much of the risk-management machinery. The Attorney General enforces it, with violations treated as deceptive trade practices, from **1 January 2027**.
+
+## The federal push for preemption
+
+- **The 2025 moratorium.** The House’s version of the 2025 budget bill included a ten-year ban on states enforcing AI laws. On 1 July 2025 the Senate [voted 99 to 1](https://www.senate.gov/legislative/LIS/roll_call_votes/vote1191/vote_119_1_00363.htm) to remove it, after objections from governors and legislators of both parties. Efforts to attach a moratorium to the annual defence bill later that year also failed.
+- [**EO 14365 (December 2025)**](https://www.federalregister.gov/documents/2025/12/16/2025-23092/ensuring-a-national-policy-framework-for-artificial-intelligence) directed the Attorney General to set up an **AI Litigation Task Force** to challenge state AI laws in court, asked the Commerce Department to identify “onerous” state laws, told agencies to consider conditioning some grants on states not enforcing such laws, asked the communications and trade regulators to consider federal standards that would preempt conflicting state rules, and asked for legislative recommendations. It excluded child safety protections and states’ own procurement and use of AI from the proposed preemption.
+- **The task force** was [set up](https://www.justice.gov/ag/media/1422986/dl) in January 2026 and intervened in the Colorado case. In November 2026 the department [folded it](https://www.govexec.com/technology/2026/11/department-justice-forms-ai-task-force/417075/) into a broader Super Intelligence Task Force.
+- [**The White House legislative recommendations (20 March 2026)**](https://www.whitehouse.gov/wp-content/uploads/2026/03/03.20.26-National-Policy-Framework-for-Artificial-Intelligence-Legislative-Recommendations.pdf) ask Congress for a national framework that would preempt state AI laws imposing undue burdens, while leaving generally applicable state laws, such as child-protection laws (including on AI-generated abuse imagery) and fraud laws, and state use of AI in place. They also recommend child-safety measures such as age assurance and parental controls.
+
+As of late December 2026, **Congress has not passed a law preempting state AI laws**. Without one, the federal levers are lawsuits, which courts decide case by case, and funding conditions, which courts have limited when Congress did not authorise them.
+
+## See it
+
+<PreemptionTreeViz />
+
+<Callout type="try">
+1. With no federal actions switched on, every law stands, even though the executive order exists: on its own it changes nothing, which is the point of the top row.
+2. Pick **SB 53** and turn on the preemption statute. Then pick the **child-abuse imagery law**: the carve-out keeps it in force.
+3. Turn the statute off and the lawsuit on. The outcome is no longer a rule but a court case, and a court can also uphold the law.
+4. Pick **SB 243**. It protects children, but it is AI-specific, so a carve-out for general child-protection laws may not save it. Readers of the March 2026 text disagree on exactly this kind of law.
+</Callout>
+
+<Callout type="plain">
+US states have passed many AI laws, on hiring, discrimination, chatbots, deepfakes and frontier models. Colorado’s broad law was delayed, challenged in court and replaced in 2026 with a narrower one. Federal law can override state law under the Supremacy Clause, but only Congress or an agency acting under a statute can do so; an executive order cannot. The administration has backed a lawsuit against Colorado and asked Congress for a national standard with exceptions for child safety; as of late 2026 Congress has not acted.
+</Callout>
+
+<Callout type="debate">
+One national standard or room for states? **For a national standard:** AI models are built once and sold everywhere, so fifty different rulebooks raise costs, especially for start-ups that cannot afford fifty compliance teams; inconsistent rules can conflict outright; interstate commerce and national security are federal responsibilities; and a race with China argues against a patchwork that slows US developers. **For states:** Congress has not passed a comprehensive AI law, so preemption without a federal replacement would leave people with less protection than today; states are “laboratories of democracy” that test ideas, as they did for privacy, before federal action; they can respond faster to new harms such as companion chatbots; and broad preemption shifts power from voters in each state to Washington. Many on both sides accept some preemption if it comes with real federal rules; the dispute is over how much, and what replaces the state laws.
+</Callout>
+
+<Callout type="now">
+As of late December 2026: SB 53 and Texas’s TRAIGA have applied since January 2026; New York’s RAISE Act and Colorado’s replacement law take effect on 1 January 2027; the Justice Department’s task force is now part of a broader one; the March 2026 recommendations have not been enacted. State legislatures continue to pass AI bills, especially on chatbots and children.
+</Callout>
+
+## Check yourself
+
+<Question>
+The president signs an order declaring that a state AI law is preempted. Is the state law now unenforceable? Why or why not?
+
+<Answer>
+No. Under the Supremacy Clause, only federal law, meaning the Constitution, a statute or a valid agency rule made under statutory authority, preempts state law. An executive order directs the executive branch; it can tell the Justice Department to sue or agencies to propose rules, but a court must still find the state law preempted or unconstitutional.
+</Answer>
+</Question>
+
+<Question>
+Describe what happened to Colorado’s 2024 AI Act, and what replaced it.
+
+<Answer>
+Its start date was delayed from February to June 2026; xAI sued to block it in April 2026 and the Justice Department intervened; the state agreed to pause enforcement; and in May 2026 it was repealed and replaced by SB 26-189, a narrower law on automated decision-making focused on notices, disclosures and consumer rights, without impact assessments, effective 1 January 2027.
+</Answer>
+</Question>
+
+<Question>
+Give the strongest argument for a national standard and the strongest argument against preempting state laws now.
+
+<Answer>
+For: AI products cross state lines, and fifty sets of rules raise costs and can conflict, which hurts smaller developers most. Against now: there is no comprehensive federal AI law to replace state protections, so preemption would remove rules without substitutes and stop states from experimenting with responses to new harms.
+</Answer>
+</Question>
+
+<Question>
+Why did a proposed carve-out for “child safety” become contested in the preemption debate?
+
+<Answer>
+Both EO 14365 and the March 2026 recommendations say child-safety protections should survive, but the recommendations protect generally applicable laws. Many state laws protecting children are AI-specific, such as companion-chatbot rules, so it is unclear whether they would be preempted. The exact wording of any statute would decide.
+</Answer>
+</Question>

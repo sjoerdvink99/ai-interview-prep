@@ -1,0 +1,120 @@
+import { LayerNormViz } from '../../viz/LayerNormViz'
+
+export const meta = {
+  title: 'Layer normalization',
+  summary: 'Before each block reads the residual stream, the vector is re-centered and rescaled. That keeps the numbers in a range where training is stable.',
+  goals: [
+    'Compute LayerNorm by hand: subtract the mean, divide by the spread, then scale and shift',
+    'Explain what the learned parameters γ and β do',
+    'Explain why shifting or stretching the whole input leaves the output unchanged',
+    'Say where normalization sits in a transformer block',
+  ],
+  notation: [
+    ['d', 'd', 'How many numbers are in the vector'],
+    ['\\mu', 'mu', 'The mean (average) of the vector’s entries'],
+    ['\\sigma', 'sigma', 'The standard deviation: how spread out the entries are'],
+    ['\\epsilon', 'epsilon', 'A tiny constant such as 0.00001 that prevents dividing by zero'],
+    ['\\gamma,\\ \\beta', 'gamma and beta', 'Learned scale and shift, one number per entry'],
+    ['\\odot', 'elementwise product', 'Multiply two vectors entry by entry'],
+    ['\\mathrm{RMS}(\\mathbf{x})', 'root mean square of x', 'The typical size of the entries, without subtracting the mean'],
+  ],
+}
+
+As the residual stream flows through a model, its numbers can drift: all of them creeping upward, or growing larger layer after layer. **Layer normalization** (LayerNorm, [Ba et al., 2016](https://arxiv.org/abs/1607.06450)) cleans that up right before each block reads the stream, so every block sees numbers of a predictable size. Nearly every transformer uses it or a close variant, for language, images or anything else.
+
+## The idea in plain words
+
+LayerNorm does to a vector what a teacher does when grading on a curve. It ignores the average level and the overall spread, and keeps only the *pattern*: which entries are above average, which are below, and by how much compared with the rest.
+
+It works in three steps:
+
+1. **Center.** Subtract the average $\mu$ from every entry. Now the entries average to 0.
+2. **Rescale.** Divide every entry by the spread $\sigma$. Now the entries have a spread of 1.
+3. **Re-style.** Multiply each entry by a learned number $\gamma_i$ and add a learned number $\beta_i$. This lets the model choose the size and offset it prefers.
+
+## The formula
+
+<Breakdown
+  tex="\mathrm{LN}(\mathbf{x}) = \gamma \odot \frac{\mathbf{x} - \mu}{\sigma} + \beta"
+  parts={[
+    ['\\mathbf{x}', 'the input vector with d entries (one token’s residual stream)'],
+    ['\\mu', 'the mean of the entries: add them up and divide by d'],
+    ['\\mathbf{x} - \\mu', 'subtract the mean from every entry (step 1)'],
+    ['\\sigma', 'the standard deviation of the entries: their typical distance from the mean'],
+    ['\\frac{\\cdots}{\\sigma}', 'divide every entry by σ (step 2)'],
+    ['\\gamma \\odot', 'multiply entry i by its own learned γᵢ (step 3)'],
+    ['+\\,\\beta', 'add entry i’s own learned βᵢ (step 3)'],
+  ]}
+/>
+
+The tiny $\epsilon$ inside $\sigma$ only matters when all entries are equal and $\sigma$ would be 0.
+
+## A worked example
+
+Take $\mathbf{x} = (1, 1, 5, 5)$, with $\gamma = 1$ and $\beta = 0$.
+
+1. Mean: $\mu = (1 + 1 + 5 + 5)/4 = 3$.
+2. Center: $\mathbf{x} - \mu = (-2, -2, 2, 2)$.
+3. Spread: square the centered entries, $(4, 4, 4, 4)$, average them to get 4, and take the square root: $\sigma = 2$.
+4. Divide: $(-2, -2, 2, 2)/2 = (-1, -1, 1, 1)$.
+
+Now try $10\mathbf{x} + 7 = (17, 17, 57, 57)$. The mean is 37, the centered vector is $(-20, -20, 20, 20)$, the spread is 20, and the result is again $(-1, -1, 1, 1)$. Shifting and stretching the input changed nothing.
+
+## See it
+
+<LayerNormViz />
+
+<Callout type="try">
+1. Press "add 1 to all". The top row jumps up, the mean $\mu$ grows by 1, and the bottom row does not change.
+2. Press "double all". The top row stretches and $\sigma$ doubles, and the bottom row still does not change.
+3. Drag a single top bar far up. Now the *pattern* changes, so the bottom row changes too.
+4. Move $\gamma$ and $\beta$. The output's spread follows $\gamma$ and its mean follows $\beta$.
+</Callout>
+
+<Callout type="plain">
+LayerNorm throws away the overall level and the overall size of a vector, and keeps only its shape. Then it applies a learned size and offset.
+</Callout>
+
+## Where it sits
+
+Modern transformers use **pre-norm**, which makes training more stable ([Xiong et al., 2020](https://arxiv.org/abs/2002.04745)). Each block reads a normalized copy of the stream, but writes its result back into the raw, un-normalized stream:
+
+$$
+\mathbf{h}_{\ell+1} = \mathbf{h}_\ell + \mathrm{Block}\big(\mathrm{LN}(\mathbf{h}_\ell)\big)
+$$
+
+Many recent models, including [Llama](https://arxiv.org/abs/2302.13971), use **RMSNorm** ([Zhang and Sennrich, 2019](https://arxiv.org/abs/1910.07467)) instead. It skips the centering step and divides by $\mathrm{RMS}(\mathbf{x})$, the typical size of the entries. It is cheaper and works about as well.
+
+## Check yourself
+
+<Question>
+Compute $(\mathbf{x} - \mu)/\sigma$ for $\mathbf{x} = (1, 3)$, ignoring $\epsilon$.
+
+<Answer>
+Mean: $\mu = 2$. Centered: $(-1, 1)$. Squares $(1, 1)$ average to 1, so $\sigma = 1$. Result: $(-1, 1)$.
+</Answer>
+</Question>
+
+<Question>
+What does LayerNorm output for $\mathbf{x}$ and for $10\mathbf{x} + 5$?
+
+<Answer>
+The same thing. Adding 5 to every entry raises the mean by 5, so centering removes it. Multiplying by 10 makes the centered entries and $\sigma$ both 10 times larger, so dividing cancels it.
+</Answer>
+</Question>
+
+<Question>
+With $\gamma = 2$ and $\beta = 1$, what is LayerNorm of $(1, 1, 5, 5)$?
+
+<Answer>
+The normalized vector is $(-1, -1, 1, 1)$ from the worked example. Multiply by 2 and add 1: $(-1, -1, 3, 3)$.
+</Answer>
+</Question>
+
+<Question>
+In a pre-norm block, is the stream itself normalized?
+
+<Answer>
+No. Only the copy that the block reads is normalized. The block's result is added to the raw stream.
+</Answer>
+</Question>

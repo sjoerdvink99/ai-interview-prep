@@ -1,0 +1,100 @@
+import { HierarchyViz } from '../../viz/HierarchyViz'
+
+export const meta = {
+  title: 'The Chomsky hierarchy',
+  summary: 'Four nested classes of languages, each matched by a grammar form and a machine. A map of everything in this course.',
+  plain: 'The Chomsky hierarchy sorts languages into four nested rings, like Russian dolls. The innermost ring needs the simplest rules and the weakest machines; each outer ring allows freer rules and stronger machines, and so can describe more. The price of moving outward is that you can check and promise less about what you have described.',
+  terms: [
+    ['Chomsky hierarchy', 'A classification of languages into four nested classes, from regular (most restricted) to recursively enumerable (least restricted).'],
+    ['context-sensitive grammar', 'A grammar whose rules may rewrite a nonterminal only when it sits between given neighbours, and never make the string shorter.'],
+    ['linear-bounded automaton', 'A Turing machine that may only use as much tape as the input takes up.'],
+    ['unrestricted grammar', 'A grammar in which any string of symbols may be rewritten into any other; it is as powerful as a Turing machine.'],
+    ['recursively enumerable language', 'A language for which some program answers yes on every member, but may run forever on non-members.'],
+    ['proper inclusion', 'One set lies inside another and the larger set has at least one extra element.'],
+    ['big-O notation', 'A way to describe how running time grows with input size, ignoring constant factors; O(n) means it grows in proportion to the input length.'],
+    ['semantic analysis', 'The compiler phase after parsing that checks rules a grammar cannot express, such as whether variables are declared and types match.'],
+  ],
+  goals: [
+    'Name the four classes and their grammar restrictions',
+    'Match each class to its machine model',
+    'Place example languages in the smallest class that contains them',
+    'Explain the trade-off between expressiveness and decidability',
+  ],
+  notation: [
+    ['\\mathcal{L}_3 \\subsetneq \\mathcal{L}_2', 'regular is strictly inside context-free', 'Proper inclusion'],
+    ['\\alpha A \\beta \\to \\alpha \\gamma \\beta', 'context-sensitive rule', 'A may be rewritten only in context α _ β'],
+    ['\\alpha \\to \\beta', 'unrestricted rule', 'Any string rewrites to any string'],
+    ['O(n)', 'big O of n', 'Running time grows at most in proportion to n'],
+    ['\\text{decidable}', 'decidable', 'An algorithm always halts with yes or no'],
+  ],
+}
+
+You have now met three kinds of machine: finite automata (module 1), pushdown automata (lesson 2.6) and Turing machines (lesson 2.7). In papers of [1956](https://doi.org/10.1109/TIT.1956.1056813) and [1959](https://doi.org/10.1016/S0019-9958%2859%2990362-6) Noam Chomsky showed that grammars fall into matching families, sorted by **how restricted their rules are**. Fewer restrictions let you describe more languages, but give you fewer guarantees.
+
+The four classes are nested. In symbols, writing $\mathcal{L}_3$ for the regular languages and $\mathcal{L}_0$ for the largest class, each class sits strictly inside the next (the symbol $\subsetneq$ means "is contained in, and is smaller than"):
+
+$$
+\mathcal{L}_3 \subsetneq \mathcal{L}_2 \subsetneq \mathcal{L}_1 \subsetneq \mathcal{L}_0
+$$
+
+## Explore the map
+
+Each ring in the figure is one class. Click an example language: its smallest class lights up, and the panel shows the rule shape that generates it and the machine that recognizes it. Try them in order from the inside out.
+
+<HierarchyViz />
+
+## A word on speed: big-O
+
+Below we compare how long each class takes to answer "is this string in the language?" (the **membership** question). Computer scientists describe speed with **big-O notation**, which says how the running time grows as the input gets longer, ignoring constant factors:
+
+- $O(n)$, "linear": double the input length, roughly double the time.
+- $O(n^3)$, "cubic": double the input length, roughly eight times the time.
+
+Here $n$ is the length of the input string.
+
+## The four levels
+
+- **Type 3, Regular.** Rules look like $A \to aB$, $A \to a$ or $A \to \varepsilon$: emit one terminal, then move to one nonterminal. Machine: finite automaton. Membership takes linear time and a fixed amount of memory.
+- **Type 2, Context-free.** Rules look like $A \to \gamma$: one nonterminal on the left, anything on the right. Machine: pushdown automaton. Membership takes $O(n^3)$ time for any context-free grammar (lesson 3.6), and $O(n)$ for the well-behaved grammars used by real programming languages (lessons 3.3 and 3.5).
+- **Type 1, Context-sensitive.** Rules look like $\alpha A \beta \to \alpha\gamma\beta$ with $\gamma$ not empty: $A$ may be rewritten as $\gamma$, but only when it sits between $\alpha$ and $\beta$. One exception, $S \to \varepsilon$ for a start symbol that appears on no right side, lets the language contain the empty string. Machine: a **linear-bounded automaton**, a Turing machine that may only use the stretch of tape the input occupies ([Kuroda, 1964](https://doi.org/10.1016/S0019-9958%2864%2990120-2)). Membership can always be decided, but the best known algorithms can take exponential time (each extra symbol may multiply the work), so in practice it is far too slow to use as a parser.
+- **Type 0, Recursively enumerable.** Any rule $\alpha \to \beta$ is allowed. Machine: Turing machine. Membership is only *semi-decidable* (lesson 2.7): a program can confirm every yes, but on a no it may run forever.
+
+## The trade-off
+
+Moving up the hierarchy, you can say more and know less. Each class answers fewer questions about its own descriptions automatically. Lesson 2.7 explains why some questions have no algorithm at all; here are the consequences:
+
+- Whether two DFAs accept the same language can be checked by a program. Whether two context-free grammars do cannot.
+- Whether a context-free grammar generates any string at all can be checked. For Turing machines it cannot: no program can tell, for every machine, whether it accepts anything (an instance of Rice's theorem, lesson 2.7).
+- Whether a grammar is ambiguous (lesson 2.4) can be checked for regular grammars. For context-free grammars it is already impossible in general.
+
+Real programming languages are mostly context-free in their syntax. Context-sensitive checks such as "variables are declared before use" or "types match" are pushed into a separate **semantic analysis** phase after parsing (module 4). That split exists *because* context-free parsing is fast and well understood.
+
+<Callout type="lens">
+This is the central design question for any formalism shared between people and AI: **how much expressiveness to allow?** A regular or context-free output format can be validated, enforced while a model generates (lesson 6.4) and explained. The same trade-off holds for what the programs in a language can compute. Python code is easy to parse, but Python is Turing-complete, so no checker can predict for every program what it will do. Many successful representations (such as SQL without recursion and regular expressions) stay below that level. They give up expressiveness to gain guarantees.
+</Callout>
+
+## Check yourself
+
+<Question>
+In which smallest class is the language of all strings over $\{a, b\}$ that end in `ab`?
+
+<Answer>
+Regular (Type 3). A small DFA only needs to remember the last two symbols read.
+</Answer>
+</Question>
+
+<Question>
+Is every finite language regular?
+
+<Answer>
+Yes. List its strings as one regular expression: $w_1 \mid w_2 \mid \cdots \mid w_k$.
+</Answer>
+</Question>
+
+<Question>
+"Every variable is declared before use." Why can't a context-free grammar enforce this?
+
+<Answer>
+It requires matching an arbitrary name in a declaration with the same name later, possibly far away. That has the shape of the copy language $ww$, which is not context-free: a stack can check a string against its *reverse*, but not against a copy of itself. [Floyd (1962)](https://doi.org/10.1145/368834.368898) used declarations to show that ALGOL 60 has no context-free grammar. Compilers check it during semantic analysis, using a table of declared names.
+</Answer>
+</Question>

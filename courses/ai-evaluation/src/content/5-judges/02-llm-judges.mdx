@@ -1,0 +1,126 @@
+import { JudgeBiasViz } from '../../viz/judges/JudgeBiasViz'
+
+export const meta = {
+  title: 'LLM judges',
+  summary: 'A model can grade thousands of answers cheaply. It also has habits that have nothing to do with quality.',
+  goals: [
+    'Explain when an LLM judge is useful',
+    'Name three biases of LLM judges and how each one is tested',
+    'Show why swapping the order fixes one bias but not another',
+    'Set up a judge you can defend in a paper',
+  ],
+  terms: [
+    ['LLM judge', 'A language model that scores or compares the answers of other models.', '"Which of these two answers is better?"'],
+    ['Position bias', 'Preferring an answer because of where it is shown.', 'Picking the first answer more often'],
+    ['Verbosity bias', 'Preferring an answer because it is longer.', 'A repeated list wins from the short version'],
+    ['Self-preference', 'Preferring answers written by the same model.', 'A judge that likes its own style'],
+  ],
+}
+
+You have 5,000 answers to grade. People would need weeks. A language model does it in an hour.
+
+You show it answers A and B, and it picks A. You swap the order and ask again. Now it picks B. Which answer was better?
+
+## The idea in plain words
+
+Think of a tired judge in a cooking contest. The judge tastes hundreds of dishes. Without noticing, the judge prefers the first dish of each pair and the larger plates. The scores look serious. Part of them is about the order and the plates.
+
+A language model that grades other models is called an **LLM judge**. It has habits like that too. They are called **biases**. A bias pushes the score in the same direction every time, so grading more answers does not remove it. You have to look for each bias with a separate test.
+
+## See it
+
+A judge compares answers from models A and B. Model A writes longer answers.
+
+<JudgeBiasViz />
+
+<Callout type="try">
+
+1. Both models are equally good, and the judge has a pull toward the first answer. A wins 69% when it comes first and 31% when it comes second. The average is 50%, which is correct. Swapping the order fixed it.
+2. Set the first pull to 0 and the pull toward longer answers to 0.8. Now A wins 69% in both orders. Swapping does nothing.
+3. Set both pulls to 0.8. The average is 67%, which is 17 points too high.
+4. Make A really better in only 40% of the pairs. The judge still gives A 58%. The worse model wins.
+
+</Callout>
+
+## Why people use them anyway
+
+[Zheng and colleagues](https://arxiv.org/abs/2306.05685) compared judges with people in 2023. With ties left out, GPT-4 agreed with people 85% of the time. Two people agreed with each other 81% of the time.
+
+So a strong judge can match the average opinion of people about as well as another person can. That holds for the kind of chat questions in that study. It does not follow that the judge is right on medical advice or on a new kind of task.
+
+Judges are now common. In a [review of 445 benchmarks](https://arxiv.org/abs/2511.04703), 17% used an LLM judge and 13% used human ratings.
+
+## Three biases and how to test them
+
+| Bias            | Test                                                                  | What the 2023 study found                                                                                |
+| --------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Position        | Swap the two answers. Does the winner change?                         | GPT-4 kept the same verdict in 65% of cases. Claude-v1 did so in 24% and mostly picked the first answer. |
+| Verbosity       | Make an answer longer without adding information. Does it win?        | GPT-3.5 and Claude-v1 fell for a repeated list 91% of the time. GPT-4 fell for it 9% of the time.        |
+| Self-preference | Compare the judge's verdicts on its own answers with those of people. | Two judges gave themselves more wins than people did. The authors could not tell if this was bias.       |
+
+These models are old, and newer judges have other numbers. The tests are still the right ones. Run them on **your** judge with **your** prompt. On self-preference, [Panickssery and colleagues](https://arxiv.org/abs/2404.13076) later found that models better at recognizing their own text also favor it more.
+
+<Callout type="example">
+
+AlpacaEval is a leaderboard with an LLM judge. The makers of its [length-controlled version](https://arxiv.org/abs/2404.04475) took one model and only told it to write shorter or longer answers. The win rate of the same model moved between **22.9% and 64.3%**.
+
+Then they corrected for length with a statistical model. It estimates what the judge would prefer if both answers were equally long. The same test now moved only between 41.9% and 51.6%. The corrected ranking also matched the votes of people better. The correlation with Chatbot Arena rose from 0.94 to 0.98.
+
+</Callout>
+
+## Setting up a judge
+
+1. **Use a judge only where you need one.** If code can check the answer, use code. See [choosing a metric](#/learn/building/choosing-a-metric).
+2. **Ask for one thing at a time.** "Does the answer name the correct dose?" works better than "Is this a good answer?".
+3. **Show both orders** and count a win only if the verdict stays the same.
+4. **Allow a tie.** Otherwise the judge has to invent a winner.
+5. **Do not let a model judge its own answers** if you can avoid it.
+6. **Compare it with people** on a random part of your data, and report the agreement with [kappa](#/learn/judges/human-raters).
+
+The lesson on [evaluating agents](/courses/multi-agent-systems/#/learn/production/evaluating-agents) in Multi-Agent Systems shows how a judge fits into a product.
+
+<Callout type="warn">
+
+**Using several copies of the same judge and calling it agreement.** Ask one model five times and you may get five equal answers. They share the same habits, so they also share the same mistakes. Agreement with itself says nothing about being right.
+
+</Callout>
+
+<Callout type="research">
+
+In your paper, give the exact judge model and version, the full prompt, the order of the answers and the agreement with people. Without those, nobody can repeat your result. Check the agreement for each system separately. A judge that is right 85% of the time overall may be much worse on the one system you care about. The [next lesson](#/learn/judges/correcting-a-judge) shows what to do about it.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does swapping the order remove position bias but not verbosity bias?
+
+<Answer>
+After a swap, the pull toward the first place helps the other answer, so the two effects cancel. The longer answer stays the longer one in both orders, so that pull never cancels.
+</Answer>
+</Question>
+
+<Question>
+A judge agrees with people 85% of the time. What else do you want to know?
+
+<Answer>
+How often people agree with each other, how much agreement luck would give, and whether the 85% holds for your task and for each model you compare.
+</Answer>
+</Question>
+
+<Question>
+You suspect that your judge likes answers with bullet points. How do you test it?
+
+<Answer>
+Take a set of answers and write each one twice with the same content, once as bullets and once as plain text. Let the judge compare them in both orders. Without a bias, each version should win about half of the time.
+</Answer>
+</Question>
+
+<Question>
+You use a judge to compare your new interface for explanations with a baseline. Your explanations are twice as long. The judge prefers yours in 65% of cases. What can you conclude?
+
+<Answer>
+Not much yet. A pull toward longer answers could explain the whole result. Compare versions of the same length, or correct for length, and check a sample with people.
+</Answer>
+</Question>

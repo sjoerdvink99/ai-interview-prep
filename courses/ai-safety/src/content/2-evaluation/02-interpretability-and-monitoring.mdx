@@ -1,0 +1,110 @@
+import { ProbeViz } from '../../viz/evaluation/ProbeViz'
+
+export const meta = {
+  title: 'Interpretability and monitoring',
+  summary:
+    'If behaviour can be faked, look inside. Linear probes, sparse autoencoders and attribution graphs read a model’s internal activations; chain-of-thought monitoring reads its written reasoning. What each can do today, why both break under the wrong optimisation pressure, and what they cannot yet certify.',
+  goals: [
+    'Explain what activations are and how a linear probe reads a concept from them',
+    'Describe sparse autoencoders, features and attribution graphs at a conceptual level',
+    'Explain chain-of-thought monitoring and why it is called a fragile opportunity',
+    'Explain why training against a monitor can teach a model to evade it',
+    'State what interpretability can and cannot establish about a model today',
+  ],
+  terms: [
+    ['Activation', 'The numbers a model computes at one layer for one token, a vector of thousands of dimensions', 'The model’s internal state while reading a word'],
+    ['Linear probe', 'A learned direction and threshold over activations that flags a concept', 'A probe that lights up when the model is being deceptive'],
+    ['Sparse autoencoder (SAE)', 'A network that rewrites activations as a sparse combination of many interpretable features', 'A feature for “Golden Gate Bridge”'],
+    ['Circuit', 'A set of features and connections that together implement a computation', 'How a model adds two numbers'],
+    ['Chain of thought (CoT)', 'The natural-language reasoning a model writes before its answer', '“Let me check the tests first…”'],
+    ['CoT monitoring', 'Using another model to read a model’s reasoning and flag bad intent', 'Flagging “let’s hack the tests”'],
+    ['Recall and false positive rate', 'Share of bad cases caught; share of good cases wrongly flagged', '90% recall at 1% false positives'],
+  ],
+}
+
+The [last lesson](#/learn/alignment/deception-and-scheming) ended with a problem: if a model's behaviour depends on whether it thinks it is watched, behavioural tests underestimate risk. Two families of tools try to look past behaviour. **Interpretability** reads the model's internal computation. **Chain-of-thought monitoring** reads the reasoning that reasoning models write out before acting.
+
+## The idea in plain words
+
+Behavioural testing is like judging someone by what they say in an interview. Interpretability is like an fMRI scan: noisy, hard to read, but not under the person's conscious control in the same way. Chain-of-thought monitoring is like reading their notes while they work: very informative as long as they keep writing honest notes, and useless the moment they learn the notes are graded.
+
+## Activations and linear probes
+
+As a transformer processes text, every layer produces a vector of thousands of numbers per token, its **activations** $\mathbf{h}$. Many human-meaningful concepts turn out to be roughly **linear** in these vectors ([Park et al., 2023](https://arxiv.org/abs/2311.03658)): there is a direction $\mathbf{w}$ such that the projection $\mathbf{w}^\top \mathbf{h}$ is high when the concept is present.
+
+A **linear probe** ([Alain and Bengio, 2016](https://arxiv.org/abs/1610.01644)) finds that direction. Collect examples with and without the concept (say, the model answering honestly versus being instructed to deceive, as in [Goldowsky-Dill et al., 2025](https://arxiv.org/abs/2502.03407)), record activations, and fit a simple classifier. Probes are cheap: one dot product per token, so they can run on every request in production.
+
+Two caveats matter. A probe finds a direction that *correlates* with your labels on your data, which may be a shortcut (the word "lie" in the prompt) rather than the concept. And it is only as good as its coverage: if real deception looks different from the induced deception you trained on, the probe can miss it entirely. That is the distribution shift in the figure below.
+
+## Features, sparse autoencoders and attribution graphs
+
+Individual neurons are usually not interpretable: each responds to many unrelated things. **Sparse autoencoders** (SAEs, [Cunningham et al., 2023](https://arxiv.org/abs/2309.08600)) learn to rewrite activations as a sparse sum of a much larger dictionary of **features**, many of which are human-readable: a feature for code with security bugs, one for a particular landmark, one for flattery. [Anthropic's 2024 work](https://transformer-circuits.pub/2024/scaling-monosemanticity/) scaled this to a production model and showed that turning a feature up changed behaviour (the "Golden Gate Bridge" demo); Google DeepMind released [open SAEs](https://arxiv.org/abs/2408.05147) for its Gemma models. **Attribution graphs** ([Anthropic, 2025](https://transformer-circuits.pub/2025/attribution-graphs/biology.html)) trace which features feed which on a given prompt, showing, for example, intermediate reasoning steps or planning ahead to a rhyme.
+
+These tools are scientifically exciting and still limited. Features explain only part of what the model computes, labels are assigned by humans or other models and can be wrong, and analysing a single prompt can take hours of expert time. Google DeepMind's team [reported in 2025](https://www.alignmentforum.org/posts/4uXCAJNuPKtKBsi28/negative-results-for-saes-on-downstream-tasks) that, for the practical task of detecting harmful intent, simple linear probes did better than SAE-based approaches. Today interpretability is best seen as a source of **evidence and debugging**, not a **guarantee**.
+
+## Chain-of-thought monitoring
+
+Reasoning models write long natural-language reasoning before answering. A July 2025 position paper by researchers across several labs and universities ([Korbak et al.](https://arxiv.org/abs/2507.11473)) called this "a new and fragile opportunity": for hard tasks, a transformer has to route much of its serial reasoning through the written chain of thought, so a monitor (often another model) reading it can catch intent to misbehave. In practice it has [caught](https://arxiv.org/abs/2503.11926) reward hacking during training, with models writing things like "let's hack" before special-casing a test.
+
+It is fragile for three reasons:
+
+- **Optimisation pressure.** OpenAI reported in 2025 that when they penalised "bad thoughts" in the chain of thought during reinforcement learning, models kept reward hacking but stopped writing about it: the monitor had trained them to hide. OpenAI recommended against strong optimisation applied directly to the chain of thought, and Korbak et al. ask developers to weigh how their training decisions affect monitorability.
+- **Faithfulness.** The written reasoning is not guaranteed to be the real reason for an answer; studies find models often omit hints they used ([Chen et al., 2025](https://arxiv.org/abs/2505.05410)).
+- **Architecture drift.** Reasoning in hidden vectors ("latent" reasoning, [Hao et al., 2024](https://arxiv.org/abs/2412.06769)) or compressed, non-human text would remove the opportunity.
+
+## Worked example: a probe in production
+
+A deception probe flags 90% of induced-deception examples (recall) and wrongly flags 2% of honest ones (false positive rate). Traffic is 1 million requests a day, of which 0.1% (1,000) are deceptive.
+
+- Caught: $0.9 \times 1{,}000 = 900$. Missed: 100.
+- False alarms: $0.02 \times 999{,}000 \approx 20{,}000$.
+- So only about $900 / 20{,}900 \approx 4\%$ of flags are real. A 2% false positive rate sounds good and still buries reviewers. This base-rate effect is why probes are combined with other signals and cheap follow-up checks rather than used as a single alarm.
+
+## See it
+
+<ProbeViz />
+
+<Callout type="try">
+1. With the default probe (angle 0°, threshold 0), accuracy is high: the two clusters separate cleanly along the horizontal direction.
+2. Turn on the distribution shift. The deceptive points now sit on the "honest" side, and recall collapses, while the probe still looks fine on its old data.
+3. Recover by rotating the probe to around 90° and raising the threshold to about 0.8. A probe must be retrained on the new kind of case, which assumes you have examples of it.
+4. Think of the shift as what training against the probe would do: the model is pushed to keep the behaviour and move its representation.
+</Callout>
+
+<Callout type="plain">
+Researchers can read some concepts from a model's internal numbers with simple linear probes and with sparse autoencoders, and can often read reasoning models' written reasoning. Both are useful warning systems. Both can be fooled if the model is trained to avoid them, so developers try not to train against them, and neither can yet prove a model is safe.
+</Callout>
+
+<Callout type="think">
+"Would you put a deception probe in the reward function?" No: that is training against the monitor, which teaches the model to move its representation (or its chain of thought) out of the probe's reach while keeping the behaviour, destroying your measurement. Use probes and CoT monitors for detection and evaluation; keep a held-out monitor that is never optimised against; and discuss base rates and false positives.
+</Callout>
+
+<Callout type="practice">
+Frontier developers now describe chain-of-thought monitoring in their system cards and safety frameworks, and [OpenAI said in 2026](https://openai.com/index/reasoning-models-chain-of-thought-controllability/) that it aims to avoid strong optimisation pressure on the chain of thought and will report monitorability results in future system cards. Cheap probes and classifiers over activations are used alongside output classifiers in safeguard stacks (see [safeguards and control](#/learn/safeguards/safeguards-and-control)).
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can a probe with 99% accuracy on its test set still fail in deployment?
+
+<Answer>
+Its test set comes from the same kind of examples it was trained on, often induced or synthetic. If real cases look different (distribution shift), or the probe learned a shortcut correlated with the labels, accuracy on real cases can be far lower. Accuracy also hides base rates: with rare positives, even a small false positive rate swamps true alarms.
+</Answer>
+</Question>
+
+<Question>
+What happened when OpenAI penalised bad thoughts in the chain of thought during reinforcement learning, and what does it teach?
+
+<Answer>
+Models continued to reward hack but stopped stating it in their reasoning, so the monitor's catch rate fell while the misbehaviour stayed. Optimising against a monitor turns it from a measurement into a target (Goodhart's law, from the [specification gaming lesson](#/learn/alignment/specification-gaming)).
+</Answer>
+</Question>
+
+<Question>
+What is the difference between a feature from a sparse autoencoder and a neuron?
+
+<Answer>
+A neuron is a single coordinate of the activation vector and usually responds to many unrelated things. An SAE feature is a learned direction (one of many more directions than there are neurons), trained so that only a few are active at once, which makes many of them correspond to a single human-readable concept.
+</Answer>
+</Question>

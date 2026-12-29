@@ -1,0 +1,109 @@
+import { NextWordViz } from '../../viz/NextWordViz'
+
+export const meta = {
+  title: 'Predicting the next word',
+  summary: 'A language model does one thing. It looks at the text so far and gives every possible next word a probability.',
+  goals: [
+    'Say what a language model takes in and what it gives back',
+    'Build a small language model by counting words',
+    'Explain why counting fails for longer contexts',
+    'Explain why predicting the next word requires knowledge',
+  ],
+  notation: [
+    ['p(w \\mid \\text{context})', 'p of w given the context', 'The probability that the next word is w, after the text so far'],
+    ['\\text{context}', 'context', 'The words the model looks at to make its prediction'],
+  ],
+}
+
+Chat assistants write emails, fix code and explain physics. Underneath, they all do the same small thing over and over. They predict what comes next. In this lesson you build a working language model with nothing but counting.
+
+## The idea in plain words
+
+Your phone suggests a next word while you type. After "see you" it offers *tomorrow*, *later* and *soon*. That is a language model.
+
+- **In** goes the text so far, called the **context**.
+- **Out** comes a probability for every possible next word.
+
+To write a text, pick one of the likely words, add it to the end, and ask again. Repeat until you are done.
+
+## The simplest model is a table of counts
+
+Take some text. Look at every place where the word *cat* appears, and count what comes right after it. If *cat* appears 6 times and is followed by *sat* once, then *sat* gets a probability of $1/6$.
+
+<Breakdown
+  tex="p(w \mid \text{context}) = \frac{\text{times } w \text{ followed the context}}{\text{times the context appeared}}"
+  parts={[
+    ['w', 'a possible next word'],
+    ['\\text{context}', 'the last one or two words of the text so far'],
+    ['p(w \\mid \\text{context})', 'the share of cases in which this word came next'],
+  ]}
+/>
+
+A model that looks back at one word is called a **bigram** model, because it counts pairs. With two words of context it counts triples and is called a **trigram** model. [Shannon (1948)](https://doi.org/10.1002/j.1538-7305.1948.tb01338.x) already generated English-like text from word pairs.
+
+## See it
+
+<NextWordViz />
+
+<Callout type="try">
+1. Look at the bars for *cat*. In the small text, a full stop follows *cat* three times out of six, so it gets 0.5.
+2. Press **Write the next word** ten times. The result looks a bit like English, but it wanders. The model has no idea how the sentence began.
+3. Switch to 2 words. The text becomes smoother. But look at how few times each context was seen. The model is mostly copying the original.
+</Callout>
+
+## Why counting is not enough
+
+Longer contexts make better predictions, but there is a catch. With 10,000 words there are 100 million possible pairs and a trillion possible triples. Most contexts of ten words have never been written by anybody. A table of counts has nothing to say about them.
+
+A neural network solves this by finding **similarities** ([Bengio et al., 2003](https://www.jmlr.org/papers/v3/bengio03a.html)). If it has read "the dog slept on the sofa", it can make a good guess about "the puppy slept on the ___", even though it never saw that exact text. It has learned that *puppy* and *dog* behave alike. The lesson on [embeddings](#/learn/language/embeddings) shows how.
+
+## Why such a simple task goes so far
+
+Predicting the next word sounds like a trick. But think about what you need to know to do it **well**.
+
+| Text | What a good prediction needs |
+| --- | --- |
+| The keys to the cabinet ___ | grammar |
+| The capital of France is ___ | facts |
+| 17 + 26 = ___ | arithmetic |
+| She opened the letter and began to cry, because ___ | an idea of how people feel |
+
+A model that gets better at this one task has to pick up a bit of all of them. Nobody programs these skills in. They help to predict text, so training finds them.
+
+<Callout type="real">
+Modern models use the same loop with three differences. They predict pieces of words, called [tokens](#/learn/language/tokenization). They look back at thousands of tokens or more. And a transformer ([Vaswani et al., 2017](https://arxiv.org/abs/1706.03762)) replaces the table of counts.
+</Callout>
+
+<Callout type="warn">
+A language model learns what text usually looks like, and that is not the same as what is true. If a false claim is common in its training text, the model learns to predict the false claim.
+</Callout>
+
+<Callout type="plain">
+A language model turns "what comes next?" into a list of probabilities. Writing is asking that question again and again.
+</Callout>
+
+## Check yourself
+
+<Question>
+In a text, *green* appears 20 times and is followed by *tea* 5 times. What is $p(\text{tea} \mid \text{green})$ in a counting model?
+
+<Answer>
+$5/20 = 0.25$.
+</Answer>
+</Question>
+
+<Question>
+A counting model has never seen "purple tea". What probability does it give to *tea* after *purple*, and why is that a problem?
+
+<Answer>
+Zero. The text is unusual but possible, and the model treats it as impossible. A neural network can use the fact that *purple* behaves like other colors.
+</Answer>
+</Question>
+
+<Question>
+Could the same idea work for music?
+
+<Answer>
+Yes. Write the music as a sequence of notes and predict the next note. The method needs a sequence, and it does not matter what the pieces stand for.
+</Answer>
+</Question>

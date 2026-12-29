@@ -1,0 +1,128 @@
+import { VerifierViz } from '../../viz/agents/VerifierViz'
+
+export const meta = {
+  title: 'Planning, reflection and verification',
+  summary: 'Agents get better results by planning before acting, checking their own work, and trying again. How much better depends almost entirely on how good the check is.',
+  goals: [
+    'Compare reactive, plan-then-execute and re-planning agents',
+    'Explain why self-critique without outside feedback helps less than it seems',
+    'Compute pass@N and the success rate of retry-until-accepted with an imperfect verifier',
+    'Explain the ceiling a verifier’s false-accept rate puts on test-time compute',
+    'Name cheap, reliable verifiers for common agent tasks',
+  ],
+  notation: [
+    ['p', 'p', 'Probability that a single attempt is correct'],
+    ['N', 'N', 'Attempt budget, how many tries the agent may make'],
+    ['\\text{pass@}N = 1-(1-p)^N', 'pass at N', 'Probability that at least one of N independent attempts is correct'],
+    ['a', 'a', 'True-accept rate, the verifier accepts a correct attempt'],
+    ['f', 'f', 'False-accept rate, the verifier accepts a wrong attempt'],
+    ['\\frac{pa}{pa + (1-p)f}', 'p a over p a plus one minus p f', 'The success ceiling of retry-until-accepted as N grows'],
+  ],
+}
+
+A model that writes its first idea straight into action is fast and often wrong. Agents improve on this in three ways. They **plan** before acting, they **check** what they produced, and they **try again** when the check fails. Spending extra model calls at run time like this is called *test-time compute* ([Snell et al., 2024](https://arxiv.org/abs/2408.03314)).
+
+## Planning
+
+**Reactive** agents decide one step at a time, as in the [agent loop](#/learn/agents/the-agent-loop). Simple and flexible, but on long tasks they lose the thread.
+
+**Plan-then-execute** agents first write a plan (often a numbered to-do list), then work through it. [Plan-and-Solve](https://arxiv.org/abs/2305.04091) (2023) showed the idea in a single prompt. The plan keeps a long task on track, gives a human something to approve, and lets independent steps run in parallel.
+
+**Re-planning** combines the two. Execute a step, compare the result with the plan, and revise the plan when reality disagrees. A plan written before reading the codebase is a guess, and an agent that never revises it will execute the guess faithfully.
+
+Writing the plan to a file (a to-do list the agent ticks off) also helps [context engineering](#/learn/agents/context-engineering). It survives compaction, and the agent can always re-read where it is.
+
+## Reflection: checking your own work
+
+The simplest check is to ask the model to critique its answer and revise it, as in [Self-Refine](https://arxiv.org/abs/2303.17651). This helps on some things, such as style, missed requirements, obvious slips. But a model asked to find its own reasoning error [often cannot](https://arxiv.org/abs/2310.01798). It produced the error with the same knowledge it now uses to check it, and it tends either to approve its answer or to "fix" things that were right.
+
+Reflection works much better with an **outside signal**, a failing test, a compiler error, a type checker, a schema validation, a search result that contradicts the claim. Then the model is not judging itself; it is reading evidence. [Reflexion](https://arxiv.org/abs/2303.11366) feeds such signals back as written notes for the next attempt.
+
+| task | cheap verifier |
+| --- | --- |
+| code change | run the tests, type checker, linter |
+| SQL query | run it on a sample, check row counts and types |
+| structured extraction | schema validation, totals that must add up |
+| math | substitute the answer back, or compute it in code |
+| factual claim | find the source passage and check it says that |
+| open-ended writing | an LLM judge with a rubric (weakest of these) |
+
+## Retry until accepted
+
+Suppose one attempt is correct with probability $p$. If you could recognise a correct attempt perfectly, trying $N$ times would succeed with probability
+
+$$
+\text{pass@}N = 1 - (1-p)^N
+$$
+
+With $p = 0.3$ and $N = 5$ that is $1 - 0.7^5 \approx 0.83$, up from 0.3. [Brown et al. (2024)](https://arxiv.org/abs/2407.21787) measured how this grows with many more samples.
+
+Real verifiers make mistakes. Let a correct attempt be accepted with probability $a$, and a wrong one with probability $f$. The loop samples, checks, and stops at the first accepted attempt. Each attempt is accepted-and-correct with probability $pa$ and accepted at all with probability $pa + (1-p)f$. As $N$ grows the success rate approaches
+
+<Breakdown
+  tex="\lim_{N\to\infty} P(\text{success}) = \frac{pa}{pa + (1-p)f}"
+  parts={[
+    ['pa', 'chance an attempt is right and accepted'],
+    ['(1-p)f', 'chance an attempt is wrong and accepted anyway'],
+    ['\\frac{\\cdot}{\\cdot}', 'of all accepted attempts, the share that is right'],
+  ]}
+/>
+
+That is a **ceiling**. Once the loop accepts something, it stops, so a verifier that is fooled 10% of the time puts a hard cap on what any number of retries can buy.
+
+## See it
+
+<VerifierViz />
+
+<Callout type="try">
+1. At the defaults ($p = 0.3$, $a = 0.9$, $f = 0.1$, $N = 5$) the loop succeeds 69% of the time, against 83% for a perfect verifier and 30% for one attempt.
+2. Raise $N$ to 20. The perfect curve approaches 1; the real one flattens at its ceiling of 0.79.
+3. Set false accepts to 0. The ceiling disappears. A verifier that never lets a wrong answer through can only cost you extra attempts, not wrong results.
+4. Set $p = 0.1$ and false accepts to 0.2. Now most accepted answers are wrong. The ceiling is 0.33. Retrying still beats a single attempt, but two out of three accepted answers are wrong, and each of them carries a stamp of approval.
+</Callout>
+
+<Callout type="plain">
+Planning keeps a long task on track. Checking and retrying multiplies your chance of success, but only up to the quality of the check. Spend effort on the verifier before you spend it on more attempts.
+</Callout>
+
+<Callout type="interview">
+"How would you make this agent more accurate without a better model?" Talk about test-time compute. Plan first, generate several candidates, and pick with a verifier. Then make the key point. Improvement is bounded by the verifier's false-accept rate, so the first job is finding a cheap, trustworthy check (tests, execution, schema, sources), and an LLM judge is the fallback, not the default.
+</Callout>
+
+<Callout type="prod">
+Reasoning models build some of this into the model itself. They spend thinking tokens planning and checking before answering. The harness-level loop still matters, because the harness can run real tests and tools the model cannot see. Coding agents that run the test suite after each change are the clearest example.
+</Callout>
+
+## Check yourself
+
+<Question>
+One attempt passes the tests 40% of the time, and the tests are a perfect check. How many attempts do you need to reach 95% success?
+
+<Answer>
+Solve $1 - 0.6^N \ge 0.95$: $0.6^N \le 0.05$, $N \ge \ln 0.05 / \ln 0.6 \approx 5.9$. So 6 attempts: $1 - 0.6^6 \approx 0.953$.
+</Answer>
+</Question>
+
+<Question>
+An LLM judge accepts 95% of correct answers and 30% of wrong ones. Single attempts are right 50% of the time. What is the best success rate retrying can ever reach?
+
+<Answer>
+$\frac{0.5 \times 0.95}{0.5 \times 0.95 + 0.5 \times 0.3} = \frac{0.475}{0.625} = 0.76$. Retrying cannot push past 76%, however many attempts you allow.
+</Answer>
+</Question>
+
+<Question>
+Why does asking a model "check your answer for mistakes" often fail to improve it, while "here is the failing test output, fix it" usually works?
+
+<Answer>
+The first asks the model to find an error using the same knowledge that produced it, with no new information, so it tends to approve its answer or change correct parts. The second adds evidence from outside the model, a concrete failure it can reason about.
+</Answer>
+</Question>
+
+<Question>
+With $p = 0.3$, $a = 0.9$, $f = 0.1$, what is the chance a single attempt is accepted, and roughly how many attempts does the loop make on average with an unlimited budget?
+
+<Answer>
+Accepted: $0.3 \times 0.9 + 0.7 \times 0.1 = 0.34$. The number of attempts until the first acceptance is geometric, with mean $1/0.34 \approx 2.9$.
+</Answer>
+</Question>

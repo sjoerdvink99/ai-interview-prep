@@ -1,0 +1,148 @@
+import { PhasesViz } from '../../viz/basics/PhasesViz'
+import { PipeViz } from '../../viz/basics/PipeViz'
+import { WireLossViz } from '../../viz/basics/WireLossViz'
+
+export const meta = {
+  title: 'Electricity from scratch',
+  summary: 'Volts push, amps flow, and watts are the two multiplied. With those three words you can follow power from the grid to a chip.',
+  goals: [
+    'Explain volts, amps and watts with the water comparison',
+    'Work out the current when you know the power and the voltage',
+    'Explain why power travels at high voltage',
+    'Tell alternating current from direct current and say why big buildings use three phases',
+  ],
+  terms: [
+    ['Voltage', 'How hard electricity is pushed. Measured in volts (V).', 'A European wall socket gives 230 V'],
+    ['Current', 'How much electricity flows. Measured in amperes, or amps (A).', 'A kettle draws about 9 A'],
+    ['Power', 'How fast energy is used. Voltage times current. Measured in watts (W).', 'A kettle uses about 2,000 W'],
+    ['Resistance', 'How hard it is for current to get through a wire. Measured in ohms (Ω).', 'A thin wire has more resistance than a thick one'],
+    ['Direct current (DC)', 'Electricity that always flows the same way.', 'A battery, or the inside of a computer'],
+    ['Alternating current (AC)', 'Electricity that changes direction many times a second.', 'The power grid'],
+    ['Three-phase power', 'Three AC waves on three wires, each a third of a turn behind the last.', 'The supply of a factory or a data center'],
+  ],
+  notation: [
+    ['P = V \\times I', 'P equals V times I', 'Power is voltage times current'],
+    ['P_{\\text{loss}} = I^2 R', 'P loss equals I squared R', 'Heat made in a wire with resistance R'],
+  ],
+}
+
+A power line outside a data center can carry more than 100,000 volts. The chip inside needs less than one. Most of what happens in between comes down to three words you have seen on every charger.
+
+## The idea in plain words
+
+Think of water in a tank with a pipe at the bottom.
+
+The height of the water decides how hard it pushes. In electricity that push is the **voltage**, measured in **volts** (V). The amount of water coming out of the pipe is the **current**, measured in **amperes** or **amps** (A).
+
+How much work the water can do depends on both. A thin jet at high pressure can turn a wheel. So can a wide, slow stream. That is **power**, measured in **watts** (W).
+
+<PipeViz />
+
+<Callout type="try">
+
+1. Keep the current at 9 A and raise the voltage. The stream gets no wider, but the power goes up.
+2. Set 230 V and 9 A. That is one kettle, about 2 kW.
+3. Now find the same 2 kW at 100 V. You need about 20 A. Less push needs more flow.
+
+</Callout>
+
+## One formula
+
+Power is the push times the flow:
+
+$$
+P = V \times I
+$$
+
+$P$ is power in watts, $V$ is voltage in volts and $I$ is current in amps. Turn it around and you get the current a machine needs, $I = P / V$.
+
+<Callout type="example">
+
+A kettle uses 2,000 W.
+
+- In Europe the socket gives 230 V. The kettle draws 2,000 / 230 ≈ **8.7 A**.
+- A rack of AI servers uses about 120,000 W, as much as 60 kettles. At the same 230 V it would draw 120,000 / 230 ≈ **520 A**.
+
+A normal wall socket in Europe is limited to 16 A. This is why a rack like that cannot simply be plugged in.
+
+</Callout>
+
+## Why power travels at high voltage
+
+Wires are not perfect. They resist the current a little, and that makes them warm. The heat is wasted power.
+
+The waste depends on the current, and it grows fast. Twice the current gives **four times** the heat. This is written as $P_{\text{loss}} = I^2 R$, where $R$ is the **resistance** of the wire.
+
+That gives you a trick. If you raise the voltage, you need less current for the same power. Less current means far less waste.
+
+<WireLossViz />
+
+<Callout type="try">
+
+1. Set the power to 120 kW and the voltage to 54 V. The cable turns about 49 kW into heat. No real building would accept that.
+2. Switch to 800 V. The loss drops to about 0.2 kW through the same cable.
+3. Stay at 800 V and halve the power. The loss falls to a quarter.
+
+</Callout>
+
+So the rule for every data center is simple. Keep the voltage high for as long as possible, and lower it at the last moment.
+
+## AC, DC and three phases
+
+There are two kinds of electricity. **Direct current** (DC) always flows the same way. **Alternating current** (AC) switches direction many times a second. The grid uses AC because its voltage is easy to change with a transformer, a machine you will meet in [the power module](#/learn/power/transformers-and-switchgear). Chips need DC. Somewhere along the way, a data center must turn one into the other.
+
+Large buildings get AC on three wires at once. Click through to see why.
+
+<PhasesViz />
+
+<Callout type="warn">
+
+**Mixing up power and energy.** Watts tell you how fast energy is used. Watt-hours tell you how much was used. A 2 kW kettle that runs for half an hour uses 1 kWh. A headline that says a site "uses 100 megawatts per year" has mixed up the two.
+
+</Callout>
+
+<Callout type="field">
+
+NVIDIA plans to feed future AI racks with 800 V DC instead of 54 V. [Its engineers write](https://developer.nvidia.com/blog/nvidia-800-v-hvdc-architecture-will-power-the-next-generation-of-ai-factories/) that a rack of one megawatt at 54 V would need up to 200 kg of copper just to carry the current. The reason is the one you just saw. Less current needs less copper.
+
+</Callout>
+
+<Callout type="plain">
+
+Voltage pushes, current flows, and power is the two multiplied. High voltage needs less current, so less is lost as heat. The grid delivers AC in three phases, and chips run on low-voltage DC.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A server uses 1,000 W at 230 V. How much current does it draw?
+
+<Answer>
+About 4.3 A. Current is power divided by voltage, and 1,000 / 230 ≈ 4.3.
+</Answer>
+</Question>
+
+<Question>
+You double the voltage and keep the power the same. What happens to the heat lost in the wire?
+
+<Answer>
+It falls to a quarter. Twice the voltage needs half the current, and the loss depends on the current squared.
+</Answer>
+</Question>
+
+<Question>
+Why does the grid use AC when chips need DC?
+
+<Answer>
+The voltage of AC is easy to raise and lower with a transformer. The grid needs high voltage to travel far and lower voltage to be used.
+</Answer>
+</Question>
+
+<Question>
+What goes wrong if a large building uses only one phase?
+
+<Answer>
+The power pulses and drops to zero many times a second. With three phases one wire always covers for another, so the total stays steady.
+</Answer>
+</Question>

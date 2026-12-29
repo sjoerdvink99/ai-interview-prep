@@ -1,0 +1,142 @@
+import { MatrixViz } from '../../viz/MatrixViz'
+
+export const meta = {
+  title: 'Span, basis and rank',
+  summary: 'Which vectors can you reach by mixing a few directions? The answer explains bases, dimension and why some matrices lose information.',
+  goals: [
+    'Define a linear combination and the span of a set of vectors',
+    'Tell linearly independent vectors from dependent ones',
+    'Explain what a basis is and why a space has a dimension',
+    'Read the rank of a matrix as the dimension of its possible outputs',
+  ],
+  notation: [
+    ['c_1\\mathbf{v}_1 + \\dots + c_k\\mathbf{v}_k', 'a linear combination of v one to v k', 'Scale each vector by a number and add them up'],
+    ['\\operatorname{span}(\\mathbf{v}_1, \\dots, \\mathbf{v}_k)', 'the span of v one to v k', 'Every vector you can reach with linear combinations'],
+    ['\\{\\mathbf{v}_1, \\dots, \\mathbf{v}_k\\}', 'the set v one to v k', 'Curly braces list the members of a set'],
+    ['\\dim V', 'the dimension of V', 'The number of vectors in any basis of V'],
+    ['\\operatorname{rank} A', 'the rank of A', 'The dimension of the span of the columns of A'],
+    ['\\ker A,\\ \\operatorname{null}(A)', 'the kernel, or null space, of A', 'All x with Ax = 0: the directions A destroys'],
+  ],
+}
+
+A weight matrix in a network can only produce certain outputs. Some directions it can write, others it can never reach. Some input directions it reads, others it throws away completely. This lesson gives you the words for "which directions are reachable" and "how many".
+
+## Linear combinations: mixing directions
+
+A **linear combination** scales each vector by a number and adds the results:
+
+<Breakdown
+  tex="c_1\mathbf{v}_1 + c_2\mathbf{v}_2 + \dots + c_k\mathbf{v}_k"
+  parts={[
+    ['\\mathbf{v}_1, \\dots, \\mathbf{v}_k', 'the directions you are allowed to use'],
+    ['c_1, \\dots, c_k', 'how far to go along each one (any numbers, negative allowed)'],
+  ]}
+/>
+
+For example, $2\,(1, 0) + 3\,(0, 1) = (2, 3)$.
+
+## Span: everywhere you can reach
+
+The **span** of some vectors is the set of every point you can reach with linear combinations of them, using any numbers you like.
+
+<Callout type="plain">
+Imagine you may only walk along certain directions, as far as you like, forwards or backwards. The span is every place you can get to.
+</Callout>
+
+- One nonzero vector in the plane: you can only slide back and forth on a **line** through the origin.
+- Two vectors pointing in different directions: you can reach the whole **plane**.
+- Two vectors on the same line: still only that **line**. The second one adds nothing new.
+
+## Linear independence: no passengers
+
+Vectors are **linearly independent** if each one adds a genuinely new direction, so none can be built from the others. If one *can* be built from the others, the set is **dependent**, and that vector is a passenger: removing it does not shrink the span.
+
+Worked example: are $(1, 2)$ and $(-2, -4)$ independent?
+
+1. Look for a number $c$ with $(-2, -4) = c\,(1, 2)$.
+2. $c = -2$ works for both components: $-2 \cdot 1 = -2$ and $-2 \cdot 2 = -4$.
+3. So the second vector is a stretched, flipped copy of the first. They are **dependent**, and their span is only a line.
+
+The formal test you will see in books: the only way to get $c_1\mathbf{v}_1 + \dots + c_k\mathbf{v}_k = \mathbf{0}$ is to set every $c_i = 0$. In the example, $2\,(1, 2) + 1\,(-2, -4) = \mathbf{0}$ with nonzero numbers, which is how dependence shows up.
+
+## Basis and dimension
+
+A **basis** is a set of independent vectors whose span is the whole space: exactly enough directions to reach everywhere, with no passengers. The standard basis of the plane is $\{\hat{\imath},\hat{\jmath}\}$, but any two non-parallel vectors work too.
+
+Every basis of the same space has the same number of vectors. That number is the space's **dimension**: 2 for the plane, 3 for ordinary space, $n$ for $\mathbb{R}^n$.
+
+<Callout>
+A basis is a coordinate system. Changing the basis changes the numbers you write down, not the vector itself.
+</Callout>
+
+## Rank: how much survives a matrix
+
+The output $A\mathbf{x}$ is always a [mix of the columns of $A$](#/learn/linear-algebra/matrices-as-maps). So the set of all possible outputs is the span of the columns, called the **column space**. Its dimension is the **rank**:
+
+<Breakdown
+  tex="\operatorname{rank} A = \dim \operatorname{span}(\text{columns of } A)"
+  parts={[
+    ['\\operatorname{span}(\\text{columns of } A)', 'every output A can possibly produce'],
+    ['\\dim', 'how many independent directions that set has'],
+  ]}
+/>
+
+In the figure below, the matrix has columns $(1, 0.5)$ and $(2, 1)$. The second is twice the first, so they are dependent.
+
+<MatrixViz show="rank" />
+
+<Callout type="try">
+1. Look at the blue and orange arrows: they lie on the same aqua line. The entire plane has been squashed onto that line, so the rank is $1$.
+2. Nudge any slider a little. The arrows stop lining up, the grid unfolds, and the rank jumps back to $2$.
+3. Slide $t$ from $0$ to $1$ and watch the plane flatten.
+</Callout>
+
+## The null space: what gets destroyed
+
+When the plane collapses onto a line, a whole line of inputs gets crushed onto the single point $\mathbf{0}$. That set of destroyed directions is the **null space** (also called the **kernel**):
+
+$$
+\ker A = \{\mathbf{x} : A\mathbf{x} = \mathbf{0}\}
+$$
+
+The **rank–nullity theorem** says nothing goes missing in the bookkeeping. Every input direction is either kept (counted by the rank) or destroyed (counted by the null space):
+
+$$
+\operatorname{rank} A + \dim\ker A = n \quad (\text{the number of columns})
+$$
+
+In the figure: $1$ kept $+\ 1$ destroyed $= 2$ columns.
+
+<Callout type="plain">
+Rank counts how many independent directions a matrix can still produce. Everything else it squashes flat, and squashed information cannot be recovered.
+</Callout>
+
+<Callout type="steer">
+Rank tells you how much information a matrix can pass on. A low-rank update like [LoRA](https://arxiv.org/abs/2106.09685) changes a weight matrix in only $r$ directions. A steering vector is the extreme case: a **rank-one** intervention, a single direction. And if your steering direction lies in the null space of the next layer's read matrix, that layer will never see it.
+</Callout>
+
+## Check yourself
+
+<Question>
+Are $(1, 0)$ and $(1, 1)$ linearly independent? What is their span?
+
+<Answer>
+Yes. No single number $c$ turns $(1, 0)$ into $(1, 1)$, because the second component would have to go from 0 to 1. Two independent vectors in the plane span the whole plane.
+</Answer>
+</Question>
+
+<Question>
+A $5\times 3$ matrix has rank 3. What is the dimension of its null space?
+
+<Answer>
+Rank–nullity: $3 + \dim\ker A = 3$ columns, so $\dim\ker A = 0$. Only $\mathbf{0}$ is sent to $\mathbf{0}$, and no input information is lost.
+</Answer>
+</Question>
+
+<Question>
+What is the largest possible rank of a $4096\times 16$ matrix?
+
+<Answer>
+16. The rank can never exceed the number of rows or the number of columns, whichever is smaller. With only 16 columns, at most 16 independent outputs are possible.
+</Answer>
+</Question>

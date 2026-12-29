@@ -1,0 +1,130 @@
+import { SetsViz } from '../../viz/SetsViz'
+
+export const meta = {
+  title: 'Sets and notation',
+  summary: 'The handful of set symbols that every definition in this course is written with: membership, subsets, union, intersection and set-builder notation.',
+  plain: 'A set is just a collection of things where order and repetition do not matter, like the set of people invited to a party. Almost everything in this course is a set: a language is a set of strings, a machine has a set of states, a grammar has a set of rules. Learn six or seven symbols here and most formal definitions become readable.',
+  goals: [
+    'Read and write ∈, ∉, ⊆, ∪, ∩, ∖ and the empty set ∅',
+    'Read set-builder notation such as { n ∈ U | n > 6 } out loud',
+    'Compute unions, intersections, differences and complements of small sets',
+    'Explain the difference between a set and a pair (tuple)',
+  ],
+  notation: [
+    ['\\{a, b, c\\}', 'the set containing a, b and c', 'A set written by listing its elements'],
+    ['x \\in A', 'x is in A', 'Membership: x is an element of A'],
+    ['x \\notin A', 'x is not in A', 'Non-membership'],
+    ['A \\subseteq B', 'A is a subset of B', 'Every element of A is also in B'],
+    ['A \\cup B', 'A union B', 'Everything in A or B (or both)'],
+    ['A \\cap B', 'A intersect B', 'Everything in both A and B'],
+    ['A \\setminus B', 'A minus B', 'Everything in A that is not in B'],
+    ['\\overline{A}', 'complement of A', 'Everything in the universe that is not in A'],
+    ['\\emptyset', 'the empty set', 'The set with no elements'],
+    ['|A|', 'size of A', 'The number of elements in A'],
+    ['\\{ x \\mid P(x) \\}', 'the set of x such that P of x', 'Set-builder notation'],
+    ['(a, b)', 'the pair a, b', 'An ordered pair: order matters'],
+    ['A \\times B', 'A cross B', 'All pairs (a, b) with a in A and b in B'],
+  ],
+  terms: [
+    ['Set', 'A collection of distinct things, where order and repetition do not matter.'],
+    ['Element', 'One of the things inside a set; also called a member.'],
+    ['Subset', 'A set all of whose elements also belong to another set.'],
+    ['Universe', 'The collection of all things under discussion, from which sets are drawn.'],
+    ['Union', 'The set of everything that is in at least one of two sets.'],
+    ['Intersection', 'The set of everything that is in both of two sets.'],
+    ['Complement', 'Everything in the universe that is not in a given set.'],
+    ['Set-builder notation', 'Describing a set by a rule its elements satisfy, instead of listing them.'],
+    ['Tuple', 'An ordered list of a fixed length, like a pair (a, b), where order matters.'],
+  ],
+}
+
+## A set is a collection
+
+A **set** is a collection of things, its **elements**. Two rules make sets simple:
+
+- **Order does not matter**: $\{1, 2, 3\}$ and $\{3, 1, 2\}$ are the same set.
+- **Repetition does not matter**: $\{1, 1, 2\}$ is just $\{1, 2\}$.
+
+We write $x \in A$ ("x is in A") when $x$ is an element of $A$, and $x \notin A$ when it is not. So $2 \in \{1, 2, 3\}$ and $5 \notin \{1, 2, 3\}$.
+
+The size of a set is written $|A|$, so $|\{1, 2, 3\}| = 3$. The set with nothing in it is the **empty set**, $\emptyset$, and $|\emptyset| = 0$.
+
+## Describing sets by a rule
+
+Listing works for small sets. For bigger ones we describe the rule the elements follow, using **set-builder notation**:
+
+$$
+\{\, n \in U \mid n > 6 \,\}
+$$
+
+Read it out loud as: *"the set of n in U **such that** n is greater than 6"*. The vertical bar means "such that". Left of the bar: what the elements look like and where they come from. Right of the bar: the condition they must satisfy. If $U$ is the numbers 1 to 12, this is $\{7, 8, 9, 10, 11, 12\}$.
+
+You will see this notation everywhere. For example, the best-known language in this course is written $\{ a^n b^n \mid n \ge 0 \}$: "strings of n a's followed by n b's, such that n is at least zero".
+
+## Combining sets
+
+Four operations build new sets from old ones. Try each in the figure, and watch the shaded region of the diagram:
+
+<SetsViz />
+
+- **Union** $A \cup B$: in $A$ *or* $B$ (or both). Think "merge the two guest lists".
+- **Intersection** $A \cap B$: in $A$ *and* $B$. Think "people on both lists".
+- **Difference** $A \setminus B$: in $A$ but *not* in $B$. Think "first list, minus anyone on the second".
+- **Complement** $\overline{A}$: everything in the universe that is *not* in $A$.
+
+A useful trick: $\cup$ looks like a **U** for **u**nion, and $\cap$ is the same shape upside down.
+
+## Subsets
+
+$A \subseteq B$ ("A is a subset of B") means every element of $A$ is also in $B$. In the diagram, circle $A$ would sit entirely inside circle $B$. Try A = *multiple of 6* and B = *even*: every multiple of 6 is even, so the readout says yes.
+
+Two facts that surprise people at first:
+
+- Every set is a subset of itself: $A \subseteq A$.
+- The empty set is a subset of every set: $\emptyset \subseteq A$. (It has no elements, so none of them can fail the test.)
+
+## Pairs and tuples: when order *does* matter
+
+Sometimes order matters. A **pair** $(a, b)$ is an ordered couple, so $(1, 2) \neq (2, 1)$. A **tuple** is the same idea with more slots: $(a, b, c)$.
+
+$A \times B$ (read "A cross B") is the set of *all* pairs you can make by taking the first item from $A$ and the second from $B$:
+
+$$
+\{1, 2\} \times \{x, y\} = \{ (1, x), (1, y), (2, x), (2, y) \}
+$$
+
+This matters because machines are defined as tuples ("a machine is a 5-tuple of states, alphabet, …") and their rules are defined on pairs ("given a state *and* a symbol, …"). Lesson 0.5 shows how.
+
+<Callout type="warn">
+Curly braces mean a **set** (order does not matter); round brackets mean a **tuple** (order matters). $\{1, 2\} = \{2, 1\}$, but $(1, 2) \neq (2, 1)$.
+</Callout>
+
+<Callout type="lens">
+Sets are the most basic way to say **what is allowed**. A filter in a visualization tool, the permissions of an AI agent ("may read these files, not those"), and the valid outputs of a model are all sets. Union and intersection are how you combine policies: "allowed by rule 1 **or** rule 2" is a union, "allowed by both" is an intersection. Writing such policies as sets makes them easy to check and to explain.
+</Callout>
+
+## Check yourself
+
+<Question>
+Is $3 \in \{1, 2, 3\}$? Is $\{3\} \in \{1, 2, 3\}$?
+
+<Answer>
+Yes, $3$ is an element. But $\{3\}$ (the *set* containing 3) is not one of the elements, so $\{3\} \notin \{1, 2, 3\}$. However, $\{3\} \subseteq \{1, 2, 3\}$.
+</Answer>
+</Question>
+
+<Question>
+With $U$ = numbers 1 to 12, write $\{ n \in U \mid n \text{ is odd and } n > 8 \}$ as a list.
+
+<Answer>
+$\{9, 11\}$.
+</Answer>
+</Question>
+
+<Question>
+How many elements does $\{a, b, c\} \times \{0, 1\}$ have? List two of them.
+
+<Answer>
+$3 \times 2 = 6$ pairs, for example $(a, 0)$ and $(c, 1)$. In general $|A \times B| = |A| \cdot |B|$.
+</Answer>
+</Question>

@@ -1,0 +1,104 @@
+import { KVVariantsViz } from '../../viz/compression/KVVariantsViz'
+
+export const meta = {
+  title: 'Leaner attention: MQA, GQA, MLA',
+  summary: 'The KV cache, not the weights, often decides how many users fit on a GPU. Sharing or compressing keys and values shrinks it by an order of magnitude.',
+  goals: [
+    'Compute KV-cache bytes per token for MHA, GQA, MQA and MLA',
+    'Explain how grouped-query attention shares keys and values between query heads',
+    'Explain the idea of multi-head latent attention: cache a compressed vector, rebuild keys and values',
+    'Say what sliding-window attention bounds and what it gives up',
+  ],
+  notation: [
+    ['h', 'h', 'Number of query heads per layer'],
+    ['h_{kv}', 'h k v', 'Number of key/value heads per layer: h for MHA, a divisor of h for GQA, 1 for MQA'],
+    ['d_h', 'd h', 'Dimension of each head (128 here)'],
+    ['L', 'L', 'Number of layers'],
+    ['2 L h_{kv} d_h \\cdot \\text{bytes}', 'two L h k v d h bytes', 'KV-cache bytes per token: a key and a value per KV head per layer'],
+    ['d_c', 'd c', 'Width of the compressed latent cached by MLA'],
+    ['w', 'w', 'Window size in sliding-window attention'],
+  ],
+}
+
+During decoding, every new token attends to the keys and values of all previous tokens, so they are kept in the [KV cache](#/learn/inference/kv-cache). Its size per token is
+
+$$
+\underbrace{2}_{K \text{ and } V} \times \underbrace{L}_{\text{layers}} \times \underbrace{h_{kv}}_{\text{KV heads}} \times \underbrace{d_h}_{\text{head dim}} \times \text{bytes}.
+$$
+
+The cache grows with every token of every concurrent sequence, and decode has to *read* all of it at every step. At long contexts it outweighs the weights in both memory and bandwidth. The only factor in that formula the architecture can change cheaply is $h_{kv}$, and that is what this lesson is about.
+
+## Four designs
+
+Take the 70B model: 80 layers, 64 query heads of dimension 128, BF16.
+
+- **Multi-head attention (MHA)**, the [original transformer](https://arxiv.org/abs/1706.03762): every query head has its own key and value head, so $h_{kv} = 64$. Per token: $2 \times 80 \times 64 \times 128 \times 2 = 2.62$ MB.
+- **Multi-query attention (MQA)**, from [Shazeer (2019)](https://arxiv.org/abs/1911.02150): all 64 query heads share a single key and value head, $h_{kv} = 1$: 41 KB per token, 64× less. Quality drops noticeably, and training can be less stable.
+- **Grouped-query attention (GQA)**, from [Ainslie et al. (2023)](https://arxiv.org/abs/2305.13245): the middle ground. Query heads are split into groups, and each group shares one KV head. With 8 groups of 8, $h_{kv} = 8$: **328 KB** per token, 8× less than MHA with almost no quality loss. This is what the 8B and 70B models in this curriculum use, and it is the most common choice in open models.
+- **Multi-head latent attention (MLA)**, introduced with [DeepSeek-V2](https://arxiv.org/abs/2405.04434): instead of caching keys and values at all, cache one compressed **latent** vector per token per layer, and reconstruct each head's keys and values from it with learned up-projections. With a 512-wide latent plus a 64-wide positional key, that is $576 \times 80 \times 2 \approx 92$ KB per token on a model of this shape.
+
+| variant | $h_{kv}$ | KV per token | per sequence at 32k | sequences in 8×H100 beside BF16 weights |
+| --- | --- | --- | --- | --- |
+| MHA | 64 | 2.62 MB | 85.9 GB | 5 |
+| GQA-8 | 8 | 328 KB | 10.7 GB | 46 |
+| MLA | latent 576 | 92 KB | 3.0 GB | 165 |
+| MQA | 1 | 41 KB | 1.3 GB | 371 |
+
+The last column takes $8 \times 80 = 640$ GB, subtracts 141 GB of weights, and divides the remaining 499 GB by the per-sequence cache. It ignores activations and fragmentation, so real numbers are somewhat lower.
+
+<KVVariantsViz />
+
+<Callout type="try">
+1. Start with GQA at 32k context: about 46 sequences fit. Switch to MHA: only 5.
+2. Switch to MLA and MQA. MLA lands between GQA and MQA in size, while matching or beating MHA quality in DeepSeek's experiments.
+3. Raise the context to 128k with GQA. Each sequence now needs 43 GB, and only 11 fit.
+4. Turn on the sliding window. The cache stops growing past 4096 tokens, whatever the context.
+</Callout>
+
+## Why sharing works
+
+Different query heads look for different things, so they need their own queries. But the information they *read*, the keys and values, is much more redundant across heads. GQA keeps all the query diversity and removes most of the redundancy. In the attention kernel, the 8 query heads of a group are processed together against one KV head, which also raises the [arithmetic intensity](#/learn/gpus/roofline) of decode attention by 8×: each byte of cache read now serves 8 heads.
+
+MLA goes further by noticing that keys and values across heads live in a low-dimensional subspace. Caching the low-rank latent and expanding it on the fly trades bandwidth for compute, which is the right trade in memory-bound decode. A detail: [rotary position embeddings](https://arxiv.org/abs/2104.09864) do not commute with the up-projection, so MLA keeps a small separate key part that carries position.
+
+## Sliding-window attention
+
+Another way to bound the cache is to let each token attend only to the last $w$ tokens, as in [Longformer](https://arxiv.org/abs/2004.05150) and [Mistral 7B](https://arxiv.org/abs/2310.06825). The cache per sequence is then capped at $w$ tokens, however long the text. The cost is that information from further back must be carried indirectly through the layers. Models therefore usually **mix** sliding-window layers with a few full-attention layers, so most of the cache is bounded but some layers still see everything.
+
+<Callout type="plain">
+Each token's cache is a key and a value per KV head per layer. Let many query heads share one KV head (GQA), or cache a compressed summary instead (MLA), and many more users fit on the same GPUs.
+</Callout>
+
+<Callout type="interview">
+"How big is the KV cache for model X at context Y?" is one of the most common sizing questions. Write the formula, plug in $h_{kv}$, not $h$ (forgetting GQA overestimates by 8×), multiply by context and batch, and compare with the memory left after weights. Then explain GQA and MLA as the architectural fixes, and paging and quantization as the systems fixes.
+</Callout>
+
+<Callout type="prod">
+GQA is the most common choice in open models. About 60% of the 2026 models in [a gallery of model architectures](https://sebastianraschka.com/llm-architecture-gallery/) use it in at least some layers. MLA is used in the DeepSeek family and models derived from it, and inference engines ship dedicated MLA kernels. Many recent models interleave sliding-window and global attention layers, and some replace a share of attention layers with linear-time layers whose state does not grow with context.
+</Callout>
+
+## Check yourself
+
+<Question>
+The 8B model has 32 layers, 8 KV heads of dimension 128. What is its KV cache per token in BF16, and for one 128k-token sequence?
+
+<Answer>
+$2 \times 32 \times 8 \times 128 \times 2 = 131{,}072$ bytes, about 131 KB. Times $131{,}072$ tokens $\approx 17.2$ GB, more than the model's own 16 GB of weights.
+</Answer>
+</Question>
+
+<Question>
+If the 70B model used MHA instead of GQA-8, by how much would decode attention's memory traffic per step grow?
+
+<Answer>
+8×. The KV cache is read in full at every decode step, and its size is proportional to $h_{kv}$: 64 versus 8.
+</Answer>
+</Question>
+
+<Question>
+A model uses a 4096-token window in 3 of every 4 layers and full attention in the rest. Roughly how much smaller is its cache at 128k context than with full attention everywhere?
+
+<Answer>
+Full-attention layers cache all 131,072 tokens; window layers cache 4096. Per 4 layers: $131{,}072 + 3 \times 4096 = 143{,}360$ versus $4 \times 131{,}072 = 524{,}288$. About 3.7× smaller, and the full layers now dominate.
+</Answer>
+</Question>

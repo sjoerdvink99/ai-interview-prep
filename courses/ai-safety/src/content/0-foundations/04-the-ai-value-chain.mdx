@@ -1,0 +1,109 @@
+import { ValueChainViz } from '../../viz/foundations/ValueChainViz'
+
+export const meta = {
+  title: 'The AI value chain',
+  summary:
+    'An AI system reaches people through a chain of companies: compute providers, model developers, the firms that build products on models, the organisations that deploy them, end users and the people affected. Which stage of the lifecycle creates which problem, which actor is in a position to fix it, and why the law assigns duties to “providers” and “deployers”.',
+  goals: [
+    'List the stages of the AI lifecycle from data to monitoring',
+    'Name the actors in the value chain and give an example of each',
+    'Explain how open-weights and API distribution change who can detect and fix problems',
+    'For a given harm, say which actors can prevent, detect or remedy it',
+    'Explain why the EU AI Act puts duties on providers and deployers, and when a deployer becomes a provider',
+  ],
+  terms: [
+    ['Value chain', 'The sequence of organisations whose work ends up in an AI system that affects someone', 'Cloud → model lab → app maker → employer → applicant'],
+    ['Model developer', 'The organisation that trains a model', 'A lab that pre-trains and post-trains a large language model'],
+    ['Downstream provider', 'A company that builds its own AI system on top of someone else’s model', 'A start-up selling a CV-screening tool built on an API model'],
+    ['Provider (EU AI Act)', 'Whoever develops an AI system or model, or has it developed, and places it on the market under its own name', 'The vendor of a hiring tool'],
+    ['Deployer (EU AI Act)', 'Whoever uses an AI system under its authority in a professional capacity', 'An employer using the hiring tool'],
+    ['Affected people', 'People a system makes decisions about or acts on, whether or not they use it', 'Job applicants ranked by the tool'],
+    ['Open weights', 'Releasing the trained parameters so anyone can download, run and modify the model', 'A model published on a public repository'],
+    ['Problem of many hands', 'When many actors each contribute a little to a harm, it is hard to hold any one of them responsible', 'Data vendor, lab, app maker and employer all point at each other'],
+  ],
+}
+
+A biased hiring decision does not come from “the AI”. It comes from a model trained by one company on data gathered by others, wrapped into a product by a second company, bought by an employer, operated by a recruiter, and applied to an applicant who never chose any of it. Each of them could have done something differently; none can fix everything. To regulate AI you need a map of who is in that chain and what each link can actually control. This lesson draws that map.
+
+## The idea in plain words
+
+Think of a car. The steel maker, the engine maker, the car maker, the dealer, the driver and the pedestrian all play a part in road safety, but they can do different things: only the car maker can fit better brakes, only the driver can slow down near a school, and only the pedestrian can look both ways. Good safety law gives each actor the duties it can actually carry out. AI is the same, except that the chain is newer, the parts are less visible, and one “engine” (a general-purpose model, or [foundation model](https://arxiv.org/abs/2108.07258)) ends up inside thousands of very different “cars”.
+
+## The lifecycle
+
+| stage | what happens | problems that can start here |
+| --- | --- | --- |
+| **data** | collecting, filtering and labelling training data | bias, personal data, copyrighted works, dangerous knowledge |
+| **pre-training** | learning to predict text, images or code at huge scale | broad capabilities, including dangerous ones; memorisation |
+| **post-training** | fine-tuning, RLHF and safety training to shape behaviour | refusals and their gaps, sycophancy, specification gaming |
+| **evaluation** | testing capabilities, safety and fairness before release | missed risks if testing is weak or under-elicited |
+| **deployment** | releasing through an API, an app or as open weights | misuse, misapplication to tasks it was not tested for |
+| **monitoring** | watching use, collecting incidents, updating or withdrawing | late detection, no way to recall what is already out |
+
+The [training-for-alignment](#/learn/alignment/training-for-alignment) lesson covers post-training; [dangerous-capability evals](#/learn/evaluation/dangerous-capability-evals) covers evaluation.
+
+## The actors
+
+- **Compute providers** run the data centres and chips that training and inference need. They can know who trains large models, and they secure the hardware.
+- **Model developers** train the model. They control the data, the training and the release decision, and for API models they can see and stop usage.
+- **Downstream providers** build systems on someone else’s model: a legal research tool, a hiring screen, a companion app. They choose the use case and add their own safeguards.
+- **Deployers** are organisations that use an AI system in their work: an employer, a hospital, a bank, a public agency. They decide where it is applied and who oversees it.
+- **End users** interact with the system directly: the recruiter, the lawyer, the customer.
+- **Affected people** are on the receiving end, often without choosing to be: applicants, patients, people in a deepfake.
+
+One company can play several roles; a lab that offers a chatbot app is developer, provider and, for its own staff, deployer at once.
+
+## Open weights versus API
+
+How a model is distributed changes who can act. Behind an **API**, the developer sees every request, can add classifiers, ban accounts, patch the model and switch it off. With **open weights**, anyone can download and run the model; the developer can shape it before release but cannot monitor its use or recall copies afterwards, and safety training can be fine-tuned away ([Qi et al., 2023](https://arxiv.org/abs/2310.03693)). In exchange, open weights let researchers inspect the model, let deployers run it privately and keep data in-house, and reduce dependence on a few companies. The trade-offs are the subject of [open weights](#/learn/safeguards/open-weights).
+
+## Who the law holds responsible
+
+Laws assign duties to roles, not to “the AI”. The [EU AI Act’s](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) two main roles are the **provider**, who develops an AI system or model (or has it developed) and places it on the market under its own name, and the **deployer**, who uses it under its authority, excluding purely personal use. Providers carry most of the duties for high-risk systems because they control the design; deployers must use the system as instructed, assign competent human oversight and monitor it, because only they control the context. Models have their own chapter, with duties for providers of [general-purpose models](#/learn/eu/general-purpose-models). Roles can shift: under Article 25, a deployer or distributor that puts its name on a high-risk system, substantially modifies it or repurposes it into a high-risk use becomes its provider.
+
+Duties across the chain also need information to flow along it. A hiring-tool vendor cannot assess bias it cannot see, so the Act requires model providers to give downstream providers documentation, and high-risk system providers to give deployers instructions for use. Liability for harm once it happens is a separate body of law: the EU’s [revised Product Liability Directive (2024)](https://eur-lex.europa.eu/eli/dir/2024/2853/oj) covers software, including AI, for products placed on the market from 9 December 2026, while the Commission withdrew its proposed AI Liability Directive in 2025.
+
+## See it
+
+<ValueChainViz />
+
+<Callout type="try">
+1. Pick “biased hiring screen”. Count who can remedy it: the vendor, the employer and the applicants themselves. Compare with what the EU Act requires of provider and deployer.
+2. Pick “bioweapon uplift”, then tick “released as open weights”. The developer keeps only prevention: everything it could detect or stop through the API disappears.
+3. Pick “fake legal citations”. Almost every actor can prevent or detect it, yet courts sanction the lawyer. Why is the end user the natural duty holder here?
+4. Pick “stolen model weights” with open weights ticked. The harm vanishes because there is nothing to steal, which is one argument open-weights advocates make.
+</Callout>
+
+<Callout type="plain">
+An AI system passes through many hands: data and compute suppliers, the lab that trains the model, the company that builds a product on it, the organisation that uses it, the person at the keyboard and the people it affects. Each can fix different problems. Laws give duties to the roles that control the relevant decisions: providers for design, deployers for how it is used. Releasing open weights removes the developer’s ability to watch or recall the model.
+</Callout>
+
+<Callout type="practice">
+In organisations, the value chain shows up as **vendor risk management**. A company buying an AI product asks the vendor for documentation, test results and contractual guarantees, and records its own deployer duties in an AI inventory. The [organisation lesson](#/learn/practice/ai-governance-in-an-organisation) covers this. The recurring difficulty is information: a deployer often cannot see the training data or evaluations of the model two links up the chain.
+</Callout>
+
+## Check yourself
+
+<Question>
+A start-up builds a CV-screening product on a third-party model accessed through an API and sells it to employers in the EU. Who is the provider and who is the deployer of the hiring system?
+
+<Answer>
+The start-up is the provider of the hiring system (a high-risk use): it develops the system and markets it under its own name. Each employer is a deployer. The model company is a provider of a general-purpose model with its own duties, including giving the start-up the information it needs.
+</Answer>
+</Question>
+
+<Question>
+An employer takes a general customer-service chatbot and starts using it to rank job applicants. Why might it now carry provider duties?
+
+<Answer>
+Under Article 25 of the AI Act, changing the intended purpose of a system so that it becomes high-risk makes the actor who did so the provider of the high-risk system. Ranking applicants is an Annex III employment use, so the employer would take on provider duties such as risk management, documentation and conformity assessment.
+</Answer>
+</Question>
+
+<Question>
+Name one thing a model developer can do for an API model that it cannot do for an open-weights model, and one benefit of open weights.
+
+<Answer>
+Behind an API it can monitor usage, block or ban accounts, update the model and withdraw it; none of these work once weights are public. Benefits of open weights include independent research and inspection, private local deployment, lower cost and less dependence on a few providers.
+</Answer>
+</Question>

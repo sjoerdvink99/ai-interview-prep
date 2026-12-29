@@ -1,0 +1,131 @@
+import { ContextBudgetViz } from '../../viz/agents/ContextBudgetViz'
+
+export const meta = {
+  title: 'Context engineering',
+  summary: 'The context window is the agent’s entire working memory and a fixed budget of tokens. Deciding what goes in, what stays out and what gets compressed is most of the craft.',
+  goals: [
+    'List what fills an agent’s context and estimate each part in tokens',
+    'Compute how many turns fit in a window and when an agent will overflow',
+    'Explain why more context can make a model worse, not just slower and dearer',
+    'Apply the four strategies, which are to write it down, select it, compress it and isolate it',
+    'Explain how compaction interacts with prompt caching',
+  ],
+  notation: [
+    ['W', 'W', 'The context window, the most tokens the model can read in one call'],
+    ['c_t', 'c t', 'Tokens in the context at turn t'],
+    ['\\Delta', 'delta', 'Tokens added per turn, the model’s output plus tool results'],
+    ['\\theta', 'theta', 'Compaction threshold, as a share of W'],
+    ['c_0', 'c zero', 'The fixed part, system prompt and tool definitions'],
+  ],
+}
+
+A model knows two things during an agent run. They are what it learned in training, and what is in its context right now. Nothing else. There is no hidden memory of earlier turns, no file it can glance back at, no notes it kept unless you put them in the context. **Context engineering** is the job of filling that window with the right tokens, turn after turn.
+
+## What is in the window
+
+A typical agent call contains the parts below. The sizes are rough estimates and differ per agent. For comparison, an [example session of Claude Code](https://code.claude.com/docs/en/context-window) has a system prompt of 4.2K tokens and file reads of 1 to 2.4K.
+
+| part | typical size | changes |
+| --- | --- | --- |
+| system prompt and instructions | 1–5K | rarely |
+| tool definitions | 0.2–2K per tool | rarely |
+| examples | 0–5K | rarely |
+| conversation and tool-call history | grows every turn | always |
+| tool results and retrieved documents | 0.1–20K per result | always |
+
+The fixed part $c_0$ sits at the front. Everything after it grows by $\Delta$ tokens a turn, so with no intervention
+
+$$
+c_t = c_0 + t\,\Delta \le W \quad\Longrightarrow\quad t_{\max} = \left\lfloor \frac{W - c_0}{\Delta} \right\rfloor
+$$
+
+With $W = 200$K, $c_0 = 18$K (a 3K system prompt and 15K of tools) and $\Delta = 6$K, the agent overflows after $\lfloor 182/6 \rfloor = 30$ turns.
+
+## Bigger windows are not the answer
+
+Even before the window is full, more context costs you three ways:
+
+1. **Money and time.** Every call re-reads the whole context. The sum over a run grows with the square of the number of turns.
+2. **Attention gets diluted.** Models are measurably worse at finding and using a fact buried in a long context than in a short one. This decay is often called *context rot*. A [2025 test of 18 models](https://research.trychroma.com/context-rot) saw it in all of them. In [older models](https://arxiv.org/abs/2307.03172) facts in the middle suffered most.
+3. **Distraction.** Stale tool output, failed attempts and irrelevant documents are not neutral. The model may keep acting on them.
+
+The goal is the *smallest* set of high-signal tokens that lets the model take the next step well.
+
+## See it
+
+<ContextBudgetViz />
+
+<Callout type="try">
+1. With the defaults the run overflows at turn 30. Raise tokens per turn to 12K. Now it lasts 15 turns.
+2. Push the tool definitions to 60K. Nearly a third of the window is gone before the first message.
+3. Put tokens per turn back to 6K and tool definitions back to 15K, then turn on compaction at 0.7. The curve becomes a sawtooth. Each drop is old history replaced by a 5K summary. The run now survives all 60 turns. Set the inspected turn to 30 and the input billed drops too, from 3.3M to 2.2M tokens.
+4. Inspect turn 21, just after a compaction. The summary (violet) is all the model remembers of everything before it.
+</Callout>
+
+## Four strategies
+
+**Write it down.** Let the agent keep notes outside the context: a to-do file, a scratchpad, a progress log. It re-reads only what it needs. A long task survives a reset if the notes say where it was. [MemGPT](https://arxiv.org/abs/2310.08560) (2023) lets a model move information in and out of its window in this way.
+
+**Select it.** Do not load everything up front. Give the agent tools to fetch just in time: `grep` and read a file range instead of pasting the repository, query a database instead of dumping a table. [Retrieval](#/learn/agents/retrieval) is the general version.
+
+**Compress it.** When the context nears a threshold $\theta W$, summarise old turns into a short note and drop them (**compaction**). Start with a cheaper step. Clear old tool results, which are rarely needed verbatim once acted on. They can be the bulk of the history. In [one coding agent](https://arxiv.org/abs/2508.21433) they were about 84% of the tokens in a turn.
+
+**Isolate it.** Hand a sub-task to a sub-agent with a fresh context. It may read 100K tokens of documentation and return a 1K answer. The main agent's context grows by 1K, not 100K. This is one of the main reasons [multi-agent architectures](#/learn/multi-agent/architectures) help.
+
+<Callout type="warn">
+Compaction is lossy. A summary that drops "the user said never touch the payments module" will make the agent forget a hard constraint. Keep instructions and constraints in the fixed prefix, and tell the summariser what must survive, such as open tasks, decisions made, files changed, constraints.
+</Callout>
+
+## Context and caching
+
+APIs and serving engines cache the computed prefix of a prompt (its [KV cache](/courses/ai-systems/#/learn/inference/kv-cache)), so resending the same prefix is cheaper and faster. That rewards a specific layout:
+
+- Put stable content first (system prompt, tools, examples) and append-only history after it.
+- Avoid editing earlier messages, injecting timestamps at the top, or reordering tools between calls. Any change invalidates the cache from that point on.
+- Compaction rewrites the history and invalidates the cache after the prefix. Compact rarely and in large steps rather than trimming a little every turn.
+
+<Callout type="plain">
+The context window is a budget. Keep the stable part small and first, fetch information when it is needed, summarise or drop what is stale, and push big side quests into separate contexts.
+</Callout>
+
+<Callout type="interview">
+"Your agent works for short tasks but degrades on long ones. Why?" Strong answers name context growth, which are cost, overflow, dilution and stale information. Then give concrete fixes: clear old tool results, compaction with a structured summary, a progress file the agent maintains, and sub-agents for exploration. Mention the caching trade-off and you stand out.
+</Callout>
+
+<Callout type="prod">
+Coding agents such as [Claude Code](https://code.claude.com/docs/en/context-window) combine all four strategies: a project notes file loaded at the start, search tools instead of preloaded code, automatic compaction near the window limit, and sub-agents for broad exploration. Context-window sizes of hundreds of thousands to a million tokens exist, but the same habits pay off at every size.
+</Callout>
+
+## Check yourself
+
+<Question>
+A model has $W = 128$K. The system prompt is 4K, 40 tools at 250 tokens each, and each turn adds 5K. How many turns fit?
+
+<Answer>
+$c_0 = 4 + 40 \times 0.25 = 14$K. Then $t_{\max} = \lfloor (128 - 14)/5 \rfloor = \lfloor 22.8 \rfloor = 22$ turns.
+</Answer>
+</Question>
+
+<Question>
+Same agent, now with compaction at $\theta = 0.75$ that leaves a 4K summary. Roughly how many turns pass between compactions?
+
+<Answer>
+Compaction triggers when $14 + 4 + 5m > 0.75 \times 128 = 96$, i.e. $5m > 78$, so after about 16 turns of new history. (The first stretch is a little longer, since there is no summary yet: $5m > 82$, about 17 turns.)
+</Answer>
+</Question>
+
+<Question>
+A tool returns 30K tokens of JSON, of which the model needs one field. What two things go wrong, and how do you fix it?
+
+<Answer>
+The 30K tokens are re-read on every later turn, costing money and time, and they dilute the model’s attention. Fix the tool. Return only the needed fields, paginate, or summarise in code. Failing that, clear the result from history once the agent has used it.
+</Answer>
+</Question>
+
+<Question>
+Why might injecting the current time at the very top of the system prompt on every call make an agent slower and more expensive?
+
+<Answer>
+It changes the first tokens of the prompt on every call, so the cached prefix never matches and the whole context is processed from scratch each time. Put changing content after the stable prefix, or only where it is needed.
+</Answer>
+</Question>

@@ -1,0 +1,139 @@
+import { CoverageViz } from '../../viz/building/CoverageViz'
+
+export const meta = {
+  title: 'Defining the skill',
+  summary: 'Before you write a question, write down what the skill is. The definition decides which questions belong in the test.',
+  goals: [
+    'Write a definition of a skill that another person can apply',
+    'Split a broad skill into parts you can test',
+    'Explain how a missing part changes the score',
+    'Say in one sentence what your test does not cover',
+  ],
+  terms: [
+    [
+      'Definition',
+      'A sentence that says what counts as the skill and what does not.',
+      'Answering customer emails correctly, politely and completely',
+    ],
+    ['Subskill', 'One part of a broader skill.', 'Asking for a missing order number'],
+    ['Coverage', 'How much of the real skill your test touches.', 'Your test covers 50% of the work'],
+    ['Scope', 'The cases your test is about, and the cases it leaves out.', 'English emails about refunds only'],
+  ],
+}
+
+You want to test if a model is "good at customer support". So you start writing questions.
+
+After ten questions you get stuck. Does tone count? Is a correct but rude answer a pass? What if the customer forgot to give an order number? You cannot answer these by writing more questions. You first need to decide what the skill is.
+
+## The idea in plain words
+
+Imagine hiring a babysitter. A friend asks what you are looking for, and you say "someone good".
+
+That does not help. Good at cooking? Good at calming a crying child? Good at arriving on time? Once you list the parts, you know what to ask in the interview. You also notice what you nearly forgot.
+
+A benchmark works the same way. A broad word like "reasoning" or "support" hides several smaller skills. Write them down first. Then every question has a job, because it tests one of the parts.
+
+## See it
+
+Here is an invented support assistant. Answering emails has five parts, and the model is good at some and bad at others. Choose which parts go into your test.
+
+<CoverageViz />
+
+<Callout type="try">
+
+1. Start with the first two parts. Your test says 96%. On all real emails the model gets 71%.
+2. Add "Answer two questions in one email". You now cover 70% of the work, and the score drops to 86%.
+3. Turn on all five parts. The two bars match.
+4. Keep only the last two parts. The score falls to 38%. The same model now looks terrible.
+
+</Callout>
+
+The model never changed. Only your definition of the skill did.
+
+The easy parts to test are often the parts a model does well. That is why a missing part so often makes the score too high.
+
+## How to write a definition
+
+Go through four steps. Test makers have a fuller version of this idea, called [evidence-centered design](https://doi.org/10.1002/j.2333-8504.2003.tb01908.x).
+
+1. **Write one sentence.** Say what someone with this skill can do.
+2. **List the parts.** Aim for three to seven. Watch real people do the task if you can.
+3. **Draw the border.** Name a few things that do not count.
+4. **Test it on a colleague.** Give both of you the same 20 examples and ask "does this belong in the test?" If you disagree often, the definition is still vague.
+
+Compare these two.
+
+| Vague                             | Usable                                                                                                                                       |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| The model is good at summarizing. | The model writes a summary of at most 100 words that contains the main finding of the article and no statement the article does not support. |
+
+You can check the second one. Two people reading the same summary will mostly agree.
+
+<Callout type="example">
+
+You want to test "understands charts". You split it into parts.
+
+- **Reading a value.** What was the rainfall in May?
+- **Comparing.** Which month was the wettest?
+- **Seeing a trend.** Did rainfall rise during the year?
+- **Noticing a problem.** The vertical axis starts at 50. How does that mislead the reader?
+
+You write 100 questions. If 90 of them read one value, a score of 90% can hide a model that fails at every other part. With 25 questions per part you get four scores, and you see exactly where the model fails.
+
+</Callout>
+
+## One number or several?
+
+Many skills are made of parts. A review of 445 benchmarks by [Bean and colleagues](https://arxiv.org/abs/2511.04703) found that 61% describe their target as a combination of smaller skills. It also found that 78% define what they measure, and that experts disagree about almost half of those definitions.
+
+A disputed definition is normal for a word like "reasoning". You do not have to settle the debate. You have to say which meaning you use, so that readers know what your number is about.
+
+When a skill has parts, report a score for each part next to the total. The total is an average, and an average hides which part is weak.
+
+<Callout type="warn">
+
+**Starting from the data you have.** You find a nice set of exam questions and then look for a skill it could measure. You end up with a broad name on a narrow test. Write the definition first, then look for questions that fit it.
+
+</Callout>
+
+<Callout type="research">
+
+A definition with parts is a small representation of the skill. You can write it as a list, a table or a grammar that generates tasks. The benefit is the same each time. Others can see what you included, argue with it, and extend it.
+
+Try this on your next project. Write the parts on one page and ask two experts what is missing. Do it before you collect any data.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why should the definition come before the questions?
+
+<Answer>
+The definition decides which questions belong in the test. Without it, you collect whatever is easy to find and cannot tell what is missing.
+</Answer>
+</Question>
+
+<Question>
+Your test covers half of a skill, and the model scores 96%. What can you say about the other half?
+
+<Answer>
+Nothing. The score only describes the parts you tested. The model could be excellent or terrible at the rest.
+</Answer>
+</Question>
+
+<Question>
+How can you check that a definition is clear enough?
+
+<Answer>
+Give two people the same examples and ask which belong in the test. If they often disagree, the definition leaves too much open.
+</Answer>
+</Question>
+
+<Question>
+A benchmark reports one score of 80% for "document understanding", which has four parts. What would you ask for?
+
+<Answer>
+The score for each part. A total of 80% could mean 80% on everything, or 100% on three parts and 20% on the fourth.
+</Answer>
+</Question>

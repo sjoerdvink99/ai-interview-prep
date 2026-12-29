@@ -1,0 +1,138 @@
+import { InterpolationViz, ManifoldPathViz } from '../../viz/InterpolationViz'
+
+export const meta = {
+  title: 'Interpolation in latent spaces',
+  summary: 'Moving from one representation to another sounds like drawing a straight line. In high dimensions and on curved data, the straight line is often the wrong path.',
+  goals: [
+    'Compute a linear interpolation (lerp) between two vectors by hand',
+    'Explain why the lerp midpoint between two Gaussian samples is unusually short',
+    'Say what spherical interpolation (slerp) does differently and when to use it',
+    'Explain why a straight line in a 2D projection is not a straight line in the original space',
+    'Tell a straight path from a geodesic path on curved data',
+  ],
+  notation: [
+    ['\\mathbf{z}(t)', 'z of t', 'The point a fraction t of the way along the path'],
+    ['t \\in [0, 1]', 't between 0 and 1', 'How far along the path you are'],
+    ['\\Omega', 'omega', 'The angle between the two endpoints'],
+    ['\\operatorname{slerp}', 'slerp', 'Spherical interpolation: rotate from z₀ to z₁ while keeping the length'],
+    ['\\|\\mathbf{z}\\| \\approx \\sqrt{d}', 'the length of z is about root d', 'Random Gaussian codes all have about this length'],
+    ['P^{+}', 'P plus', 'Pseudo-inverse: maps a 2D point back, filling discarded coordinates with their average'],
+    ['\\mathcal{M}', 'the manifold M', 'The curved surface the real data lie on'],
+    ['\\gamma(t)', 'gamma of t', 'A path; a geodesic is the shortest path that stays on the data'],
+  ],
+}
+
+You will interpolate constantly in this field: between two images' latent codes, between two inputs' activations, between "no steering" and "full steering". The obvious way is a straight line. This lesson shows three ways the straight line goes wrong, and what to do instead.
+
+## The straight line: lerp
+
+To move from $\mathbf{z}_0$ to $\mathbf{z}_1$, mix them in proportion:
+
+<Breakdown
+  tex="\mathbf{z}(t) = (1 - t)\,\mathbf{z}_0 + t\,\mathbf{z}_1, \qquad t \in [0, 1]"
+  parts={[
+    ['\\mathbf{z}_0, \\mathbf{z}_1', 'the start and end vectors'],
+    ['t', 'how far along you are: 0 at the start, 1 at the end'],
+    ['(1-t),\\ t', 'how much of each endpoint to mix in; they always add up to 1'],
+  ]}
+/>
+
+**Worked example.** $\mathbf{z}_0 = (4, 0)$, $\mathbf{z}_1 = (0, 4)$, $t = 0.5$: $\mathbf{z}(0.5) = 0.5\cdot(4,0) + 0.5\cdot(0,4) = (2, 2)$. Both endpoints have length $4$, but the midpoint has length $\sqrt{2^2 + 2^2} \approx 2.83$. The straight line cut the corner and got *shorter* in the middle. Keep that in mind.
+
+This is called **lerp** (linear interpolation). It is often fine, but it fails in three instructive ways.
+
+## Failure 1: the empty middle of a Gaussian
+
+Generative models such as VAEs, GANs and diffusion models usually draw their latent codes $\mathbf{z}$ from a standard [Gaussian](#/learn/probability/gaussian) in $d$ dimensions. As the [high-dimensional geometry](#/learn/dimensionality-reduction/high-dimensional-geometry) lesson showed, those codes are not near the center. Almost all of them have length close to $\sqrt{d}$, on a thin shell.
+
+Two random codes are also nearly perpendicular. So the lerp midpoint behaves like the worked example above, only more extreme: its length is about $\sqrt{d/2}$, far inside the shell. For $d = 512$, typical codes have length about $22.6$, but the midpoint has length about $16$. The model essentially never saw a code that short during training, and outputs there are often weaker and less sharp.
+
+**Slerp** (spherical interpolation; [Shoemake 1985](https://doi.org/10.1145/325334.325242), suggested for generative models by [White 2016](https://arxiv.org/abs/1609.04468)) rotates along the shell instead of cutting through it:
+
+<Breakdown
+  tex="\operatorname{slerp}(\mathbf{z}_0, \mathbf{z}_1; t) = \frac{\sin\big((1-t)\,\Omega\big)}{\sin \Omega}\,\mathbf{z}_0 + \frac{\sin(t\,\Omega)}{\sin\Omega}\,\mathbf{z}_1"
+  parts={[
+    ['\\Omega', 'the angle between z₀ and z₁'],
+    ['\\frac{\\sin((1-t)\\Omega)}{\\sin\\Omega}', 'how much of z₀: 1 at t = 0, falling to 0 at t = 1'],
+    ['\\frac{\\sin(t\\Omega)}{\\sin\\Omega}', 'how much of z₁: 0 at t = 0, rising to 1 at t = 1'],
+    ['\\text{result}', 'walks around the circle at constant speed; if both ends have the same length, so does every point in between'],
+  ]}
+/>
+
+In the worked example, $\Omega = 90°$, so at $t = 0.5$ both weights are $\sin 45° / \sin 90° \approx 0.707$. Slerp gives $0.707\cdot(4,0) + 0.707\cdot(0,4) \approx (2.83, 2.83)$, which has length $4$, exactly like the endpoints.
+
+<InterpolationViz />
+
+<Callout type="try">
+1. Slide $t$ from 0 to 1. The orange dot (lerp) dips inside the ring; the aqua dot (slerp) stays on it. The chart below shows the dip.
+2. Drag the two codes until they are on opposite sides of the circle. The lerp dip gets much deeper.
+3. Raise $d$ to 1024. The "lerp midpoint" length falls far below the typical length: in a real latent space the middle is almost empty.
+</Callout>
+
+<Callout type="plain">
+Interpolate **where the data are**. For Gaussian latent codes, that means around the shell (slerp), not through the middle (lerp). For learned representations it means along the data itself.
+</Callout>
+
+## Failure 2: straight lines in a projection
+
+Suppose you draw activations with [PCA](#/learn/linear-algebra/pca), see two clusters, and interpolate between them *in the 2D picture*. A 2D point only fixes 2 of the $d$ coordinates. Mapping it back with the pseudo-inverse $P^{+}$ fills every discarded coordinate with its average value. So:
+
+$$
+P^{+}\big((1-t)\,P\mathbf{x}_0 + t\,P\mathbf{x}_1\big) \neq (1-t)\,\mathbf{x}_0 + t\,\mathbf{x}_1
+$$
+
+In words: "interpolate in the picture, then map back" is not the same as "interpolate in the original space". The mapped-back path has lost everything the projection threw away, so it doesn't even pass through the two endpoints. With nonlinear pictures like [UMAP](#/learn/dimensionality-reduction/umap) or t-SNE it is worse: standard t-SNE has no way back at all, and UMAP has only an approximate one. **Interpolate in the original space, then project to look at it.**
+
+## Failure 3: curved data
+
+Real data rarely fill space. Images of a rotating object, an agent's states along a corridor, and [circular features](#/learn/frontier/feature-geometry) like the days of the week all lie on curved, lower-dimensional surfaces called **manifolds**. A straight line between two points on a curve cuts across empty space. A **geodesic** follows the curve instead.
+
+<ManifoldPathViz />
+
+<Callout type="try">
+1. Slide $t$ and watch the orange dot leave the gray data while the aqua dot stays on it.
+2. Drag the endpoints onto different turns of the spiral. The straight line's worst gap grows, and it passes through regions with no data at all.
+3. Compare the two path lengths. The geodesic is longer, but it is the only path made entirely of realistic points.
+</Callout>
+
+<Callout type="warn">
+"The interpolation looks smooth" is not evidence that the path stays on the data. Decoders can produce plausible-looking outputs off the data, and later layers can respond to off-data activations in ways real inputs never trigger. Check the distance to real data, the length, or the model's own likelihood along the path.
+</Callout>
+
+<Callout type="steer">
+Activation steering **is** interpolation. Adding $\alpha\mathbf{v}$ moves $\mathbf{h}$ along a straight line, with $\alpha$ playing the role of $t$, extended past 1. For small $\alpha$ you stay near the data. For large $\alpha$ the length grows and the activation leaves the data, which is why over-steered models (language, vision or diffusion) degrade into gibberish or artifacts. Length-preserving steering, rotations ([Vu & Nguyen, 2025](https://arxiv.org/abs/2510.26243)), and steering along [feature manifolds](#/learn/frontier/feature-geometry) are research answers to this.
+</Callout>
+
+## Check yourself
+
+<Question>
+Compute the lerp midpoint of $\mathbf{z}_0 = (6, 0)$ and $\mathbf{z}_1 = (0, 6)$, and its length.
+
+<Answer>
+$\mathbf{z}(0.5) = (3, 3)$, with length $\sqrt{18} \approx 4.24$. The endpoints have length 6, so the midpoint is about 30% shorter.
+</Answer>
+</Question>
+
+<Question>
+Two codes $\mathbf{z}_0, \mathbf{z}_1 \sim \mathcal{N}(\mathbf{0}, I_{512})$. Roughly how long is each, and how long is the lerp midpoint?
+
+<Answer>
+Each is about $\sqrt{512} \approx 22.6$ long. They are nearly perpendicular, so the midpoint is about $\sqrt{512/2} = 16$ long. Almost no real samples are that short.
+</Answer>
+</Question>
+
+<Question>
+What is $\operatorname{slerp}(\mathbf{z}_0, \mathbf{z}_1; t)$ at $t = 0$?
+
+<Answer>
+$\frac{\sin\Omega}{\sin\Omega}\mathbf{z}_0 + \frac{\sin 0}{\sin\Omega}\mathbf{z}_1 = \mathbf{z}_0$. Like lerp, it starts at the first endpoint (and ends at the second).
+</Answer>
+</Question>
+
+<Question>
+You interpolate between two points in a UMAP plot of an agent's state embeddings and decode the path. Why is this a problem?
+
+<Answer>
+UMAP has no exact inverse, so points on the 2D line don't correspond to any particular states, and its distances aren't meaningful. Interpolate between the actual embeddings in the original space, preferably along the data, then visualize the result.
+</Answer>
+</Question>

@@ -1,0 +1,132 @@
+import { LatencyViz } from '../../viz/serving/LatencyViz'
+
+export const meta = {
+  title: 'Latency metrics',
+  summary: 'TTFT, TPOT, percentiles and goodput: the numbers that define "fast" for a model server, and why the average is the wrong one to watch.',
+  goals: [
+    'Define TTFT, TPOT, inter-token latency and end-to-end latency, and compute one from the others',
+    'Explain why p99 latency, not the mean, is what users and SLOs care about',
+    'Explain why tail latency explodes as a server approaches full load',
+    'Define goodput and compute it from SLO attainment',
+  ],
+  notation: [
+    ['\\text{TTFT}', 'time to first token', 'From request arrival until the first output token reaches the client: queueing plus prefill'],
+    ['\\text{TPOT}', 'time per output token', 'Average gap between output tokens after the first: (T_e2e − TTFT)/(n − 1)'],
+    ['\\text{ITL}', 'inter-token latency', 'Each individual gap between consecutive tokens; TPOT is its mean'],
+    ['T_{\\text{e2e}} = \\text{TTFT} + (n-1)\\,\\text{TPOT}', 'end-to-end latency', 'Total time to receive a response of n tokens'],
+    ['p_{99}', 'p ninety-nine', 'The latency that 99% of requests beat; 1 in 100 is slower'],
+    ['\\rho', 'rho, the load', 'Arrival rate divided by service rate: the fraction of time the server is busy'],
+    ['\\text{goodput}', 'goodput', 'Requests (or tokens) per second that meet every SLO'],
+  ],
+}
+
+"How fast is your model server?" has no single answer. A user staring at a chat window cares how long until text starts appearing and how quickly it flows after that. A batch job cares how many tokens finish per hour. An SLO (service-level objective) pins those down as concrete targets, and almost always on a **percentile**, not an average.
+
+## The four latencies of one request
+
+A streamed response has a clear shape:
+
+1. The request **waits in a queue** until the server has room for it.
+2. The server runs **prefill**: one forward pass over the whole prompt, which also produces the first output token.
+3. The server runs **decode** steps, one new token per step, until the response is done.
+
+From the client's side this gives:
+
+- **TTFT**, time to first token: queue time plus prefill. This is the "is it thinking?" pause.
+- **ITL**, inter-token latency: each gap between two consecutive tokens. Its average over a response is **TPOT**, time per output token.
+- **End-to-end latency** for a response of $n$ tokens:
+
+<Breakdown
+  tex="T_{\text{e2e}} = \text{TTFT} + (n-1)\cdot\text{TPOT}"
+  parts={[
+    ['\\text{TTFT}', 'queueing plus prefill: set by load and prompt length'],
+    ['n - 1', 'the remaining tokens after the first one'],
+    ['\\text{TPOT}', 'one decode step: set mostly by memory bandwidth and batch size'],
+  ]}
+/>
+
+**Worked example.** TTFT is 300 ms, the response has 200 tokens, and TPOT is 25 ms. Then $T_{\text{e2e}} = 0.3 + 199 \times 0.025 = 5.275$ s. The user sees $1/0.025 = 40$ tokens per second once text starts.
+
+How fast is fast enough? Most adults read [175 to 300 words per minute](https://doi.org/10.1016/j.jml.2019.104047). At 0.75 words per token that is roughly 4 to 7 tokens per second, so a chat interface with TPOT under about 100 ms already streams faster than most people read. Below that, TTFT dominates how fast the product _feels_. For agents and pipelines nobody watches the stream, so $T_{\text{e2e}}$ is what matters, and a 2,000-token tool call at 25 ms TPOT takes 50 s no matter how quick the first token was.
+
+## Why percentiles
+
+Suppose 99 requests take 0.2 s and one takes 20 s. The mean is about 0.4 s, which looks fine. But one user in a hundred waited 20 seconds, and at a million requests a day that is ten thousand angry users. The **p99** (99th percentile) catches exactly that: it is the latency 99% of requests beat.
+
+Tails matter even more when requests fan out ([Dean and Barroso, 2013](https://doi.org/10.1145/2408776.2408794)). If an agent step waits on 10 independent model calls, each with a p99 of 1 s, the chance that all 10 finish under 1 s is $0.99^{10} \approx 0.90$. One step in ten hits at least one tail call. The p99 of a component becomes roughly the p90 of the system.
+
+## Why tails explode under load
+
+The slow requests are usually not slow to _compute_; they are slow because they **waited**. Queueing theory gives the shape. For the simplest queue (random arrivals, one server, called M/M/1) with load $\rho$, the mean waiting time is
+
+$$
+\bar{W} = \frac{\rho}{1-\rho}\, S
+$$
+
+where $S$ is the service time. At $\rho = 0.5$ the average wait equals one service time. At $\rho = 0.9$ it is 9 service times. At $\rho = 0.99$ it is 99. The tail is several times worse than the mean, because it comes from the occasional burst of arrivals. In this model the p99 wait is about 8 service times at $\rho = 0.5$ and 45 at $\rho = 0.9$.
+
+## See it
+
+<LatencyViz />
+
+<Callout type="try">
+1. At load 0.5, read off p50 and p99. The median is close to the bare prefill time, about 0.27 s; the p99 is about 2 s, seven times larger.
+2. Slide the load to 0.8, then 0.9. The p50 creeps up; the p99 marker leaves the chart.
+3. Set the SLO to 1 s and find the highest load at which at least 99% of requests still meet it. It is under 0.3: that load, not 100%, is the real capacity of this server for this SLO.
+4. Change TPOT and watch the top strip: decode time dominates $T_{\text{e2e}}$ for any response longer than a few dozen tokens.
+</Callout>
+
+## Goodput
+
+Throughput counts every request the server finishes. **Goodput** counts only the ones that met every SLO. If a server finishes 10 requests per second but only 75% meet both the TTFT and the TPOT target, its goodput is 7.5 requests per second. Pushing load higher often raises throughput while goodput falls, because more requests land in the tail. Serving papers since [DistServe](https://arxiv.org/abs/2401.09670) (2024) optimize goodput directly, and it is the right number to put on a capacity plan.
+
+<Callout type="plain">
+  Measure the first token, the gaps after it, and the total, at p50 and p99. Keep servers below the load where the tail blows up, and count only requests that
+  met their targets.
+</Callout>
+
+<Callout type="interview">
+  "What metrics would you use for an LLM serving system?" Name TTFT and TPOT (or ITL) separately, since they are set by different phases, each at p50 and p99;
+  throughput in tokens per second; and goodput under an SLO. Then say which matters for the product: TTFT for chat, end-to-end for agents and batch jobs.
+  Mentioning that load must stay below saturation because queueing delay grows like $\rho/(1-\rho)$ is a strong signal.
+</Callout>
+
+<Callout type="prod">
+  Benchmark with an **open-loop** load generator that sends requests at a fixed rate, the way real users do. A closed-loop tool that waits for each response
+  before sending the next one slows down exactly when the server does, hides the queue, and reports tails that are far too optimistic ([Schroeder et al., 2006](https://www.usenix.org/conference/nsdi-06/open-versus-closed-cautionary-tale)). Measure from the client,
+  with streaming on, after a warm-up period.
+</Callout>
+
+## Check yourself
+
+<Question>
+A response of 401 tokens has a TTFT of 0.4 s and an end-to-end latency of 8.4 s. What is its TPOT, and how many tokens per second did the user see?
+
+<Answer>
+$\text{TPOT} = (8.4 - 0.4)/(401 - 1) = 8/400 = 20$ ms, so the stream ran at $1/0.020 = 50$ tokens per second.
+</Answer>
+</Question>
+
+<Question>
+An agent step calls a retrieval service and four model replicas in parallel and waits for all five. Each has a p99 of 2 s. Roughly what fraction of steps take longer than 2 s?
+
+<Answer>
+All five finish under 2 s with probability $0.99^5 \approx 0.951$, so about 5% of steps exceed 2 s. The component p99 has become the system p95.
+</Answer>
+</Question>
+
+<Question>
+A server's mean service time is 0.2 s. Using the M/M/1 formula, what is the mean queueing delay at 60% and at 95% load?
+
+<Answer>
+At $\rho = 0.6$: $\bar{W} = (0.6/0.4) \times 0.2 = 0.3$ s. At $\rho = 0.95$: $\bar{W} = (0.95/0.05) \times 0.2 = 3.8$ s. A 58% increase in load gives almost 13× more waiting.
+</Answer>
+</Question>
+
+<Question>
+A server handles 20 requests per second. 90% meet the TTFT SLO, 85% meet the TPOT SLO and 80% meet both. What is its goodput?
+
+<Answer>
+Goodput counts requests that meet *every* SLO: $0.80 \times 20 = 16$ requests per second. The individual attainment numbers are not enough on their own, because the failures can overlap or not.
+</Answer>
+</Question>

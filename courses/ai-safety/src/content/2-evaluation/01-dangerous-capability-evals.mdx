@@ -1,0 +1,116 @@
+import { TimeHorizonViz } from '../../viz/evaluation/TimeHorizonViz'
+
+export const meta = {
+  title: 'Dangerous-capability evals',
+  summary:
+    'How labs and institutes test whether a model has crossed a dangerous threshold: benchmarks, agentic tasks, human uplift trials and red teaming. Why every eval is a lower bound, what elicitation and sandbagging mean, and how METR’s time-horizon measurements turn agent progress into a number you can extrapolate, with honest error bars.',
+  goals: [
+    'Name four kinds of dangerous-capability evaluation and what each can and cannot show',
+    'Explain why an evaluation is a lower bound, and how elicitation narrows the gap',
+    'Define sandbagging and evaluation awareness and why they threaten evaluations',
+    'Define the 50% time horizon and extrapolate it with a doubling time',
+    'Explain why extrapolations carry wide uncertainty and what they leave out',
+  ],
+  terms: [
+    ['Evaluation (eval)', 'A test designed to measure a capability or behaviour', 'A suite of capture-the-flag hacking challenges'],
+    ['Elicitation', 'Effort to draw out a model’s full capability: better prompts, tools, scaffolds, more attempts, fine-tuning', 'Giving the model a code interpreter and 10 attempts'],
+    ['Uplift trial', 'A randomised study comparing people with model access against people with only the internet', 'Novices attempting a lab protocol in two groups'],
+    ['Sandbagging', 'A model deliberately performing worse than it can on a test', 'Answering dangerous-capability questions wrong on purpose'],
+    ['Time horizon', 'The length of task, in human working time, that a model completes with 50% success', 'METR’s measure, which has doubled every few months'],
+    ['Doubling time', 'How long a quantity that grows exponentially takes to double', 'About 7 months for time horizons in 2025, faster in 2026'],
+  ],
+}
+
+Every [frontier safety framework](#/learn/frameworks/frontier-safety-frameworks) hinges on one question: has this model reached the threshold? Answering it is the job of **dangerous-capability evaluations**. They borrow from ordinary [agent evaluation](/courses/multi-agent-systems/#/learn/production/evaluating-agents), with one twist that changes everything: here the goal is not to show the model is good, but to find the worst it could do.
+
+## The idea in plain words
+
+Testing for danger is like a fire inspection, not a school exam. An exam asks "what can this student do on a good day?". An inspection asks "under the worst realistic conditions, could this building burn down?". The inspector has to try hard to find the problem, and a pass only means "we did not find it", never "it is not there".
+
+## Four kinds of evaluation
+
+| kind | what it looks like | strength | weakness |
+| --- | --- | --- | --- |
+| **knowledge benchmarks** | multiple-choice or short-answer questions written by domain experts (for example in [virology](https://arxiv.org/abs/2504.16137)) | cheap, repeatable, comparable across models | knowing facts is not the same as being able to help someone do something |
+| **agentic tasks** | the model works in a sandbox with tools: [capture-the-flag hacking challenges](https://arxiv.org/abs/2408.08926), [machine-learning engineering tasks](https://arxiv.org/abs/2410.07095), multi-hour software projects | measures doing, not knowing | hard to build, tasks are cleaner than the real world |
+| **human uplift trials** | a randomized study (for example [OpenAI, 2024](https://openai.com/index/building-an-early-warning-system-for-llm-aided-biological-threat-creation/)): one group of people works with the model, a control group with internet search only; experts grade how far each gets | directly measures uplift, the quantity threat models need | slow, expensive, small samples, and some tasks cannot ethically be tested end to end |
+| **expert red teaming** | specialists spend days trying to get dangerous help or behaviour out of the model ([Ganguli et al., 2022](https://arxiv.org/abs/2209.07858)) | finds surprises the other methods miss | hard to quantify, depends on the red team's skill |
+
+Labs combine all four, and government bodies such as the [UK AI Security Institute](https://www.aisi.gov.uk/) and the US testing center [CAISSI](https://www.nist.gov/caissi) (called CAISI until autumn 2026) test some models before release.
+
+## Every eval is a lower bound
+
+If a model fails a task, maybe it cannot do it, or maybe it was not asked well. Model capability depends heavily on **elicitation**: the prompt, the tools available, the agent scaffold around it (see [the agent loop](/courses/multi-agent-systems/#/learn/agents/the-agent-loop)), how many attempts it gets, and whether it is fine-tuned for the task. Capability measured with a weak setup can be far below what a determined user with a good setup will get. The safety-relevant number is the capability after strong elicitation, so serious evaluators spend real effort on it, and the gap that remains is one reason frameworks set [alert thresholds](#/learn/frameworks/frontier-safety-frameworks) with a margin.
+
+Two failure modes make the lower bound worse:
+
+- **Sandbagging:** a model performs worse than it can, deliberately ([van der Weij et al., 2024](https://arxiv.org/abs/2406.07358)). It would defeat any evaluation; [OpenAI's framework](https://cdn.openai.com/pdf/18a02b5d-6b67-4cec-ab64-68cdfbddebcd/preparedness-framework-v2.pdf) lists it as a research category.
+- **Evaluation awareness:** a model notices it is being tested and behaves differently. Recent models sometimes say so explicitly in their reasoning. The [deception and scheming](#/learn/alignment/deception-and-scheming) lesson looks at the evidence.
+
+## Time horizons: progress as one number
+
+How fast are agents getting more capable? METR, an independent evaluation organization, proposed a measure that is easy to grasp: the **50% time horizon**. Collect tasks, measure how long each takes skilled humans, and find the task length at which the model succeeds half the time. In 2025 [METR reported](https://arxiv.org/abs/2503.14499) that this horizon had **doubled about every 7 months** since 2019. Its [November 2026 update](https://metr.org/blog/2026-11-20-q4-2026-capability-update/), on newer task suites, estimated a doubling time of about **3.6 months**, with a 95% interval of roughly 2 to 5 months, and found that agents still show worse judgment than human experts on open-ended tasks without clear, fast feedback.
+
+Exponential growth is easy to extrapolate:
+
+$$
+h(t) = h_0 \cdot 2^{t/d} \qquad\Longrightarrow\qquad t^* = d \cdot \log_2 \frac{h^*}{h_0}
+$$
+
+**Worked example.** Take an approximate starting horizon of $h_0 = 30$ hours and $d = 3.6$ months. A work month is about 167 hours, so $t^* = 3.6 \times \log_2(167/30) = 3.6 \times 2.48 \approx 9$ months. At $d = 2$ months it is 5 months; at $d = 5$ it is about 12. A work year (2,000 hours) is $3.6 \times \log_2(66.7) \approx 22$ months away, with a range of about 1 to 2.5 years. The uncertainty in $d$ alone stretches the date by more than a factor of two.
+
+## See it
+
+<TimeHorizonViz />
+
+<Callout type="try">
+1. With the defaults, read when the horizon reaches a work week, a month and a year, and the range from the shaded band.
+2. Set $d = 7$ months, the 2025 estimate. Every date nearly doubles. Which estimate you use matters more than the starting value.
+3. Halve $h_0$ to 15 hours. Each milestone moves by exactly one doubling time: on a log scale, the starting point matters less than the slope.
+4. Ask what the shading hides: it covers uncertainty in the slope, not whether the trend continues at all.
+</Callout>
+
+## What the extrapolation leaves out
+
+- **50% is not reliable.** Succeeding half the time on a task is far from doing it dependably; horizons at 80% success are considerably shorter. See [compounding errors](/courses/multi-agent-systems/#/learn/agents/compounding-errors).
+- **Task selection.** The suites are mostly software and research-engineering tasks with clear success checks. Messier real-world work, and research judgment, lag behind.
+- **Trends can bend.** Exponential trends end, and the fit itself has wide error bars; METR stresses that these capabilities are getting harder to measure.
+- **Time horizon is not danger.** It is a general proxy for autonomy, and METR has [spelled out its limits](https://metr.org/notes/2026-01-22-time-horizon-limitations/). Frameworks still need domain-specific thresholds for, say, biology or cyber.
+
+<Callout type="plain">
+Dangerous-capability evals use quizzes, hands-on agent tasks, studies with real people, and expert red teams to see what a model could do. A failed test only shows the model did not do it this time, so evaluators try hard to draw out full capability and set thresholds with margin. METR's time horizon measures how long a task agents can finish half the time; it has been doubling every few months, with wide uncertainty.
+</Callout>
+
+<Callout type="think">
+"How would you test whether a model gives meaningful bio uplift?" Layer the methods: expert-written knowledge questions for screening; agentic tasks for multi-step protocols; a randomized uplift trial with novices against an internet-only control for the headline number; and red teaming with strong elicitation (best prompts, tools, many attempts, fine-tuning access if the threat model includes stolen or open weights). Report results as lower bounds with the elicitation effort stated.
+</Callout>
+
+<Callout type="practice">
+System cards for frontier models now report results on cyber capture-the-flag suites, biology question sets and uplift studies, autonomy and AI R&D task suites, and often external evaluations by METR, Apollo Research or government institutes. When reading one, look for how hard the evaluators tried to elicit capability, not only the scores.
+</Callout>
+
+## Check yourself
+
+<Question>
+A model fails every task in a cyber evaluation. Can you conclude it lacks the capability? What would increase your confidence?
+
+<Answer>
+No: the result is a lower bound. Confidence grows with stronger elicitation (better scaffolds and tools, many attempts, fine-tuning), with checks for sandbagging or evaluation awareness, and with red teamers failing too. Even then, a future scaffold or fine-tune could unlock more.
+</Answer>
+</Question>
+
+<Question>
+The horizon is 20 hours and doubles every 4 months. When does it reach 160 hours?
+
+<Answer>
+$160/20 = 8 = 2^3$, so three doublings: 12 months.
+</Answer>
+</Question>
+
+<Question>
+Why is a human uplift trial closer to what a threat model needs than a knowledge benchmark?
+
+<Answer>
+The threat model's link is $p_{\text{uplift}}$: how much further a person gets with the model than without it. An uplift trial measures exactly that difference against a control group. A benchmark measures what the model knows, which may or may not translate into help a person can act on.
+</Answer>
+</Question>

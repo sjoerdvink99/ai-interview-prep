@@ -1,0 +1,106 @@
+import { ReflexionViz } from '../../viz/experience/ReflexionViz'
+
+export const meta = {
+  title: 'Learning from failure in words',
+  summary: 'After a failed attempt, an agent writes down what went wrong and reads it before the next attempt. This is learning without training.',
+  goals: [
+    'Describe the loop of Reflexion',
+    'Explain what a written lesson has that a score does not have',
+    'Say what goes wrong when the feedback is weak',
+  ],
+  terms: [
+    ['Episode', 'One complete attempt at a task.', 'From reading the question to handing in the code'],
+    ['Reflection', 'A short written lesson about why an attempt failed.', '"I counted the largest number twice"'],
+    ['Reflexion', 'A method in which an agent stores its reflections and reads them before it tries again.', 'Three attempts with two notes'],
+  ],
+  papers: ['shinn-2023'],
+}
+
+You fail a driving test. The examiner says "failed" and walks away. A week later you take it again. How much better will you do? Now imagine that you had written down "I did not look over my shoulder before turning."
+
+## The idea in plain words
+
+A score tells you that something was wrong. A sentence can tell you what was wrong and what to do about it. A person who keeps such sentences in a notebook improves faster than one who only counts failures.
+
+A language model can read, so it can use the same notebook. Nobody has to change its weights.
+
+## Reflexion
+
+[Shinn et al. (2023)](https://arxiv.org/abs/2303.11366) called this method **Reflexion**. One complete attempt is an **episode**. After a failed episode, the agent writes a **reflection**, which is a short lesson. The lesson goes into the prompt of the next episode.
+
+<ReflexionViz />
+
+<Callout type="try">
+
+1. Step through the example. Find the moment when new information enters from outside. It is step 2, the test.
+2. Compare the test result in step 2 with the note in step 3. The note adds the cause and a plan.
+3. In step 5, the prompt is longer and the model is the same.
+
+</Callout>
+
+The difference with [fixing a draft](#/learn/answers/fixing-a-draft) is step 2. There, the model judged its own text. Here, the tests judge the code.
+
+## What it gained
+
+- On the programming benchmark HumanEval, the agent solved 91% of the problems. The best earlier result, from GPT-4, was 80%.
+- In AlfWorld, a text game with household tasks, it finished 130 of 134 tasks after several attempts.
+
+It did not work everywhere. On WebShop, where an agent must search a shop for a product, reflections hardly helped. The agent needed very different search words, and its notes kept it close to its first idea.
+
+<Callout type="example">
+
+Compare three things an agent can learn from the same failure.
+
+| Feedback | What the agent can do with it |
+| --- | --- |
+| "0 points" | Try something else, without knowing what |
+| "Failed on the input 5, 5, 4" | Fix this case |
+| "I counted the largest number twice. Remove doubles first." | Fix this case and all cases like it |
+
+The last one is a reflection. It is useful only if it is true.
+
+</Callout>
+
+<Callout type="warn">
+
+**Trusting the explanation.** The model guesses why it failed. A wrong guess goes into memory and leads the next attempt astray. The test shows that the attempt failed, and it does not show that the explanation is right.
+
+</Callout>
+
+<Callout type="research">
+
+A reflection could be more than free text. Imagine a record with the action that failed, the assumption behind it and the check that would have caught it. Such records can be compared, merged and tested. This connects to the question of [what to remember](#/learn/experience/what-to-remember).
+
+</Callout>
+
+<Callout type="plain">
+
+Reflexion turns a failure into a written lesson and reads it before the next attempt. The lesson carries more than a score. It needs feedback from outside, and it helps only if the lesson is true.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What does Reflexion change, the weights or the prompt?
+
+<Answer>
+The prompt. The lesson is added to the text that the model reads. If you delete the lesson, the agent is back where it started.
+</Answer>
+</Question>
+
+<Question>
+Why is a test suite so helpful in this loop?
+
+<Answer>
+It brings in information that the model does not have. It shows whether the code fails and on which input.
+</Answer>
+</Question>
+
+<Question>
+An agent fails because a website was down. Its note says "never use this website". What happens next?
+
+<Answer>
+It avoids a useful website from now on. The failure was real, and the explanation was wrong. A false lesson can do lasting harm.
+</Answer>
+</Question>

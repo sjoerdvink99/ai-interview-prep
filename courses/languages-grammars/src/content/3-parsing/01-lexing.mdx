@@ -1,0 +1,104 @@
+import { LexerViz } from '../../viz/LexerViz'
+
+export const meta = {
+  title: 'Lexical analysis',
+  summary: 'The first phase of most compilers: chop characters into tokens with regular expressions, the longest match first.',
+  plain: 'Before a compiler can understand a program, it groups the raw characters into words, the way you read "if x1 is at most 10" as words rather than letters. This step is called lexing. Each kind of word (keyword, name, number, operator) is described by a regular expression, and two simple tie-breaking rules decide what to do when more than one kind matches.',
+  terms: [
+    ['lexer', 'The program that turns a stream of characters into a stream of tokens; also called a scanner or tokenizer.'],
+    ['token type', 'A category of word, such as identifier, number, keyword or operator.'],
+    ['lexeme', 'The actual characters that were matched, such as x1 or 10.'],
+    ['token', 'A token type paired with its lexeme, usually also with its position in the source.'],
+    ['identifier', 'A name chosen by the programmer, such as a variable or function name.'],
+    ['keyword', 'A word reserved by the language, such as if or while, that cannot be used as a name.'],
+    ['maximal munch', 'The rule that the lexer always takes the longest piece of text that any token pattern matches.'],
+    ['rule priority', 'The tie-breaking rule that, among matches of the same length, the pattern listed first wins.'],
+  ],
+  goals: [
+    'Distinguish a token type, a lexeme and a token',
+    'Explain maximal munch and rule priority',
+    'Explain why lexing is regular while parsing is context-free',
+    'Predict how a lexer tokenizes tricky input like iffy or <=',
+  ],
+  notation: [
+    ['\\langle \\textsf{id}, \\texttt{x1} \\rangle', 'token id with lexeme x1', 'A token: type plus the matched text'],
+    ['R_{\\textsf{id}} = [A\\text{-}Za\\text{-}z\\_]\\,\\backslash w^*', 'the id pattern', 'A regular expression per token type'],
+    ['\\text{maximal munch}', 'longest match', 'Always take the longest prefix any rule matches'],
+  ],
+}
+
+**The problem:** turn a flat stream of characters into a stream of meaningful words, so that the parser does not have to think about individual letters, spaces or digits.
+
+## From characters to words
+
+A program arrives as a long string of characters. Writing a grammar directly over characters would be slow, and the grammar would be cluttered with details about spaces and digits. So most compilers first run a **lexer** (also called a scanner or tokenizer). The lexer groups characters into **tokens** and throws away whitespace and comments.
+
+For example, the source text `if (x1 <= 10)` becomes six tokens:
+
+$$
+\langle\textsf{kw}, \texttt{if}\rangle\ \langle\textsf{punct}, \texttt{(}\rangle\ \langle\textsf{id}, \texttt{x1}\rangle\ \langle\textsf{op}, \texttt{<=}\rangle\ \langle\textsf{num}, \texttt{10}\rangle\ \langle\textsf{punct}, \texttt{)}\rangle
+$$
+
+Read each pair in angle brackets as "a token of this kind, made of these characters". Three words are worth keeping apart:
+
+- **Token type**: the category, such as `id` (an **identifier**, a name the programmer chose), `num`, `op` or `kw` (a **keyword**, a word the language reserves, like `if`).
+- **Lexeme**: the actual characters matched, such as `x1` or `10`.
+- **Token**: the pair ⟨type, lexeme⟩, usually with its position in the file, for error messages.
+
+The parser then works with token *types* only: they become the terminal alphabet $\Sigma$ of its grammar. The grammar says `id`, not every possible name.
+
+## One pattern per type, and two tie-breakers
+
+Each token type is described by a regular expression (lesson 1.4). For example, an identifier is a letter or underscore followed by any number of letters, digits or underscores.
+
+At any position in the text, several patterns may match, and they may match pieces of different lengths. Two rules settle which wins:
+
+1. **Maximal munch**: take the *longest* match. So `<=` is one operator, not `<` followed by `=`, and `iffy` is one identifier, not the keyword `if` followed by `fy`.
+2. **Priority**: among matches of the *same* length, the rule listed *first* wins. So `if` on its own is a keyword rather than an identifier, but only if the keyword rule comes before the identifier rule.
+
+## Try it
+
+The figure colours each token by its type. Click a token to see every rule that matched at that position and how long each match was.
+
+<LexerViz />
+
+What to watch:
+
+- Switch to *first match* mode. `iffy` now splits into `if` + `fy`, because the keyword rule comes first and matches the first two letters. That is why lexers use the longest match.
+- Switch back, then choose *id first* order. Now `if` itself becomes an identifier, because both rules match two characters and the identifier rule is listed first. That is why keyword rules go first.
+
+## How real lexers work
+
+Lexer generators (lex, flex, [re2c](https://doi.org/10.1145/176454.176487), logos) combine all the token patterns into one big DFA, using the constructions of module 1, and label each accepting state with its token type. [Johnson et al. (1968)](https://doi.org/10.1145/364175.364185) described an early generator of this kind. Maximal munch then means: keep running the DFA as long as it can continue, remember the last accepting state you passed, and when the DFA gets stuck, go back to that point and emit the token.
+
+For the tokens of typical languages the lexer goes back only a few characters, so lexing takes time proportional to the length of the input. (In the big-O notation of lesson 2.8, that is $O(n)$, or *linear time*.) For some unusual sets of tokens, going back again and again makes this simple method quadratic. [Reps (1998)](https://doi.org/10.1145/276393.276394) showed how to keep it linear by remembering failed attempts.
+
+<Callout type="lens">
+LLM tokenizers are lexers too, but they are learned from data (byte-pair encoding, BPE, [Sennrich et al., 2016](https://arxiv.org/abs/1508.07909)) rather than designed. Their tokens rarely line up with the terminals of a grammar: `{"` may be one token, while a single JSON key may be split across three. This mismatch is a central difficulty when forcing a model's output to follow a grammar (lesson 6.4), and a reminder that the choice of alphabet (lesson 0.3) affects everything downstream.
+</Callout>
+
+## Check yourself
+
+<Question>
+In `count = 42`, what are the lexemes, and what are their token types?
+
+<Answer>
+Three lexemes: `count` (identifier), `=` (operator) and `42` (number). The spaces are skipped.
+</Answer>
+</Question>
+
+<Question>
+How does a maximal-munch C lexer tokenize `x+++y`?
+
+<Answer>
+`x`, `++`, `+`, `y`, so the parser sees `(x++) + y`. At the first `+`, the longest operator that matches is `++`. Maximal munch commits greedily, even though another split (`x + ++y`) would also have made sense.
+</Answer>
+</Question>
+
+<Question>
+Why is lexing done with regular expressions instead of the grammar?
+
+<Answer>
+Words such as names, numbers and operators have flat structure with no nesting, so regular expressions are enough. Regular languages are recognized by a DFA in linear time, which is faster and simpler than context-free parsing. The grammar can then work over a much smaller alphabet of token types.
+</Answer>
+</Question>

@@ -1,0 +1,168 @@
+import { PowerViz } from '../../viz/statistics/PowerViz'
+
+export const meta = {
+  title: 'How many questions do you need?',
+  summary: 'Decide how small a difference you want to see, then compute the size of the test before you run it.',
+  goals: [
+    'Explain what the power of a test is',
+    'Compute how many questions you need for a given difference',
+    'Find the smallest difference an existing test can show',
+    'Know when repeated answers help and when they do not',
+  ],
+  terms: [
+    ['Power', 'The chance that your test finds a difference that is really there.', '80% is the usual goal'],
+    [
+      'Minimum detectable effect',
+      'The smallest real difference your test finds with the power you chose.',
+      '13 points on a test with 198 questions',
+    ],
+    [
+      'Variance',
+      'How spread out a set of numbers is. It is the average squared distance from the mean.',
+      'High when two models often disagree',
+    ],
+  ],
+}
+
+You improved a model, and you expect it to be 3 points better. You test it on 300 questions and find no clear difference.
+
+Did the improvement fail? Or could your test never have seen it?
+
+## The idea in plain words
+
+You are looking for a small bird in a tree far away. With your bare eyes you see nothing. That does not mean there is no bird. You need binoculars.
+
+The number of questions is the strength of your binoculars. A few questions can show a gap of 20 points. To see a gap of 1 point, you need thousands.
+
+The chance that your test finds a difference that is really there is called its **power**. Most researchers aim for 80%, a convention from [Jacob Cohen](https://doi.org/10.1037/0033-2909.112.1.155). That still means you miss one in five real differences. [Card and colleagues](https://arxiv.org/abs/2010.06595) found that many experiments in language research have too little power.
+
+## See it
+
+Choose how large the real gap is and how often the two models disagree. The curve shows the chance to find the gap.
+
+<PowerViz />
+
+<Callout type="try">
+
+1. Start with a gap of 3 points and 300 questions. You have a 32% chance to find it. The test misses a real improvement two out of three times.
+2. Move to 1,000 questions. The chance rises to 78%. You reach 80% at 1,039 questions.
+3. Set the gap to 6 points. Now 254 questions are enough.
+4. Set the gap to 1 point. You need 9,411 questions.
+5. Go back to 3 points and let the models differ on 24% of the questions. You now need 2,086. More disagreement means more noise.
+
+</Callout>
+
+## The formula
+
+<Breakdown
+  tex="n = \frac{(1.96 + 0.84)^2 \times V}{\delta^2}"
+  parts={[
+    ['n', 'the number of questions you need'],
+    ['1.96', 'the number of standard errors for a 95% interval'],
+    ['0.84', 'the extra distance that gives you 80% power'],
+    ['V', 'the variance of the difference per question, which grows when the models disagree more'],
+    ['\\delta', 'the smallest real gap you want to find, as a fraction'],
+  ]}
+/>
+
+The gap is squared and sits at the bottom. **Half the gap needs four times the questions.**
+
+When both models answer once and answers are right or wrong, $V$ is easy to find. Take the fraction of questions where exactly one of them is right and subtract the squared gap. You saw this in [comparing two models](#/learn/statistics/comparing-two-models).
+
+<Callout type="example">
+
+[Miller](https://arxiv.org/abs/2411.00640) works out the size for a gap of 3 points with a variance of 1/9.
+
+1. $1.960 + 0.842 = 2.802$, and its square is 7.85.
+2. Multiply by 1/9 to get 0.872.
+3. Square the gap to get $0.03^2 = 0.0009$.
+4. Divide 0.872 by 0.0009 to get **969 questions**.
+
+That is why the paper advises new evals to have at least 1,000 questions.
+
+</Callout>
+
+## Turning the question around
+
+Often the test already exists. Then ask what it can show. Solve the same formula for the gap.
+
+<Breakdown
+  tex="\delta = 2.80 \times \sqrt{\frac{V}{n}}"
+  parts={[
+    ['\\delta', 'the minimum detectable effect, or the smallest real gap you find 80% of the time'],
+    ['2.80', '1.96 plus 0.84'],
+    ['V', 'the variance of the difference per question'],
+    ['n', 'the number of questions in the test'],
+  ]}
+/>
+
+Take a test with 300 questions and a variance of 0.12. Divide to get 0.0004. The square root is 0.02, and times 2.80 that is **5.6 points**. If you expect 3 points, this test is too small.
+
+## Can you ask the same question many times?
+
+Many models give a different answer each time. That adds a second kind of luck. You can reduce it by asking each question several times and averaging.
+
+The variance then has two parts.
+
+<Breakdown
+  tex="V = \omega^2 + \frac{\sigma_A^2}{K} + \frac{\sigma_B^2}{K}"
+  parts={[
+    ['\\omega^2', 'how much the real gap between the models changes from question to question'],
+    ['\\sigma_A^2,\\ \\sigma_B^2', 'how much the answers of model A and model B change when you ask the same question again'],
+    ['K', 'how many times you ask each model each question'],
+  ]}
+/>
+
+Asking again shrinks the last two parts. It does nothing for the first. Only new questions shrink that one.
+
+Miller gives an example with 198 questions, $\omega^2 = 1/9$ and $\sigma^2 = 1/6$ for both models.
+
+- With one answer each, $V = 0.111 + 0.167 + 0.167 = 0.444$. The smallest gap you can find is about 13 points.
+- With ten answers each, $V = 0.111 + 0.0167 + 0.0167 = 0.144$. It drops to about 7.5 points.
+- With endless answers, $V$ stays at 0.111. You never get below 6.6 points with these 198 questions.
+
+<Callout type="warn">
+
+**Adding questions until the result looks good.** If you check after every batch and stop as soon as the interval excludes zero, you give luck [many chances to fool you](https://doi.org/10.2307/2343787). Choose the number of questions first, then run the test once.
+
+</Callout>
+
+<Callout type="research">
+
+Do this calculation before you spend money. Run a small pilot of about 100 questions to see how often the two systems disagree. Put that in the formula. If you need more questions than you can afford, look for a larger effect or a narrower question. State the smallest effect your study could find in the paper, so readers can judge a result of "no difference".
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A test needs 1,000 questions to find a gap of 4 points. How many does it need for 2 points?
+
+<Answer>
+About 4,000. The gap is squared in the formula, so half the gap needs four times the questions.
+</Answer>
+</Question>
+
+<Question>
+What does a power of 80% mean?
+
+<Answer>
+If the gap is really as large as you assumed, 80 out of 100 such tests would find it. The other 20 would report no clear difference, even though there is one.
+</Answer>
+</Question>
+
+<Question>
+You have 50 questions and ask each one 100 times. Is that as good as 5,000 questions?
+
+<Answer>
+No. Repeating removes the luck in the model's answers. The luck in which 50 questions you picked stays, and only new questions reduce it.
+</Answer>
+</Question>
+
+<Question>
+A paper tests a new training method on 164 coding problems and reports "no significant difference". The variance per question is 0.15. What gap could the test have found?
+
+<Answer>
+0.15 divided by 164 is 0.000915. The square root is 0.0302, and times 2.80 that is about 8.5 points. A real improvement of 4 points would probably have been missed, so the paper cannot say the method does nothing.
+</Answer>
+</Question>

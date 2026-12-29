@@ -1,0 +1,144 @@
+import { LatentSpaceViz } from '../../viz/LatentSpaceViz'
+
+export const meta = {
+  title: 'Autoencoders and learned latent spaces',
+  summary: 'Instead of choosing a projection, learn one. Autoencoders squeeze data through a bottleneck, and VAEs shape that bottleneck into a smooth space you can walk around in.',
+  goals: [
+    'Describe an autoencoder as encoder → short code → decoder, and write its loss',
+    'Explain why a linear autoencoder finds the same subspace as PCA',
+    'Explain in words why the VAE penalty makes the latent space smooth',
+    'Write the reparameterization trick and say why it is needed',
+    'Contrast compressing autoencoders with the sparse autoencoders used in interpretability',
+  ],
+  notation: [
+    ['f_\\phi', 'encoder f phi', 'Network that turns an input into a short code; φ are its weights'],
+    ['g_\\theta', 'decoder g theta', 'Network that turns a code back into an input; θ are its weights'],
+    ['k \\ll D', 'k much smaller than D', 'The code is much shorter than the input: the bottleneck'],
+    ['\\hat{\\mathbf{x}}', 'x hat', 'The reconstruction: encode, then decode'],
+    ['\\|\\mathbf{x} - \\hat{\\mathbf{x}}\\|^2', 'reconstruction error', 'How much the bottleneck lost'],
+    ['q_\\phi(\\mathbf{z} \\mid \\mathbf{x})', 'q phi of z given x', "The encoder's cloud of codes for input x"],
+    ['p(\\mathbf{z})', 'the prior', 'The standard Gaussian N(0, I) the codes are pushed toward'],
+    ['\\boldsymbol{\\mu},\\ \\boldsymbol{\\sigma}', 'mu, sigma', 'Center and spread of the code cloud the encoder outputs'],
+    ['\\odot', 'elementwise product', 'Multiply two vectors entry by entry'],
+    ['D_{\\mathrm{KL}}(q \\,\\|\\, p)', 'KL from q to p', "How far the encoder's cloud is from the prior"],
+  ],
+}
+
+Every method so far chose its map by a fixed rule: most variance for [PCA](#/learn/linear-algebra/pca), neighbourhoods for [UMAP](#/learn/dimensionality-reduction/umap). An **autoencoder** *learns* its own map with a neural network ([Hinton & Salakhutdinov, 2006](https://doi.org/10.1126/science.1127647)). Autoencoders are behind many generative models, and a variant of them, the sparse autoencoder, is one of the main tools of interpretability.
+
+## The idea: compress, then rebuild
+
+Think of describing a face over the phone in five words, so that your friend can draw it. You must pick the five words that matter most. An autoencoder does this with numbers:
+
+1. The **encoder** $f_\phi$ squeezes the input $\mathbf{x}$ (with $D$ numbers) into a short **code** $\mathbf{z}$ (with $k$ numbers, $k \ll D$).
+2. The **decoder** $g_\theta$ tries to rebuild the input from that code alone.
+3. Both are trained together so that the rebuilt input is as close as possible to the original:
+
+<Breakdown
+  tex="\mathcal{L}_{\text{AE}} = \|\mathbf{x} - g_\theta(f_\phi(\mathbf{x}))\|^2"
+  parts={[
+    ['f_\\phi(\\mathbf{x})', 'the code: the input squeezed into k numbers'],
+    ['g_\\theta(\\cdot)', 'the decoder rebuilding an input from the code'],
+    ['\\mathbf{x} - g_\\theta(\\dots)', 'what the rebuild got wrong, entry by entry'],
+    ['\\|\\cdot\\|^2', 'add up the squared errors; training makes this small'],
+  ]}
+/>
+
+The **bottleneck** (the short code) forces the network to keep only what matters for rebuilding: the main ways the data varies.
+
+**Worked example.** Images of $28 \times 28 = 784$ pixels squeezed into $k = 2$ numbers. The network must find the two most useful "knobs" that describe the images, for example thickness and slant of a handwritten digit.
+
+<Callout>
+A **linear** autoencoder (no nonlinear activations) trained with squared error learns the same subspace as PCA: its $k$ codes span the top $k$ principal components, though not necessarily as the same individual axes ([Baldi & Hornik, 1989](https://doi.org/10.1016/0893-6080%2889%2990014-2)). With nonlinear layers it can follow curved data, which is why it is often called **nonlinear PCA** ([Kramer, 1991](https://doi.org/10.1002/aic.690370209)).
+</Callout>
+
+## The problem with plain autoencoders
+
+Nothing in $\mathcal{L}_{\text{AE}}$ says what codes *between* training examples should decode to. The code space can be full of holes and folds. [Interpolating](#/learn/dimensionality-reduction/interpolation) between two codes, or picking a random code, often decodes to garbage.
+
+## Variational autoencoders: fill the holes
+
+A **VAE** ([Kingma & Welling 2014](https://arxiv.org/abs/1312.6114)) makes two changes:
+
+1. **Each input becomes a small cloud, not a point.** The encoder outputs a center $\boldsymbol{\mu}$ and a spread $\boldsymbol{\sigma}$, and the code is drawn at random from that cloud. The decoder must produce something sensible for *every* code in the cloud, not only its center.
+2. **All clouds are pulled toward the origin.** A penalty, the [KL divergence](#/learn/probability/entropy-and-kl), measures how far each cloud is from a standard Gaussian, the **prior** $p(\mathbf{z}) = \mathcal{N}(\mathbf{0}, I)$. This packs the clouds together so that they overlap and leave no gaps.
+
+<Breakdown
+  tex="\mathcal{L}_{\text{VAE}} = \underbrace{\mathbb{E}_{q_\phi(\mathbf{z}\mid\mathbf{x})}\big[\|\mathbf{x} - g_\theta(\mathbf{z})\|^2\big]}_{\text{rebuild well}} + \underbrace{D_{\mathrm{KL}}\big(q_\phi(\mathbf{z}\mid\mathbf{x}) \,\|\, p(\mathbf{z})\big)}_{\text{stay near the prior}}"
+  parts={[
+    ['q_\\phi(\\mathbf{z}\\mid\\mathbf{x})', "the encoder's cloud of codes for input x"],
+    ['\\mathbb{E}_{q_\\phi}[\\dots]', 'average the rebuild error over codes drawn from that cloud'],
+    ['D_{\\mathrm{KL}}(q_\\phi \\| p)', 'penalty for clouds that drift away from the standard Gaussian'],
+  ]}
+/>
+
+Minimizing this is the same as maximizing the **ELBO** (evidence lower bound), up to constants and the weighting of the rebuild term.
+
+<Callout type="plain">
+A plain autoencoder learns a code for each training input and leaves the space between codes undefined. A VAE blurs every code into a cloud and packs the clouds together, so almost every point near the origin decodes to something sensible. That is what makes the space smooth enough to walk around in.
+</Callout>
+
+### The reparameterization trick
+
+Training needs gradients, and "draw a random code from the cloud" is not something the [chain rule](#/learn/calculus/chain-rule) can pass through. The fix is to draw fixed noise first and then shift and scale it:
+
+<Breakdown
+  tex="\mathbf{z} = \boldsymbol{\mu} + \boldsymbol{\sigma} \odot \boldsymbol{\epsilon}, \qquad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, I)"
+  parts={[
+    ['\\boldsymbol{\\epsilon}', 'random noise from a standard Gaussian; it does not depend on the network'],
+    ['\\boldsymbol{\\sigma} \\odot \\boldsymbol{\\epsilon}', 'scale each noise entry by the spread the encoder chose'],
+    ['\\boldsymbol{\\mu} + \\dots', 'shift by the center the encoder chose'],
+  ]}
+/>
+
+**Worked example.** The encoder outputs $\mu = 1.0$ and $\sigma = 0.5$ for one code entry, and the noise draw is $\epsilon = -2$. Then $z = 1.0 + 0.5 \cdot (-2) = 0$. Now $z$ is an ordinary formula in $\mu$ and $\sigma$, so gradients flow back to them.
+
+## Exploring a latent space
+
+<LatentSpaceViz />
+
+<Callout type="try">
+1. Drag the blue point slowly inside the dashed circle. The big face changes smoothly: nearby codes decode to similar faces.
+2. Move only left and right, then only up and down. One direction mostly controls the smile, the other mostly the eyes, but the two mix a little, as they usually do in real models.
+3. Drag the point outside the dashed circle. The faces fall apart: the decoder is being asked about codes it never saw in training.
+</Callout>
+
+The grid of small faces is the **latent atlas**, the classic VAE picture: decode a grid of codes and lay the outputs out on that grid. The decoder here is a hand-built toy, but it behaves like a trained one.
+
+<Callout type="warn">
+Latent axes are rarely clean, human-meaningful factors. Training for "disentanglement" (for example β-VAE, [Higgins et al. 2017](https://openreview.net/forum?id=Sy2fzU9gl), which up-weights the KL term) helps somewhat, but without labels there is no guarantee that each axis means one thing ([Locatello et al., 2019](https://arxiv.org/abs/1811.12359)). Treat "this axis controls X" as a hypothesis to test across many inputs.
+</Callout>
+
+## Latent arithmetic
+
+In a smooth latent space you can steer by adding vectors. Take the average code of smiling faces, subtract the average code of neutral faces, and add the difference to any face's code ([Larsen et al., 2016](https://arxiv.org/abs/1512.09300)). This is the same difference-of-means recipe as an activation [steering vector](#/learn/steering/steering-vectors), applied to a generative model's latent space. It also works in [GAN](https://arxiv.org/abs/1511.06434) and [diffusion](https://arxiv.org/abs/2210.10960) latents.
+
+<Callout type="steer">
+Interpretability uses autoencoders with the **opposite** shape. A [sparse autoencoder](#/learn/steering/sparse-autoencoders) has a code that is much *longer* than its input ($k \gg D$), plus a penalty that keeps most code entries at zero. It does not compress activations into a few dense knobs; it spreads them over many sparse, more interpretable features. Same family of losses, opposite goal: untangle [superposition](#/learn/steering/superposition) instead of compressing.
+</Callout>
+
+## Check yourself
+
+<Question>
+The encoder outputs $\mu = 2$ and $\sigma = 0.1$, and the noise draw is $\epsilon = 3$. What code $z$ does the reparameterization trick produce?
+
+<Answer>
+$z = 2 + 0.1 \cdot 3 = 2.3$.
+</Answer>
+</Question>
+
+<Question>
+An autoencoder has $D = 784$ and $k = 784$, with no other constraint. What can go wrong?
+
+<Answer>
+It can learn to copy the input unchanged: perfect reconstruction and a useless code. The bottleneck ($k \ll D$), or some other constraint such as sparsity or noise, is what forces it to learn structure.
+</Answer>
+</Question>
+
+<Question>
+What happens to the latent space if you drop the KL term from the VAE loss?
+
+<Answer>
+The clouds are no longer pulled together, so codes can spread far apart with gaps between them. Picking a random code or interpolating between codes then often lands in a gap and decodes to garbage.
+</Answer>
+</Question>

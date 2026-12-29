@@ -1,0 +1,122 @@
+import { HierarchyViz } from '../../viz/gpus/HierarchyViz'
+
+export const meta = {
+  title: 'The memory hierarchy',
+  summary: 'From registers to disk, each level is bigger and slower than the one above. Fast kernels are the ones that fetch a byte from far away once and use it many times up close.',
+  goals: [
+    'List the levels of GPU memory with their rough size, bandwidth and latency',
+    'Explain why on-chip SRAM is tiny compared with HBM, and why that matters',
+    'Compute the effective bandwidth of a kernel from its reuse factor',
+    'Estimate the HBM traffic of a matrix multiply with and without tiling',
+  ],
+  notation: [
+    ['\\text{HBM}', 'high-bandwidth memory', 'The GPU’s main memory: 80 GB at 3.35 TB/s on an H100'],
+    ['\\text{SRAM}', 'S-RAM', 'On-chip memory: registers, shared memory, L1 and L2 caches'],
+    ['r', 'r', 'Reuse factor: how many times each byte fetched from HBM is used'],
+    ['h = 1 - 1/r', 'h', 'Share of accesses served from fast memory'],
+    ['\\beta_{\\text{eff}}', 'beta effective', 'The bandwidth a kernel effectively sees, averaged over levels'],
+  ],
+}
+
+The [roofline](#/learn/gpus/roofline) treats memory as one thing with one bandwidth. Inside the chip there is a whole ladder of memories, and the gap between the top and the bottom is two orders of magnitude. The growing distance between processor and memory speed is known as the memory wall ([Wulf and McKee, 1995](https://doi.org/10.1145/216585.216588)). Nearly every important kernel optimization, from tiled matmul to FlashAttention, is a way of staying near the top of the ladder.
+
+## The idea in plain words
+
+Think of a desk, a bookshelf and a library across town. The desk holds a few papers but you can glance at them instantly. The library holds everything but each trip takes an hour. A good researcher does not walk to the library for every sentence: they bring back a stack of books and work through them at the desk. A good kernel does the same with bytes.
+
+## The ladder on an H100
+
+| level | size (whole GPU) | bandwidth | latency |
+| --- | --- | --- | --- |
+| Registers | 256 KB per SM, ~34 MB total | ~370 TB/s | ~1 cycle |
+| Shared memory / L1 | 256 KB per SM, ~34 MB total | ~31 TB/s | ~30 cycles |
+| L2 cache | 50 MB | ~5.5 TB/s | ~250 cycles |
+| HBM3 | 80 GB | 3.35 TB/s | ~650 cycles |
+| Host DRAM over PCIe | ~1–2 TB per node | 64 GB/s | microseconds |
+| NVMe SSD | tens of TB | ~7 GB/s | ~100 µs |
+
+On-chip values are rough: they depend on clock and access pattern. The first two bandwidths are calculated peaks for 132 SMs at 1.83 GHz. Shared memory delivers 128 bytes per cycle in each SM. The registers feed 128 lanes with three 4-byte numbers each. The L2 value was [measured](https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth) on the slower PCIe card. What matters is the shape. All the fast memory on the chip together is about 100 MB, a thousand times smaller than HBM. A single 4096 × 4096 BF16 weight matrix (34 MB) would already fill the shared memory of every SM.
+
+**Shared memory** is the level programmers control directly: a block of threads loads a tile from HBM into shared memory once, synchronizes, and then every thread reads from it many times. Caches (L1, L2) do something similar automatically but less predictably.
+
+## Reuse is everything
+
+Suppose each byte fetched from HBM is then used $r$ times from fast memory. A share $h = 1 - 1/r$ of accesses hit the fast level, and the bandwidth the arithmetic units effectively see is
+
+<Breakdown
+  tex="\beta_{\text{eff}} = \left(\frac{h}{\beta_{\text{fast}}} + \frac{1-h}{\beta_{\text{HBM}}}\right)^{-1}"
+  parts={[
+    ['h', 'share of accesses served by fast memory'],
+    ['h / \\beta_{\\text{fast}}', 'time per byte spent reading the fast level'],
+    ['(1-h) / \\beta_{\\text{HBM}}', 'time per byte spent waiting on HBM'],
+    ['(\\dots)^{-1}', 'average time per byte, turned back into a bandwidth'],
+  ]}
+/>
+
+With shared memory at 31 TB/s and $r = 8$: $h = 0.875$, so $\beta_{\text{eff}} = 1/(0.875/31 + 0.125/3.35) \approx 15$ TB/s, 4.6× the HBM bandwidth. Reuse is how a kernel climbs the roofline: it raises arithmetic intensity measured against HBM.
+
+## Worked example: a matrix multiply
+
+Multiply two $4096 \times 4096$ BF16 matrices. The math is $2n^3 \approx 137$ GFLOPs, about 0.14 ms at the H100 peak.
+
+- **No reuse.** Each of the $n^2$ outputs reads a row and a column ($2n$ values) from HBM: $2n^3 \times 2$ bytes $\approx 275$ GB, or **82 ms**. Six hundred times slower than the math.
+- **Tiles of 128 × 128.** Each value loaded into shared memory is used by 128 outputs, so traffic drops 128×, to 2.1 GB: **0.64 ms**. Still memory-bound, but close.
+- **The floor.** Reading A and B and writing C once is $3n^2 \times 2 \approx 100$ MB: 0.03 ms. Real kernels sit between the last two, and with larger tiles and L2 reuse they reach the compute roof.
+
+The full story is in [tiled matrix multiplication](#/learn/kernels/tiled-matmul).
+
+## See it
+
+<HierarchyViz />
+
+<Callout type="try">
+1. Compare the capacity and bandwidth columns: going down, the levels hold more and deliver less. Registers and shared memory are the exception, with the same size.
+2. With $r = 1$ (no reuse), the effective bandwidth is just HBM. Raise $r$ to 8, then 64, and watch it approach shared-memory speed.
+3. Switch the fast level to L2. Even perfect reuse cannot exceed what L2 delivers, which is why kernels stage data in shared memory and registers explicitly.
+</Callout>
+
+<Callout type="plain">
+Fast memory is tiny and slow memory is huge. A fast kernel brings a block of data close once and uses it as many times as possible before fetching the next block.
+</Callout>
+
+<Callout type="interview">
+"Why is [FlashAttention](https://arxiv.org/abs/2205.14135) faster if it does the same FLOPs?" Because it never writes the $n \times n$ attention matrix to HBM: it computes it tile by tile in shared memory and keeps only running statistics. Same math, far less HBM traffic. Interviewers want to hear the words "IO-aware" and "SRAM vs HBM", and the number: on-chip memory is ~100 MB, HBM is 80 GB.
+</Callout>
+
+<Callout type="prod">
+Moving data down the ladder on purpose is common too. Serving systems such as [Mooncake](https://arxiv.org/abs/2407.00079) offload cold KV-cache blocks from HBM to host DRAM or SSD and bring them back when a conversation resumes; training frameworks offload optimizer state to CPU memory. Host memory over PCIe is about 50× slower than HBM, and an SSD is about 9× slower again, so this works only for data that is rarely touched.
+</Callout>
+
+## Check yourself
+
+<Question>
+How long does it take to read the 8B model's weights (16 GB) once from HBM, and once from host memory over PCIe?
+
+<Answer>
+HBM: $16 / 3350 \approx 4.8$ ms. PCIe 5: $16 / 64 = 250$ ms, about 50× slower. This is why weights must live in HBM for serving.
+</Answer>
+</Question>
+
+<Question>
+A kernel reuses each HBM byte 4 times from shared memory (31 TB/s). What effective bandwidth does it see?
+
+<Answer>
+$h = 0.75$. $\beta_{\text{eff}} = 1 / (0.75/31 + 0.25/3.35) = 1/(0.0242 + 0.0746) \approx 10$ TB/s, about 3× HBM.
+</Answer>
+</Question>
+
+<Question>
+Why can't you just make the shared memory as large as HBM?
+
+<Answer>
+SRAM uses several transistors per bit and sits on the expensive compute die next to the arithmetic units; HBM is dense DRAM stacked beside the die. A few hundred KB per SM is what fits without sacrificing compute area, clock speed and latency.
+</Answer>
+</Question>
+
+<Question>
+In the matmul example, doubling the tile size from 128 to 256 would halve HBM traffic. What stops kernels from using ever-larger tiles?
+
+<Answer>
+The tiles must fit in shared memory and registers. Two 256 × 256 BF16 tiles of A and B are 256 KB, the entire shared memory of an SM, leaving no room for double buffering or the output tile, and fewer blocks fit per SM. Tile sizes are a balance between reuse and on-chip capacity.
+</Answer>
+</Question>

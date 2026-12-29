@@ -1,0 +1,115 @@
+import { WorkloadViz } from '../../viz/research/WorkloadViz'
+
+export const meta = {
+  title: 'Measuring what people experience',
+  summary: 'Questionnaires tell you what people feel. That is useful and it is not the same as what they do.',
+  goals: [
+    'Use NASA-TLX to measure how demanding a task was',
+    'Measure trust with a scale and with behavior',
+    'Explain why liking and performing can differ',
+    'Choose measures that fit your claim',
+  ],
+  terms: [
+    ['Subjective measure', 'What people say about themselves.', '"I felt rushed"'],
+    ['Objective measure', 'What people do or achieve.', 'Seven of ten answers right'],
+    ['Scale', 'A set of questions that together measure one thing.', 'Six questions about workload'],
+    ['Proxy task', 'A stand-in for the real task.', 'Guessing what the AI will say'],
+  ],
+  papers: ['hart-1988', 'jian-2000', 'bucinca-2020', 'lai-2023'],
+}
+
+"How was your day?" "Fine." You know as much as before. A good questionnaire asks the same thing in smaller pieces. Were you rushed? Were you annoyed? Now you learn something.
+
+## The idea in plain words
+
+A doctor asks how you feel *and* takes your temperature. Both matter. You can feel fine with a fever, or feel terrible without one. A doctor who does only one of the two will miss things.
+
+Studies with people need both as well. **Subjective** measures ask people. **Objective** measures look at what they do.
+
+## How demanding was it?
+
+The best-known questionnaire for effort is **NASA-TLX** by [Hart and Staveland (1988)](https://doi.org/10.1016/S0166-4115%2808%2962386-9). It came out of research at NASA and is now used everywhere. It has six questions.
+
+<WorkloadViz />
+
+<Callout type="try">
+
+1. Compare **Without AI** and **With AI**. The averages are 43 and 38. That looks like a small improvement.
+2. Now compare the bars. Time and effort went down. Mental work and stress went up. The average hides this.
+3. Think of a tool that people must check all the time. Which bars would you expect to rise?
+
+</Callout>
+
+So report the six answers and not only the average.
+
+## Did they trust it?
+
+[Jian, Bisantz and Drury (2000)](https://doi.org/10.1207/S15327566IJCE0401_04) made a scale with twelve statements, such as "the system is reliable" and "I am wary of the system". It is used widely, and it measures an attitude.
+
+What people *do* is **reliance**. Do they follow the advice? Do they check? The lesson on [measuring reliance](#/learn/trust/measuring-reliance) shows how. A person can say that they trust a system and still check each answer, or the other way around. If your claim is about behavior, measure behavior.
+
+## Two traps
+
+[Buçinca et al. (2020)](https://arxiv.org/abs/2001.08298) compared common ways to evaluate explanations with how people did in real decisions with an AI. Both of the usual shortcuts failed.
+
+- **The proxy task.** Many studies ask people to guess what the AI will say. How well people did that did not predict how well they decided with its help.
+- **The opinion.** People preferred and trusted one kind of explanation more. It did not lead to better decisions.
+
+They warn that a study that uses only these two can choose the wrong design.
+
+<Callout type="example">
+
+Your claim is "our tool helps doctors catch mistakes of the AI".
+
+| Measure | Supports the claim? |
+| --- | --- |
+| "The tool was helpful", from 1 to 7 | No. It is an opinion |
+| Doctors can predict the answer of the AI | No. It is a proxy task |
+| The share of wrong AI answers that doctors reject | Yes. It is the thing itself |
+| The same share without the tool | Needed. Without it you cannot compare |
+
+</Callout>
+
+<Callout type="warn">
+
+**Writing your own trust question.** "How much did you trust the AI?" seems clear, and everyone reads it differently. Use a tested scale when one exists. If you must write your own, try it on a few people and ask what they thought it meant.
+
+</Callout>
+
+<Callout type="research">
+
+[Lai et al. (2023)](https://arxiv.org/abs/2112.11471) looked at more than 100 studies of people deciding with AI. Tasks and measures differ so much that results are hard to compare. If you use the same tasks and scales as an earlier study, others can build on yours.
+
+</Callout>
+
+<Callout type="plain">
+
+Ask people how it was, and measure what they did. Look at the single answers and not only at the average. Choose the measure that is closest to your claim.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A tool lowers the average workload, but stress goes up. What do you report?
+
+<Answer>
+All six scales. The higher stress is an important finding, and the average hides it.
+</Answer>
+</Question>
+
+<Question>
+People say that they trust system A more, but they follow system B more often. Which one do they trust?
+
+<Answer>
+The two measures show different things. A gets more trust as an attitude, and B gets more reliance. Report both.
+</Answer>
+</Question>
+
+<Question>
+Why is "people could predict what the AI would say" weak evidence for a decision tool?
+
+<Answer>
+It is a proxy task. In a study, success at it did not predict how good the decisions were.
+</Answer>
+</Question>

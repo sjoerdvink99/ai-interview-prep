@@ -1,0 +1,125 @@
+import { GroundingViz } from '../../viz/teams/GroundingViz'
+
+export const meta = {
+  title: 'Common ground',
+  summary: 'Working together takes constant small checks that both sides mean the same thing. AI systems often skip them.',
+  goals: [
+    'Explain grounding and common ground',
+    'Describe the rule of least shared effort',
+    'Say why a chat makes grounding harder than talking face to face',
+    'List what a person and an agent need to tell each other',
+  ],
+  terms: [
+    ['Common ground', 'What both sides know, and know that the other knows.', 'We both know that "Friday" means tomorrow'],
+    ['Grounding', 'The small steps that check that you understand each other.', 'Nodding, or "you mean the red one?"'],
+    ['Repair', 'Fixing a misunderstanding.', '"No, the other door"'],
+  ],
+  papers: ['clark-brennan-1991', 'klein-2004', 'bansal-2024'],
+}
+
+"Can you put it over there?" Between two people carrying a sofa, this sentence works. One looks at a corner, the other nods. Type the same sentence into a chat window, and it means nothing.
+
+## The idea in plain words
+
+When you talk to someone, you do two things at once. You say something, and you check that it arrived. The other person nods, says "mm-hm", or looks confused. Then you say it again in another way. You hardly notice this.
+
+[Clark and Brennan (1991)](https://doi.org/10.1037/10096-006) call this **grounding**. The result is **common ground**, which is what both of you know and know that the other knows. A message is not finished when it is sent. It is finished when both sides believe that it was understood well enough for now.
+
+People also share the effort. They try to keep the total work of both sides low. This is why you say "Friday" and not the full date. You trust the other to ask if it is unclear.
+
+## See it
+
+<GroundingViz />
+
+<Callout type="try">
+
+1. Click through **It just acts**. The agent guessed the date and said only "Done". The mistake came out after the booking, in six messages.
+2. Switch to **It shows its reading**. The agent says what it understood before it acts. This takes four messages.
+3. Look at the green lines. In the first version nothing is shared until it is too late.
+
+</Callout>
+
+One sentence more at the start saved a wrong booking. In grounding, a cheap check early replaces an expensive repair later.
+
+## Why chat makes it hard
+
+Clark and Brennan list what a medium gives you. Face to face, you see the same things, you see each other, and you hear each word as it is said. A written message has almost none of this. It has two advantages. You can read it again, and you can change it before you send it.
+
+An AI chat is like letters in this respect. The AI does not see where you look, that you frown, or that you gave up. So it must check in words, or show its understanding on the screen.
+
+## What makes a good team player
+
+[Klein et al. (2004)](https://doi.org/10.1109/MIS.2004.74) list ten challenges for machines that work with people. These three carry most of the weight.
+
+- **Be predictable.** Others can guess what you will do next.
+- **Be directable.** Others can change your course.
+- **Keep the common ground.** Say when something changes that the other relies on.
+
+## The same problem with agents
+
+[Bansal et al. (2024)](https://arxiv.org/abs/2412.10380) use this idea for modern AI agents. They describe twelve challenges, in three groups.
+
+| The person must tell | The agent must tell | Always |
+| --- | --- | --- |
+| What to achieve | What it can do | Make checking possible |
+| What preferences to respect | What it is about to do | Behave the same way each time |
+| What to do differently next time | What it is doing now | Choose the right amount of detail |
+| | What side effects it had | Know which past talk still counts |
+| | Whether the goal was reached | |
+
+You can use this table as a checklist. For each box, find the place in your interface where this happens. Empty boxes are where trouble will start.
+
+<Callout type="example">
+
+You ask an agent to "clean up the project folder".
+
+- **Weak.** "I cleaned the folder."
+- **Better.** "I plan to delete 14 files that nothing uses, and to keep the old reports. Is that right?" Afterwards it says "I deleted 14 files. You can restore them until Sunday."
+
+The second version covers what it is about to do, a side effect, and how to repair.
+
+</Callout>
+
+<Callout type="warn">
+
+**Asking about everything.** Grounding should cost little effort. An agent that asks five questions before a small task breaks the rule too. Ask when a wrong guess is expensive. In other cases, state your guess and continue, so that the person can stop you.
+
+</Callout>
+
+<Callout type="research">
+
+Common ground gives you something to measure. Count repairs, count wrong assumptions that were found late, and note how long they stayed hidden. These say more about cooperation than a satisfaction score.
+
+</Callout>
+
+<Callout type="plain">
+
+Understanding takes work from both sides. People do it with nods and glances. An AI must show what it understood, what it will do and what it did. Check early where a mistake is expensive.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What is the difference between sending a message and grounding it?
+
+<Answer>
+Grounding means that both sides believe the message was understood well enough. Sending alone does not tell you that.
+</Answer>
+</Question>
+
+<Question>
+Why is "Booked. Friday the 14th, 7 pm, 5 people." a better answer than "Done"?
+
+<Answer>
+It shows what the agent understood. You can see a mistake at once, without asking.
+</Answer>
+</Question>
+
+<Question>
+When should an agent state its guess instead of asking?
+
+<Answer>
+When a wrong guess is cheap and easy to undo. The person can correct it and does not have to answer first.
+</Answer>
+</Question>

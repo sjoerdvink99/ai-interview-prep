@@ -1,0 +1,127 @@
+import { RetrievalViz } from '../../viz/agents/RetrievalViz'
+
+export const meta = {
+  title: 'Retrieval',
+  summary: 'Agents rarely have the facts they need in context. Retrieval finds the few chunks that matter out of millions: embeddings, vector indexes, hybrid search and reranking, and when to let the agent search for itself.',
+  goals: [
+    'Draw the retrieval pipeline from document to context and name each stage',
+    'Compute recall@k and precision@k and say which one a RAG system should optimise first',
+    'Explain why dense and keyword search fail differently, and how hybrid search with RRF combines them',
+    'Size a vector index in memory and say what HNSW trades away',
+    'Choose between one-shot RAG and agentic search for a given task',
+  ],
+  notation: [
+    ['\\mathbf{e}(x)', 'e of x', 'The embedding of text x, a vector of a few hundred to a few thousand numbers'],
+    ['\\cos(\\mathbf{q}, \\mathbf{d})', 'cosine of q and d', 'Similarity of a query and a chunk embedding, the dot product of unit vectors'],
+    ['k', 'k', 'How many chunks are retrieved'],
+    ['\\text{recall@}k', 'recall at k', 'Share of all relevant chunks that appear in the top k'],
+    ['\\text{precision@}k', 'precision at k', 'Share of the top k that is relevant'],
+    ['\\mathrm{RRF}(d) = \\sum_r \\frac{1}{60 + \\mathrm{rank}_r(d)}', 'R R F of d', 'Reciprocal rank fusion, combine several rankings by summing inverse ranks'],
+  ],
+}
+
+A support agent is asked "Can I get a refund for order SKU-4410?". The answer lives somewhere in 50,000 help articles, order notes and policies, far too much to fit in context. **Retrieval** picks the handful of passages worth reading. When it misses, the model answers from memory or makes something up, however good the model is.
+
+## The pipeline
+
+**Offline, once per document:**
+
+1. **Chunk.** Split documents into passages of roughly 200 to 1,000 tokens, often with a little overlap so a sentence is not cut in half.
+2. **Embed.** Run each chunk through an embedding model to get a vector $\mathbf{e}(\text{chunk})$. Texts with similar meaning land near each other.
+3. **Index.** Store the vectors in an index built for fast nearest-neighbour search.
+
+**Online, per query:**
+
+4. **Embed the query** with the same model.
+5. **Search** for the $k$ chunks with the highest similarity $\cos(\mathbf{q}, \mathbf{d})$.
+6. **Rerank** (optional): rescore the top 50 to 100 with a slower, more accurate model.
+7. **Insert** the best few into the context, with their source, and let the model answer.
+
+## Measuring it
+
+Let the relevant set be every chunk a perfect system would retrieve. Then
+
+$$
+\text{recall@}k = \frac{|\text{relevant} \cap \text{top-}k|}{|\text{relevant}|}, \qquad \text{precision@}k = \frac{|\text{relevant} \cap \text{top-}k|}{k}
+$$
+
+For RAG, **recall comes first**. A chunk that is not retrieved can never be used; an irrelevant chunk that is retrieved only costs some context, and a reranker or the model itself can ignore it. So retrieve broadly, then narrow down.
+
+## See it
+
+<RetrievalViz />
+
+<Callout type="try">
+1. At $k = 4$ the query finds 3 of the 4 relevant chunks: recall 0.75. One of the four results is a refund chunk that does not answer the question: precision 0.75.
+2. Raise $k$. The billing note that mentions the order code only shows up at $k = 9$. It is relevant, but its wording looks like billing, not refunds.
+3. Set $k = 6$ and turn on hybrid search. The keyword match on SKU-4410 pulls that chunk to the top and recall reaches 1.0. It also pulls in an unrelated chunk with the same code, which is the reranker’s job to remove.
+4. Drag the query into another topic and back. Retrieval quality depends heavily on how the query is phrased, which is why agents often rewrite queries before searching.
+</Callout>
+
+## Dense, sparse and hybrid
+
+**Dense** retrieval ([Karpukhin et al., 2020](https://arxiv.org/abs/2004.04906)) compares embeddings, so it matches meaning: "money back" finds "refund". It is weak on exact strings it has never seen, such as order numbers, error codes, function names, rare product names.
+
+**Sparse** retrieval (keyword scoring such as [BM25](https://doi.org/10.1561/1500000019)) matches exact terms, weighted by how rare they are. It finds "SKU-4410" instantly and misses "money back".
+
+**Hybrid** search runs both and fuses the two rankings. A simple and robust fusion is [**reciprocal rank fusion**](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf). Each chunk scores $\sum_r 1/(60 + \mathrm{rank}_r)$ over the rankings it appears in. Ranks, not raw scores, are combined, so the two scales never need calibrating.
+
+**Reranking** fixes precision. A *cross-encoder* ([Nogueira and Cho, 2019](https://arxiv.org/abs/1901.04085)) reads the query and a chunk together and outputs a relevance score. It is [more accurate](https://sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html) than comparing two separately computed embeddings, and far too slow to run over millions of chunks, so it only rescores a shortlist, often the top 50 to 100.
+
+## Sizing the index
+
+One million chunks with 1,024-dimensional float32 embeddings take $10^6 \times 1024 \times 4 \approx 4.1$ GB. Storing them as int8 cuts that to 1 GB, and binary quantization to about 130 MB, at some loss in accuracy.
+
+Exact search compares the query with every vector. **Approximate nearest neighbour** indexes avoid that. A widely used one, [**HNSW**](https://arxiv.org/abs/1603.09320), builds a layered graph of neighbours and walks it greedily from coarse to fine. Search time grows only with about the logarithm of the number of vectors, in exchange for recall that is high but below 1. It may miss a true nearest neighbour.
+
+## RAG or agentic search?
+
+**Classic RAG** ([Lewis et al., 2020](https://arxiv.org/abs/2005.11401)) retrieves once, before the model runs. It is fast and cheap, and works well for question answering over documents.
+
+**Agentic search** gives the agent search tools (`search_docs`, `grep`, `read_file`, a web search) and lets it query repeatedly. It can look, refine the query, follow a reference, look again. It suits multi-hop questions and exact lookups in code, at the cost of more turns. Claude Code [navigates code this way](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents), with text search rather than a vector index.
+
+<Callout type="plain">
+Retrieval turns "find the answer in a million passages" into "read these five". Measure recall first, since a missed passage is unrecoverable. Combine meaning-based and keyword search, rerank the shortlist, and let the agent search again when one pass is not enough.
+</Callout>
+
+<Callout type="interview">
+"Your RAG bot gives wrong answers. How do you debug it?" Separate retrieval from generation. Build a small labelled set of questions with their relevant chunks and measure recall@k. If recall is low, fix chunking, add hybrid search or query rewriting. If recall is high but answers are wrong, the problem is ranking, context layout or the prompt. Interviewers want to hear that you measure the two halves separately.
+</Callout>
+
+<Callout type="prod">
+A common production setup is hybrid search (dense plus BM25) with a reranker. It also stores metadata alongside vectors so a query can filter by tenant, date or permissions before ranking. Access control belongs in that filter. A chunk the user may not see must never reach the context.
+</Callout>
+
+## Check yourself
+
+<Question>
+There are 5 relevant chunks. The top 10 results contain 3 of them. What are recall@10 and precision@10?
+
+<Answer>
+Recall@10 $= 3/5 = 0.6$. Precision@10 $= 3/10 = 0.3$.
+</Answer>
+</Question>
+
+<Question>
+A chunk ranks 2nd in BM25 and 20th in dense search. Another ranks 5th in both. Which wins under RRF with constant 60?
+
+<Answer>
+First: $1/62 + 1/80 \approx 0.01613 + 0.01250 = 0.02863$. Second: $2/65 \approx 0.03077$. The chunk that is good in both rankings wins.
+</Answer>
+</Question>
+
+<Question>
+You have 20 million chunks with 768-dimensional float32 embeddings. How much memory does the raw index need, and what could you do about it?
+
+<Answer>
+$2 \times 10^7 \times 768 \times 4 \approx 61$ GB, plus the graph overhead of the index. Quantize to int8 (about 15 GB) or use [product](https://doi.org/10.1109/TPAMI.2010.57) or binary quantization, and rerank the top candidates against full-precision vectors to recover accuracy.
+</Answer>
+</Question>
+
+<Question>
+Users ask an internal assistant for the owner of error code `E-30217`. Dense retrieval returns pages about similar errors. What change helps most?
+
+<Answer>
+Add keyword search (hybrid retrieval). An exact code like `E-30217` is a rare token that embeddings blur together with similar codes, while BM25 matches it exactly. Giving the agent a search tool it can call with the exact string works too.
+</Answer>
+</Question>

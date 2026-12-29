@@ -1,0 +1,98 @@
+import { FamiliesViz } from '../../viz/FamiliesViz'
+
+export const meta = {
+  title: 'Encoders and decoders',
+  summary: 'The same building blocks make three kinds of models. The difference is who may look at whom.',
+  goals: [
+    'Tell encoder, decoder and encoder-decoder models apart by their mask',
+    'Explain how cross-attention connects two sequences',
+    'Pick the right family for a task',
+  ],
+  notation: [
+    ['Q', 'Q', 'In cross-attention, the queries come from the output that is being written'],
+    ['K,\\ V', 'K and V', 'In cross-attention, the keys and values come from the input'],
+  ],
+}
+
+GPT, [BERT](https://arxiv.org/abs/1810.04805) and the [first transformer of 2017](https://arxiv.org/abs/1706.03762) share nearly all their parts. Yet one writes stories, one is used in search, and one was built to translate. What separates them is the attention mask.
+
+## The idea in plain words
+
+- A **decoder** is a writer. You cannot read words you have not written yet, so each token sees only the past.
+- An **encoder** is a reader. The whole page is in front of it, so each token sees everything, in both directions.
+- An **encoder-decoder** is a translator. It first reads the whole source text, then writes the translation, and keeps looking back at the source.
+
+## See it
+
+<FamiliesViz />
+
+<Callout type="try">
+1. In the *decoder*, look at the row of the question mark. It sees only *The cat*. It must guess from those words alone.
+2. Switch to *encoder*. The same row now also sees *on the mat*. That makes *sat* or *slept* much easier to guess.
+3. Switch to *encoder-decoder* and find the third grid. Every word of the output may look at every word of the input.
+</Callout>
+
+## How each one is trained
+
+**Decoder.** Predict the next token, at every position. This is the [language model](#/learn/language/predicting-the-next-word) you already know.
+
+**Encoder.** Hide some of the words and guess them from both sides. "The cat [MASK] on the mat." BERT learned this way, with 15% of the tokens chosen for guessing. The result is a very good vector for each word **in its context**. *Bank* gets a different vector in a text about rivers than in a text about money.
+
+**Encoder-decoder.** Show the encoder a source text and let the decoder predict the target text, token by token.
+
+## Cross-attention
+
+In normal attention, queries, keys and values come from the same text. In **cross-attention** they come from two places.
+
+<Breakdown
+  tex="\mathrm{softmax}\!\left(\frac{Q_{\text{output}}\,K_{\text{input}}^\top}{\sqrt{d_k}}\right) V_{\text{input}}"
+  parts={[
+    ['Q_{\\text{output}}', 'what the text being written is looking for'],
+    ['K_{\\text{input}}', 'what the source text can be found by'],
+    ['V_{\\text{input}}', 'the information the source text hands over'],
+  ]}
+/>
+
+While writing *chat*, the decoder looks at *cat*. The input does not have to be text. In speech recognition it is sound ([Radford et al., 2022](https://arxiv.org/abs/2212.04356)), and in an image generator it runs the other way around, with the picture asking questions to the prompt. You will meet that in the lesson on [diffusion models](#/learn/beyond-text/diffusion-models).
+
+## Which one when?
+
+| Task | Family |
+| --- | --- |
+| Chat, write code, answer questions | decoder |
+| Find similar documents, detect spam | encoder |
+| Turn speech into text, translate | encoder-decoder, though large decoders do this well too |
+
+<Callout type="real">
+Most large language models are decoders. They won because one simple task, predict the next token, covers everything. A translation is a text that continues "English: The cat sleeps. French:". Encoders are still widely used where speed matters, such as search. There, each document is turned into a vector once ([Karpukhin et al., 2020](https://arxiv.org/abs/2004.04906)), and [retrieval](/courses/multi-agent-systems/#/learn/agents/retrieval) finds the nearest ones.
+</Callout>
+
+<Callout type="plain">
+A decoder sees the past and writes. An encoder sees everything and understands. An encoder-decoder reads one thing and writes another.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can you not train an encoder by predicting the next token?
+
+<Answer>
+It already sees the next token, so the task is trivial. That is why encoders are trained to guess hidden words.
+</Answer>
+</Question>
+
+<Question>
+You want to sort ten million support emails into five folders, cheaply. Which family fits?
+
+<Answer>
+A small encoder. It reads each email once in both directions and gives one answer. No text has to be written.
+</Answer>
+</Question>
+
+<Question>
+In cross-attention, the output has 3 tokens and the input has 7. What is the shape of the attention pattern?
+
+<Answer>
+$3 \times 7$. Each output token spreads its attention over the seven input tokens.
+</Answer>
+</Question>

@@ -1,0 +1,115 @@
+import { DifficultyViz } from '../../viz/tasks/DifficultyViz'
+
+export const meta = {
+  title: 'Not too easy, not too hard',
+  summary: 'You learn most from tasks at the edge of what you can do. A second player can be trained to find that edge.',
+  goals: [
+    'Explain why tasks at 50% success teach the most',
+    'Describe the game between Alice and Bob',
+    'Say what PowerPlay requires of each new task',
+    'Explain why R-Zero gets worse after a few rounds',
+  ],
+  terms: [
+    ['Curriculum', 'An order of tasks that fits what the learner can do.', 'First 3 + 4, then 13 + 24'],
+    ['Asymmetric self-play', 'One player sets tasks, and the other must solve them.', 'Alice and Bob'],
+    ['Pseudo-label', 'An answer that is treated as correct without proof.', 'The most common answer of ten tries'],
+  ],
+  papers: ['sukhbaatar-2017', 'schmidhuber-2011', 'huang-2025'],
+}
+
+A chess teacher gives you two puzzles. You solve the first in two seconds. The second you do not understand even after seeing the solution. You learned nothing from either.
+
+## The idea in plain words
+
+You learn when you can nearly do something. If a task is too easy, there is nothing to learn. If it is too hard, you cannot learn it yet. An order of tasks that follows the learner is called a **curriculum**.
+
+People write a curriculum by hand for school. A system that improves for months needs one that adjusts itself.
+
+## Alice and Bob
+
+[Sukhbaatar et al. (2017)](https://arxiv.org/abs/1703.05407) used two copies of one agent. Alice does something, such as walking through a door and turning off the light. Bob must do the same or undo it. This is **asymmetric self-play**, because the two have different jobs.
+
+The rewards are the clever part.
+
+- Bob wants to be fast.
+- Alice gets a reward when Bob needs more time than she did.
+
+So Alice looks for tasks that are hard for Bob. She must also do them herself, and her own time counts against her. The best tasks for Alice are therefore just a little too hard for Bob. As Bob learns, Alice has to find new ones.
+
+## Only new things, and nothing forgotten
+
+[Schmidhuber (2011)](https://arxiv.org/abs/1112.5309) had stated the general rule in a system called PowerPlay. It always looks for the simplest task that it cannot solve yet, together with a change to itself that solves it. The change counts only if everything it could do before still works. Few systems of today check that second part. [Forgetting](#/learn/limits/forgetting) shows why they should.
+
+## Finding the edge with a language model
+
+[Huang et al. (2025)](https://arxiv.org/abs/2508.05004) built R-Zero, which starts without any problems from people. One copy of the model, the challenger, writes math questions. The other, the solver, answers each one ten times. The challenger gets the highest reward when the solver's most common answer appears in half of the tries.
+
+<DifficultyViz />
+
+<Callout type="try">
+
+1. With 9 of 10 answers the same, the question is too easy. The challenger gets 0.2.
+2. Go to 5 of 10. The reward is highest where the solver is most unsure.
+3. Go to 1 of 10. Nearly every answer is different. The question may be too hard, or it may make no sense.
+
+</Callout>
+
+<Callout type="example">
+
+The solver answers three questions ten times each. The reward is $1 - 2 \times |p - 0.5|$, where $p$ is the share of the most common answer.
+
+- "What is 7 + 5?" gives 12 ten times, so $p = 1$ and the reward is 0.
+- "How many primes are below 60?" gives 17 six times, so $p = 0.6$ and the reward is 0.8.
+- "Prove that the number is nice" gives ten different answers, so $p = 0.1$ and the reward is 0.2.
+
+</Callout>
+
+## Why it does not go on forever
+
+R-Zero improves for a few rounds, and then it gets worse. The larger the model, the later this happens. The reason lies in the labels. There is no answer key, so the most common answer is taken as correct. It is a **pseudo-label**. As the questions get harder, the solver is wrong more often, and so are its labels. The share of correct labels fell from 79% in the first round to 63% in the third.
+
+This is [the signal](#/learn/foundations/the-signal) again. The system pushed the difficulty up until its own test was no longer good enough.
+
+<Callout type="warn">
+
+**Taking "hard" for "useful".** A question can be hard because it is vague, broken or impossible. A challenger that is rewarded only for difficulty will produce such questions. There must be a second check that the task makes sense.
+
+</Callout>
+
+<Callout type="research">
+
+This idea applies to people too. An assistant that adapts to a user could look for tasks at the edge of what the person can do alone, instead of doing everything. What would you measure to find that edge, without testing the person all the time?
+
+</Callout>
+
+<Callout type="plain">
+
+Tasks teach most when the learner succeeds about half of the time. A second player can search for them. Without a real answer key, harder tasks also bring more wrong labels, and the loop ends.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does Alice not simply choose impossible tasks?
+
+<Answer>
+She must do the task herself first, and her reward shrinks with the time she needs. An impossible task gives her nothing.
+</Answer>
+</Question>
+
+<Question>
+What does PowerPlay demand that R-Zero does not check?
+
+<Answer>
+That all old abilities still work after each change.
+</Answer>
+</Question>
+
+<Question>
+You could give R-Zero a perfect calculator to check the answers. What would change?
+
+<Answer>
+The labels would stay correct as the questions get harder, at least for questions that the calculator can check. The main reason for the decline would be gone.
+</Answer>
+</Question>

@@ -1,0 +1,119 @@
+import { LineFitViz } from '../../viz/LineFitViz'
+
+export const meta = {
+  title: 'Learning from examples',
+  summary: 'A model is a formula with adjustable numbers. Learning means turning those numbers until the mistakes are small.',
+  goals: [
+    'Name the four parts of every learning system: data, model, loss and training',
+    'Compute the loss of a small model by hand',
+    'Explain what a parameter is and how it differs from an input',
+    'Tell supervised, self-supervised and reinforcement learning apart',
+  ],
+  notation: [
+    ['x', 'x', 'The input, for example the size of an apartment'],
+    ['y', 'y', 'The right answer, for example the real price'],
+    ['\\hat{y}', 'y hat', 'The model’s guess'],
+    ['w,\\ b', 'w and b', 'The parameters: the adjustable numbers inside the model'],
+    ['\\hat{y} = wx + b', 'y hat equals w x plus b', 'A straight line, the simplest model'],
+    ['L', 'L, the loss', 'One number that says how wrong the model is'],
+  ],
+}
+
+What does it mean for a machine to learn? The answer is less mysterious than it sounds. This lesson shows the whole process on a problem with only two adjustable numbers. A model with a trillion of them learns in the same way.
+
+## The idea in plain words
+
+Think of a radio with two knobs. You hear noise. You turn a knob a little and listen. If the sound gets better, you keep going. If it gets worse, you turn back.
+
+A learning system does the same.
+
+- The **data** are examples with the right answers.
+- The **model** is a formula with knobs. The knobs are called **parameters**.
+- The **loss** is the noise. It is one number that says how wrong the model is.
+- **Training** is turning the knobs until the loss is small.
+
+## A model with two knobs
+
+We want to guess the price of an apartment from its size. The simplest model is a straight line.
+
+<Breakdown
+  tex="\hat{y} = w\,x + b"
+  parts={[
+    ['x', 'the input: the size of the apartment'],
+    ['w', 'the first parameter: how much each extra bit of size adds to the price'],
+    ['b', 'the second parameter: where the line starts'],
+    ['\\hat{y}', 'the guess: the predicted price'],
+  ]}
+/>
+
+For the loss we take the gap between guess and real price, square it, and average over all examples. Squaring does two things. It makes every mistake count as positive, and it punishes big mistakes much more than small ones.
+
+<Callout type="example">
+Take $w = 0.5$ and $b = 1$, and two apartments. The first has size 4 and price 2. The second has size 6 and price 5.
+
+1. The guesses are $0.5 \cdot 4 + 1 = 3$ and $0.5 \cdot 6 + 1 = 4$.
+2. The mistakes are $3 - 2 = 1$ and $4 - 5 = -1$.
+3. The squares are 1 and 1, so the loss is $(1 + 1)/2 = 1$.
+</Callout>
+
+## See it
+
+<LineFitViz />
+
+<Callout type="try">
+1. Move the two sliders yourself and try to get the loss as low as you can.
+2. Press **Start over**, then **Learn 1 step** a few times. The computer turns both knobs a little in the direction that lowers the loss.
+3. Press **Learn 500 steps** a few times. The loss stops falling. This is the best that a straight line can do.
+</Callout>
+
+The loss does not reach zero, and that is fine. Real prices depend on more than size. The goal is a good guess for a **new** apartment, which is the aqua dot.
+
+## Three ways to get the right answers
+
+What separates the main kinds of learning is where the answers come from.
+
+| Kind | Where the answer comes from | Example |
+| --- | --- | --- |
+| Supervised | a person labeled each example | photos marked "cat" or "dog" |
+| Self-supervised | part of the data is hidden and must be guessed | hide the next word of a sentence |
+| Reinforcement | the system acts and receives a reward | win or lose a game |
+
+Self-supervised learning is what made large language models possible. Nobody has to label anything, because every text already contains its own next word. A chat assistant uses all three kinds, one after the other.
+
+<Callout type="note">
+There is also **unsupervised** learning, which looks for structure without any answers. Sorting customers into similar groups is an example.
+</Callout>
+
+<Callout type="plain">
+A model is a formula with knobs. The loss says how wrong it is. Training turns the knobs to make the loss smaller. Everything else in this course is a better formula, a better loss, or a better way to turn the knobs.
+</Callout>
+
+<Callout type="warn">
+Do not mix up inputs and parameters. The input $x$ is different for every example. The parameters $w$ and $b$ are the same for all examples, and only training changes them.
+</Callout>
+
+## Check yourself
+
+<Question>
+A model is $\hat{y} = 2x + 1$. The example has $x = 3$ and $y = 5$. What is the squared error?
+
+<Answer>
+The guess is $2 \cdot 3 + 1 = 7$. The gap is $7 - 5 = 2$, so the squared error is $4$.
+</Answer>
+</Question>
+
+<Question>
+You train a model to fill in missing pixels in photos. Which kind of learning is this?
+
+<Answer>
+Self-supervised. The right answer is the original pixel, which was already in the data. Nobody had to label it.
+</Answer>
+</Question>
+
+<Question>
+Someone says a model "has 70 billion parameters". What does that mean in the words of this lesson?
+
+<Answer>
+The formula has 70 billion knobs. Training found a value for each of them.
+</Answer>
+</Question>

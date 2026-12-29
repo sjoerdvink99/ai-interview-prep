@@ -1,0 +1,140 @@
+import { AgentLoopViz } from '../../viz/agents/AgentLoopViz'
+
+export const meta = {
+  title: 'The agent loop',
+  summary: 'An agent is a language model called in a loop. It picks an action, your code runs it, the result goes back in, and the loop stops when the model says it is done or a budget runs out.',
+  goals: [
+    'Draw the agent loop and say which parts are the model and which are your code',
+    'Tell a workflow from an agent and say when each is the better choice',
+    'Name the stop conditions every production loop needs',
+    'Estimate how context, tokens and wall-clock time grow over the turns of a run',
+  ],
+  notation: [
+    ['t', 't', 'The turn index, one model call plus the tool calls it requests'],
+    ['c_t', 'c t', 'Context length at turn t, every token the model reads on that call'],
+    ['o_t', 'o t', 'Output tokens the model writes at turn t (reasoning and tool call)'],
+    ['r_t', 'r t', 'Tokens of tool results appended after turn t'],
+    ['T', 'T', 'The number of turns a run takes, capped by the step budget'],
+    ['\\textstyle\\sum_t c_t', 'sum over t of c t', 'Total input tokens processed over a run, what you pay for without caching'],
+  ],
+}
+
+A chat model answers once. An **agent** keeps going. It looks at the situation, decides on an action, sees what happened, and decides again. Under the hood there is nothing mysterious about it. It is an ordinary `while` loop in your code, with a model call inside.
+
+## The loop in plain words
+
+```
+context = [system prompt, tool definitions, user task]
+while True:
+    reply = model(context)
+    if reply has no tool calls: return reply.text
+    for call in reply.tool_calls:
+        result = run(call)
+        context.append(call, result)
+```
+
+Three things to notice:
+
+- **The model never acts.** It only writes text, some of which is a structured request to call a tool. Your code (the *harness*) decides whether to run it, runs it, and appends the result.
+- **The model is stateless.** Every turn sends the *entire* context again. The model's "memory" of the run is exactly the list you append to.
+- **The model decides when to stop**, by replying without a tool call. Your code adds the stops the model cannot be trusted with.
+
+This pattern is often called [**ReAct**](https://arxiv.org/abs/2210.03629) (reason, then act). The model writes a short thought, an action, reads the observation, and repeats. Modern models do the reasoning internally, but the loop is the same.
+
+## Workflows versus agents
+
+Not every multi-step LLM system needs a loop that decides its own path. Anthropic [draws the line](https://www.anthropic.com/engineering/building-effective-agents) like this.
+
+| | Workflow | Agent |
+| --- | --- | --- |
+| Control flow | Written by you in code | Chosen by the model at each step |
+| Example | classify → extract fields → write summary | "fix the failing test" |
+| Steps | fixed, known in advance | unknown until the task is done |
+| Cost and latency | predictable | variable, sometimes large |
+| Debugging | read the code | read the trace |
+
+Use a workflow when you can write the steps down. Reach for an agent when the path depends on what the model discovers along the way, such as searching a codebase, browsing, or debugging. Many good systems are workflows with one agentic step inside.
+
+## A worked trace
+
+A coding agent is asked to fix a failing test. The system prompt and tool definitions take 2,000 tokens and the task 100. Each turn the model writes a short tool call and the harness appends the result:
+
+| turn | model calls | result tokens | context $c_t$ |
+| --- | --- | --- | --- |
+| 1 | `run_tests()` | 600 | 2,100 |
+| 2 | `read_file("src/dates.py")` | 1,800 | 2,760 |
+| 3 | `grep("strptime")` | 300 | 4,610 |
+| 4 | `edit_file(…)` | 40 | 4,970 |
+| 5 | `run_tests()` | 150 | 5,230 |
+| 6 | final answer | – | 5,420 |
+
+The context only grows: $c_{t+1} = c_t + o_t + r_t$. The model reads 25,090 input tokens in total over six calls, almost five times the final context, because each turn re-reads everything before it. Wall-clock time is about 28 s, and 16.5 s of that is the two test runs. In a run like this, **tools dominate latency, not the model**. That differs per agent. A [study of five agent workloads](https://arxiv.org/abs/2511.00739) found that one tool took 59% of the time in one agent, while the model took 87% in another.
+
+## See it
+
+<AgentLoopViz />
+
+<Callout type="try">
+1. Press Reset, then Step six times. Watch the context readout climb every turn and the billed total climb faster.
+2. Notice which turn adds the most context, reading a whole file. That single choice shapes the rest of the run.
+3. Set the step budget to 4 and press Run. The loop stops mid-task, with an edit made but never tested. That is the cost of a budget that is too tight, and why the harness must report "stopped by budget" instead of pretending the task succeeded.
+</Callout>
+
+## Stop conditions
+
+The model's own "I am done" is one stop condition. A production loop needs all of these:
+
+1. **Final answer.** The model replies without tool calls.
+2. **Step budget.** A maximum number of turns, so a confused model cannot loop forever.
+3. **Token or cost budget.** A cap on $\sum_t c_t$ or dollars per task.
+4. **Wall-clock timeout.** For the whole run and for each tool call.
+5. **Repetition detection.** The same call with the same arguments and the same result, several times in a row, suggests a loop. The threshold is a rule of thumb. [Pydantic AI](https://pydantic.dev/docs/ai/harness/detect-loops/) reports a repeated result after 3 calls and any repeated call after 5. Polling a running job is a valid reason to repeat a call.
+6. **Human checkpoint.** Pause for approval before irreversible actions (deploying, paying, deleting).
+
+When a run stops for any reason other than (1), the harness should say so in the result.
+
+<Callout type="plain">
+An agent is a model in a loop with tools. The model proposes, your code executes and appends, and the loop ends when the model is done or a budget says stop. Everything the agent knows about the run is in the context you keep resending.
+</Callout>
+
+<Callout type="interview">
+"Design an agent that does X" usually starts here. Draw the loop, name the tools, then volunteer the stop conditions and budgets before you are asked. It shows you have run one. Also say whether X even needs an agent, or whether a fixed workflow would be cheaper and more predictable.
+</Callout>
+
+<Callout type="prod">
+Agent SDKs and coding agents all implement this same loop, adding tool execution, streaming, retries, permission prompts and context management on top. Because each turn resends the whole history, prompt caching (reusing the computed prefix of the context) is what keeps long agent runs affordable. It is covered in [cost control](#/learn/production/cost-control).
+</Callout>
+
+## Check yourself
+
+<Question>
+A run has a fixed preamble of 3,000 tokens and every turn appends 1,000 tokens. How many input tokens does the model read in total over 20 turns?
+
+<Answer>
+At turn $t$ the context is $c_t = 3000 + 1000(t-1)$. Summing over 20 turns: $20 \times 3000 + 1000 \times (0 + 1 + \dots + 19) = 60{,}000 + 190{,}000 = 250{,}000$ tokens. The total grows with the square of the number of turns.
+</Answer>
+</Question>
+
+<Question>
+Your agent extracts the same five fields from every invoice and always calls the same three tools in the same order. Should it be an agent?
+
+<Answer>
+No. The steps are known in advance, so write them as a workflow. Three fixed calls in code, perhaps with one model call to extract fields. It will be cheaper, faster, easier to test and will never wander off. Keep the agent loop for tasks whose path depends on what is discovered.
+</Answer>
+</Question>
+
+<Question>
+In the trace, each model call costs about 0.5 s plus 15 ms per output token, and the model writes 220 tokens at turn 4. Which takes longer, the model calls or the tools?
+
+<Answer>
+The model writes 60 + 50 + 60 + 220 + 40 + 120 = 550 tokens, about $6 \times 0.5 + 550 \times 0.015 \approx 11.3$ s. The tools take 8 + 0.1 + 0.3 + 0.1 + 8 = 16.5 s. The tools, mostly the two test runs. Speeding up the test suite would help more than a faster model.
+</Answer>
+</Question>
+
+<Question>
+The model calls `read_file("config.yaml")` with the same argument on turns 7, 8 and 9. What should the harness do?
+
+<Answer>
+Check whether the result changed too. If the file is the same each time, treat it as a likely loop. Either stop the run and report it, or inject a message telling the model it already has the file and should try something else. A step budget alone would also stop it, but only after wasting the remaining turns.
+</Answer>
+</Question>

@@ -1,0 +1,139 @@
+import { RackFillViz } from '../../viz/equipment/RackFillViz'
+import { RackPowerViz } from '../../viz/equipment/RackPowerViz'
+import { ServerViz } from '../../viz/equipment/ServerViz'
+
+export const meta = {
+  title: 'Servers and racks',
+  summary: 'A server is a flat computer that slides into a standard cabinet. How many fit depends on space, power and weight, and power often runs out first.',
+  goals: [
+    'Name the main parts of a server and say what each one does',
+    'Explain what a rack unit is and why most racks have the same width',
+    'Work out how many servers fit in a rack and which limit stops you',
+    'Explain why AI racks are cooled with liquid and why their weight matters',
+  ],
+  terms: [
+    ['Server', 'A computer that works for other computers. It has no screen or keyboard.', 'The machine that answers when you open a website'],
+    ['Rack', 'A tall metal cabinet that holds servers above each other.', 'About 2 m high and 60 cm wide'],
+    ['Rack unit (U)', 'The standard step of height in a rack, 44.45 mm.', 'A 1U server is as flat as a pizza box'],
+    ['GPU', 'Graphics processing unit. A chip that does thousands of small sums at once.', 'An AI server often has eight'],
+    ['Power supply', 'The part that turns AC from the building into DC for the chips.', 'An NVIDIA DGX H100 has six'],
+    ['Rack density', 'How much power the machines in one rack use together.', '7.5 kW in a typical rack, 120 kW in an AI rack'],
+    ['Floor loading', 'How much weight rests on each square meter of floor.', 'About 2,300 kg per square meter under an NVL72 rack'],
+  ],
+}
+
+You walk into a server room for the first time. You see rows of black cabinets, blinking lights and no people. It is loud, because thousands of small fans are blowing. This lesson opens one of those cabinets and pulls out a computer.
+
+## The idea in plain words
+
+Think of a chest of drawers. The chest is the **rack**, a tall metal cabinet. Each drawer is a **server**, a computer that works for other computers. It has no screen and no keyboard, because people reach it over the network.
+
+Most chests have the same width, so a drawer from one maker fits in a chest from another. That is why a company can buy servers from one maker and racks from another.
+
+## Inside a server
+
+Take the lid off and a server looks a lot like the inside of a desktop computer, only flatter and longer. Click through its parts.
+
+<ServerViz />
+
+Two things differ from the computer on your desk. The first is the air. It flows in one direction, from the front to the back, so that a whole row of servers can share one cold side and one hot side. You will see why in [the airflow lesson](#/learn/cooling/airflow).
+
+The second is spare parts. A server has more than one **power supply**, the part that turns AC into DC. If one breaks, the server keeps running.
+
+## One size fits all
+
+A standard rack takes equipment that is 19 inches wide, about 48 cm. Height is counted in **rack units**, written as U. One unit is 44.45 mm, a little more than the width of two fingers. A common rack has 42 of them and stands about 2 m tall. Some large cloud companies use the [Open Rack](https://www.opencompute.org/index.php/blog/introducing-the-open-rack) instead. It is as wide on the outside, but it has room for equipment of 21 inches.
+
+A simple server is 1U or 2U high. An AI server is much bigger. The [NVIDIA DGX H100](https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html) holds eight **GPUs**, chips that do thousands of small sums at once. It is 8U high, weighs up to 130 kg and draws up to 10.2 kW. That is the weight of two adults and the power of five kettles, in one drawer.
+
+## Filling a rack
+
+You might expect to fill all 42 units. Often you cannot. A rack has three limits, and the first one you reach stops you:
+
+- **Space** is the number of units.
+- **Power** is what the cables and the cooling for that rack can handle.
+- **Weight** is what the rack and the floor can carry.
+
+<RackFillViz />
+
+<Callout type="try">
+
+1. Set 40 standard servers in a 10 kW rack. Only 14 go in. More than half of the rack stays empty, because power ran out.
+2. Give the rack 45 kW. Now all 40 fit, and every unit is used.
+3. Set the standard servers to 0 and the storage boxes to 10. Nine fit. A box full of disks is heavy, so weight stops you.
+4. Set the storage boxes to 0 and add 4 GPU servers. They fit at 45 kW. Switch to 10 kW and not even one fits.
+
+</Callout>
+
+<Callout type="example">
+
+A company has racks with 20 kW each and buys GPU servers of 10.2 kW.
+
+- **Power:** 20 / 10.2 ≈ 1.96, so only **1 server** fits.
+- **Space:** that server takes 8 units and the network switch takes 2. The other **32 units** stay empty.
+
+Sixteen servers need sixteen racks. In racks with 45 kW, four servers fit in each, and **4 racks** are enough.
+
+</Callout>
+
+## From air to liquid
+
+The power of all machines in one rack is called the **rack density**. In the [2025 survey of the Uptime Institute](https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2025.Annual.Survey.Report.pdf), a typical rack drew about 7.5 kW, leaving out the few sites with very dense racks. AI racks are far beyond that.
+
+<RackPowerViz />
+
+All that power turns into heat. Up to a few tens of kilowatts, fans can blow the heat out of a rack. The NVL72, a rack with 72 GPUs, uses about 120 kW, and air cannot carry that much heat out of one cabinet in a practical way. Water flows past its chips instead. The [liquid cooling lesson](#/learn/cooling/liquid-cooling) shows how.
+
+Power per rack is also why the inside of the rack is changing. That story is in [the power module](#/learn/power/inside-the-rack).
+
+<Callout type="warn">
+
+**Counting empty space as free capacity.** A half-empty rack can be completely full, because its power is used up. Before you ask "is there room?", ask "is there power?".
+
+</Callout>
+
+<Callout type="field">
+
+HPE sells the NVL72 as one finished rack. [Its data sheet](https://support.hpe.com/hpesc/public/api/document/a50009224enw) gives a weight of 3,245 pounds, about 1,470 kg, on a footprint of 60 by 107 cm. That is the weight of a family car on the area of a small desk, or about 2,300 kg on every square meter. Engineers call this the **floor loading**, and they check it before such a rack rolls in.
+
+</Callout>
+
+<Callout type="plain">
+
+A server is a flat computer, and a rack is a cabinet with a standard width that holds many of them. Space, power and weight each set a limit, and the first one you reach decides how many fit. AI racks use so much power that they are cooled with liquid.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does air flow through every server in the same direction?
+
+<Answer>
+All servers in a row then take cold air from one side and blow hot air out on the other side. The cold and the hot air stay apart, which makes cooling easier.
+</Answer>
+</Question>
+
+<Question>
+A rack has 42 units and 12 kW. A server is 2U high and uses 1 kW. Two units hold a switch. How many servers fit?
+
+<Answer>
+12. Space allows (42 − 2) / 2 = 20 servers, but power allows only 12 / 1 = 12. Power is the first limit, so 16 units stay empty.
+</Answer>
+</Question>
+
+<Question>
+Someone shows you a rack that is one third full and says there is plenty of room. What do you ask?
+
+<Answer>
+How much power and cooling is left for this rack, and how much weight it can still carry. The empty units are worth nothing if the power is used up.
+</Answer>
+</Question>
+
+<Question>
+Why does an NVL72 rack need liquid cooling when a typical rack does not?
+
+<Answer>
+It turns about 120 kW into heat, sixteen times as much as a typical rack of 7.5 kW. Fans cannot blow that much heat out of one cabinet in a practical way, and water carries heat far better than air.
+</Answer>
+</Question>

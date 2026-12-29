@@ -1,0 +1,156 @@
+import { CodingAgentViz } from '../../viz/interview/CodingAgentViz'
+
+export const meta = {
+  title: 'Design: a coding agent',
+  summary: '“Design an agent that takes a GitHub issue and opens a pull request that fixes it.” A full answer: loop, tools, context, verification, sandboxing, multi-agent choices, evals and cost.',
+  goals: [
+    'Turn the prompt into requirements and a success criterion that can be measured',
+    'Design the agent loop, tool set and context strategy for a codebase that does not fit in the window',
+    'Use the compounding-error model to justify verification, and estimate cost per solved task',
+    'Decide when sub-agents help, how to sandbox the agent, and how to evaluate it',
+  ],
+  notation: [
+    ['p', 'p', 'Probability that one step of the agent is correct'],
+    ['n', 'n', 'Number of steps in a task'],
+    ['p^n', 'p to the n', 'Chance that all n steps are correct when errors are never caught'],
+    ['v', 'v', 'Share of errors that verification (tests, type checks) catches'],
+    ['\\text{cost} / P(\\text{success})', 'cost per success', 'Expected spend per solved task, the number to optimize'],
+  ],
+}
+
+This question tests whether you can build an agent that works on the hundredth task, not just the demo. A strong answer moves from requirements to a simple design, then uses numbers to justify each piece of complexity it adds. Each step below links to the lesson that covers it in depth.
+
+## 1. Requirements and the success criterion
+
+Ask first:
+
+| question | assumption |
+| --- | --- |
+| What tasks? | bug fixes and small features from issues in one repository, typically 20 to 80 agent steps |
+| Interactive or background? | background: the agent works alone and opens a PR for human review |
+| What counts as success? | the PR passes the existing tests plus a new test reproducing the issue, and a reviewer merges it |
+| Budget? | minutes, not hours, per task; a few dollars at most |
+| Risk? | no access to production, secrets or other repositories |
+
+The success criterion matters most: it becomes the eval and the agent's own stopping signal.
+
+## 2. Start with one agent and a small loop
+
+The core is the [agent loop](/courses/multi-agent-systems/#/learn/agents/the-agent-loop): the model reads the context, calls a tool, sees the result, and repeats until it declares done or hits a step budget. This is the [ReAct](https://arxiv.org/abs/2210.03629) pattern. Start with a **single agent**; it is easier to debug, cheaper, and keeps all context in one place.
+
+## 3. Tools
+
+[SWE-agent](https://arxiv.org/abs/2405.15793) showed that the design of the tools changes how many issues an agent solves. Use few, sharp tools with clear descriptions and structured, truncated outputs ([tool use](/courses/multi-agent-systems/#/learn/agents/tool-use)):
+
+- `search` (regex over the repo) and `read_file` (with line ranges),
+- `edit_file` (exact string replacement or a patch, which fails loudly when the target is ambiguous),
+- `run` (tests, linters, type checker) inside the sandbox, with a timeout,
+- `finish` (summarize the change and open the PR).
+
+Integrations such as the issue tracker or CI logs can come in as [MCP](https://modelcontextprotocol.io/) servers. Error messages from tools should tell the model what to do next, because the model reads them as instructions.
+
+## 4. Context: the repository does not fit
+
+A real repository is millions of tokens. Options ([context engineering](/courses/multi-agent-systems/#/learn/agents/context-engineering), [retrieval](/courses/multi-agent-systems/#/learn/agents/retrieval)):
+
+- **Agentic search**: let the model grep and read files as it goes. For code this is a strong default, because identifiers are exact strings and the model can follow references. Embedding search can be added for large codebases. Cursor [reports 12.5% higher accuracy](https://cursor.com/blog/semsearch) on codebase questions with both than with grep alone.
+- **A repo guide**: a short file of conventions, build and test commands, loaded at the start.
+- **Hygiene**: truncate long tool outputs, keep a running notes or plan file, and **compact** the history into a summary when it approaches a threshold.
+- **Sub-agents for exploration**: a sub-agent can read twenty files and return a one-paragraph answer, so the main context only pays for the summary.
+
+## 5. Reliability: why verification is not optional
+
+If each step is right with probability $p$ and nothing catches mistakes, a task of $n$ steps succeeds with probability $p^n$ ([compounding errors](/courses/multi-agent-systems/#/learn/agents/compounding-errors)). With $p = 0.98$ and $n = 50$:
+
+$$
+0.98^{50} \approx 0.36
+$$
+
+Now run the tests after each edit. Suppose they catch $v = 90\%$ of mistakes and the agent gets up to two retries. A step then fails only if an error slips through or every retry fails, which raises the per-step success to about $0.998$ and the task success to
+
+$$
+0.998^{50} \approx 0.90
+$$
+
+Verification turns a coin flip into a usable system. That is why the design invests in a reproduction test written *before* the fix, fast test commands, and type checking ([planning and reflection](/courses/multi-agent-systems/#/learn/agents/planning-and-reflection)).
+
+## 6. Cost and the context budget
+
+An agent resends its entire context every step. With an 8k-token system prompt and 1,500 tokens added per step, 50 steps consume about 2.24 M input tokens. At \$3 per million that is about \$6.70 of input per attempt. With [prompt caching](/courses/multi-agent-systems/#/learn/production/cost-control), everything except the newest tokens is a cache read at [a tenth of the price](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), and input drops to about \$0.90. Adding \$0.23 of output tokens, an attempt costs about \$1.10 instead of \$6.90. Divide by success probability to get the number that matters: **cost per solved task**.
+
+## Try the trade-offs
+
+<CodingAgentViz />
+
+<Callout type="try">
+1. Turn verification off. At $p = 0.98$ over 50 steps the task succeeds 36% of the time, and the cost per success rises about 2.5×.
+2. Turn it back on and slide the share of errors caught. Even catching half of them is a large gain; catching none is the same as no tests.
+3. Turn off prompt caching. Cost per attempt jumps about 6×, with no change in success.
+4. Raise the steps to 100 and the tokens per step to 3,000 with compaction off. The context overflows the window: compaction is not an optimization but a requirement for long tasks.
+</Callout>
+
+## 7. Sandbox and security
+
+The agent runs code, reads untrusted text (the issue, dependency source, web pages) and can write to a repository. That combination is exactly the risk in [prompt injection](/courses/multi-agent-systems/#/learn/production/prompt-injection-and-sandboxing):
+
+- one disposable container per task, with no production credentials,
+- network egress limited to package mirrors,
+- a token that can only push to a branch and open a PR, never merge,
+- a human reviews every PR.
+
+## 8. One agent or many?
+
+Use sub-agents where work is **parallel and read-only**: exploring parts of a large codebase, or trying several hypotheses for a flaky test. Avoid several agents **editing the same files at once**; they [collide](/courses/multi-agent-systems/#/learn/multi-agent/collisions). If you do want parallel attempts, give each its own git worktree, run the tests in each, and keep the best result ([architectures](/courses/multi-agent-systems/#/learn/multi-agent/architectures), [failure modes](/courses/multi-agent-systems/#/learn/multi-agent/failure-modes)).
+
+## 9. Evaluation and operations
+
+- **Offline evals**: a held-out set of real past issues with hidden tests, in the style of [SWE-bench](https://arxiv.org/abs/2310.06770). Report pass@1, [pass^k](https://arxiv.org/abs/2406.12045) (does it succeed every time?) and cost per solved task ([evaluating agents](/courses/multi-agent-systems/#/learn/production/evaluating-agents)).
+- **Trajectory review**: read failed runs and tag the cause: wrong file, broken edit, gave up, looped.
+- **Online**: merge rate of agent PRs, reviewer edits, reverts.
+- **Runtime**: step and token budgets, timeouts, retries with backoff on tool and API errors, durable state so a crash resumes the task ([reliability engineering](/courses/multi-agent-systems/#/learn/production/reliability-engineering)).
+
+<Callout type="plain">
+Give one model a few good tools, a way to find its way around the code, and a test it must make pass. Check its work after every change, keep its memory tidy, lock it in a box, and measure how often it really succeeds and what each success costs.
+</Callout>
+
+<Callout type="interview">
+Cover three things. First, a measurable success criterion that the agent itself can check. Second, a reason for every component: "verification moves us from 36% to 90%" is far stronger than "we add a critic agent". Third, risk awareness: sandboxing, least privilege and prompt injection. Do not start multi-agent without a reason.
+</Callout>
+
+<Callout type="prod">
+Production coding agents converge on this shape: a strong model in a single main loop, search and edit tools, a repository instruction file, test execution in a sandbox, context compaction, optional sub-agents for exploration, and humans approving merges. Anthropic reports that it [spent more time on the tools](https://www.anthropic.com/research/building-effective-agents) of its SWE-bench agent than on the prompt, and that [most coding tasks](https://www.anthropic.com/engineering/multi-agent-research-system) have fewer parts that can run in parallel than research tasks.
+</Callout>
+
+## Check yourself
+
+<Question>
+A task takes 30 steps with $p = 0.95$ per step and no verification. What is the chance of success, and how many attempts do you expect per success?
+
+<Answer>
+$0.95^{30} \approx 0.21$. Expected attempts per success: $1/0.21 \approx 4.7$, so cost per success is almost 5× cost per attempt.
+</Answer>
+</Question>
+
+<Question>
+Why might an agent that greps the codebase beat an embedding-based RAG pipeline for coding tasks?
+
+<Answer>
+Code is navigated by exact identifiers and references. Grep finds every use of a function name precisely, and the agent can follow imports and call sites step by step. Embeddings blur exact names, need re-indexing whenever the code changes, and retrieve fixed chunks that may cut through the middle of a function. They still help with questions that share no words with the code, so large codebases often use both.
+</Answer>
+</Question>
+
+<Question>
+With an 8k system prompt and 1,500 tokens per step, how many input tokens does step 40 send, and how many of them are new?
+
+<Answer>
+At step 40 (counting from 1) the context holds $8000 + 39 \times 1500 = 66{,}500$ tokens. Only the latest 1,500 are new; the rest is the same prefix as the previous step, which is why prompt caching is so effective for agents.
+</Answer>
+</Question>
+
+<Question>
+A teammate proposes three agents editing the same repository in parallel to finish faster. What risks do you raise, and what would you propose instead?
+
+<Answer>
+Concurrent edits to the same files cause lost updates and inconsistent states, and each agent's tests may pass in isolation but fail together. Propose either one writer with read-only sub-agents for exploration, or separate worktrees per agent with a merge step gated on the full test suite.
+</Answer>
+</Question>

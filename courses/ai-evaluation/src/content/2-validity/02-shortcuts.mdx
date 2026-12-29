@@ -1,0 +1,124 @@
+import { ShortcutViz } from '../../viz/validity/ShortcutViz'
+
+export const meta = {
+  title: 'Shortcuts',
+  summary: 'A model can get the right answer for the wrong reason. You find out by breaking the link between the two.',
+  goals: [
+    'Explain what a shortcut is and why a normal test cannot see it',
+    'Design a test that separates a shortcut from the real skill',
+    'Run a partial-input check on your own data',
+    'Describe two shortcuts found in real benchmarks',
+  ],
+  terms: [
+    ['Shortcut', 'A simple rule that works on the test but is not the skill.', 'Calling every animal on grass a cow'],
+    ['Annotation artifact', 'A pattern that people leave behind when they write questions.', 'Wrong answers that contain "not" more often'],
+    ['Partial-input check', 'Testing with part of the question removed.', 'Showing the options without the question'],
+    ['Counterexample set', 'Questions where the shortcut gives the wrong answer.', 'A cow on a beach'],
+  ],
+}
+
+A model recognizes cows in photos with near perfect accuracy. Then you show it a cow on a beach, and it does not see a cow.
+
+It had learned that green grass means cow. In every photo you tested before, that rule was right. [Beery and colleagues](https://arxiv.org/abs/1807.04975) showed this problem with animals in unfamiliar places.
+
+## The idea in plain words
+
+A student gets every answer right on the practice exams. You are impressed, until you notice that the correct option was always the longest one. The student never read the questions.
+
+The practice exams cannot reveal this. In all of them, "pick the longest" and "know the answer" give the same result. You need a new exam where the longest option is wrong.
+
+A rule like that is called a **shortcut**. [Geirhos and colleagues](https://arxiv.org/abs/2004.07780) describe shortcuts as rules that do well on standard benchmarks and fail to transfer to harder conditions, such as the real world.
+
+## See it
+
+Two models learned to tell stars from moons. During training, stars were always at the top right or bottom left, and moons in the other two corners. One model learned the shape. The other learned the place.
+
+<ShortcutViz />
+
+<Callout type="try">
+
+1. With 0 images moved, the place model scores 100% and the shape model 94%. The wrong model looks better.
+2. Move the shapes in 4 images. The place model drops to 75%.
+3. Move 8 of the 16. The place model is at 50%, which is the same as guessing.
+4. Switch to the shape model. Its score never changes, because the place does not matter to it.
+
+</Callout>
+
+As long as place and shape go together, no score can tell you which one the model uses. Once you separate them, you see it at once.
+
+## Shortcuts in real benchmarks
+
+**Answers that give themselves away.** In a task called natural language inference, a model reads two sentences and decides if the second follows from the first, contradicts it, or neither. [Gururangan and colleagues](https://arxiv.org/abs/1803.02324) trained a simple classifier that saw only the second sentence. Without the first, the task should be impossible. The classifier still got about 67% on one well-known dataset, [SNLI](https://arxiv.org/abs/1508.05326), and 53% on another, [MultiNLI](https://arxiv.org/abs/1704.05426). The people who wrote the sentences had left patterns behind.
+
+**Matching words.** [McCoy and colleagues](https://arxiv.org/abs/1902.01007) suspected that models say "it follows" whenever the two sentences share the same words. So they wrote sentences where that rule fails.
+
+> The doctor visited the lawyer. Does it follow that the lawyer visited the doctor?
+
+The words are the same and the meaning is not. Guessing would give 50%. In most cases where the rule fails, the models scored below 10%. They were following the rule.
+
+## How to find a shortcut
+
+1. **Remove part of the input.** Hide the question and show only the options, or hide the image and keep the text. If the score stays well above guessing, something leaks.
+2. **Break the link.** Ask which simple rule could solve your test. Write questions where that rule gives the wrong answer.
+3. **Change what should not matter.** Swap names, numbers or the order of the options. The answer should stay equally good.
+4. **Read the mistakes.** Shortcuts leave patterns, such as errors on every question with "not".
+
+<Callout type="example">
+
+You test whether a model can answer questions about charts. It scores 80% on questions with four options. Guessing would give 25%.
+
+Now you remove the charts and ask again. The model scores 60%.
+
+For most of the questions it got right, it may not have needed the chart at all. "Which month had the most ice cream sales?" is easy to guess when July is an option. The part of the score that shows chart reading lies between 60% and 80%.
+
+You replace the easy questions with charts that go against common sense, such as high ice cream sales in January. Without the chart, the score falls to 24%. Now the test needs the chart. These numbers are invented.
+
+</Callout>
+
+<Callout type="warn">
+
+**Believing that a held-out test set protects you.** If you split one dataset into a training part and a test part, both contain the same patterns. The shortcut works on both. You need questions from another source, or questions written to break the pattern.
+
+</Callout>
+
+<Callout type="research">
+
+The partial-input check is one of the cheapest experiments in this course. Run it on every dataset you build or use. It takes one extra run, and reviewers appreciate it.
+
+If you claim that a model uses a certain representation, such as a chart or a graph, remove or scramble that representation. If the score barely changes, the model did not depend on it.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why can the place model score higher than the shape model on the normal test?
+
+<Answer>
+In the normal test the place predicts the answer perfectly. The shape model makes an honest mistake now and then. The test cannot show that the place model learned the wrong thing.
+</Answer>
+</Question>
+
+<Question>
+A model answers 70% of the questions about a story without seeing the story. There are four options. What does that tell you?
+
+<Answer>
+Many questions can be answered without reading, through general knowledge or hints in the options. A high score on this test is weak evidence for reading skill.
+</Answer>
+</Question>
+
+<Question>
+How do you design a question that exposes a shortcut?
+
+<Answer>
+Write down the simple rule you suspect. Then make a question where the rule and the real skill give different answers.
+</Answer>
+</Question>
+
+<Question>
+Do people use shortcuts too?
+
+<Answer>
+Yes. The student who picks the longest option does. That is why the same checks were useful for exams long before AI.
+</Answer>
+</Question>

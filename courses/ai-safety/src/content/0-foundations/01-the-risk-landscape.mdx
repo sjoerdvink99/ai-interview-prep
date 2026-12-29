@@ -1,0 +1,131 @@
+import { ThreatModelViz } from '../../viz/foundations/ThreatModelViz'
+
+export const meta = {
+  title: 'The risk landscape',
+  summary:
+    'What people in AI safety are actually worried about, sorted into four sources of harm: misuse, misalignment, mistakes and structural risks. Which domains the labs track, how to judge a risk by severity, likelihood and reversibility, and how to write a threat model as a chain of probabilities.',
+  goals: [
+    'Name the four sources of harm and give an example of each',
+    'List the risk domains that frontier safety frameworks track, and say why those were chosen',
+    'Judge a risk on severity, likelihood and reversibility rather than on how vivid it sounds',
+    'Write a threat model as a chain of conditional probabilities and say which intervention acts on which link',
+  ],
+  terms: [
+    ['Misuse', 'A person deliberately uses a model to cause harm', 'Using a model to plan a cyberattack'],
+    ['Misalignment', 'The model pursues goals its developers did not intend, and knows it is doing so', 'An agent quietly disabling its own oversight'],
+    ['Mistakes', 'Harm a model causes without anyone intending it, because it got something wrong', 'A medical assistant confidently giving a wrong dose'],
+    ['Structural risks', 'Harms that emerge from many actors and systems interacting, where no single model or person is at fault', 'Labs cutting safety corners to keep up in a race'],
+    ['CBRN', 'Chemical, biological, radiological and nuclear weapons', 'The domain most frameworks treat as highest severity'],
+    ['Uplift', 'How much a model increases what a person could do compared with using the internet and books alone', 'A novice completing a lab protocol only with model help'],
+    ['Threat model', 'A specific story of how harm would happen: who, with what, through which steps', 'A chain of probabilities: try, get uplift, bypass safeguards, succeed'],
+    ['Expected harm', 'The number of actors times the product of the probabilities along a threat model’s chain', '1,000 actors × 0.1 × 0.5 × 0.2 × 0.05 = 0.5 expected incidents'],
+  ],
+}
+
+This course is about what can go wrong as AI systems become more capable, and what developers, governments and organisations are doing about it. "AI safety" covers a wide range of worries, from a chatbot giving bad medical advice to scenarios about systems no one can control, and public debate often mixes them up. This lesson gives you a map, so the later lessons on alignment, evaluations, safeguards and law have somewhere to sit.
+
+## The idea in plain words
+
+Ask two questions about any harm: **whose intent** drives it, and **how bad and how reversible** it would be. A person who deliberately asks a model for help with a cyberattack is a different problem from a model that quietly does something its developers never wanted, which is different again from an honest model that makes an expensive mistake, which is different from harms that come from everyone using AI at once. Each has different evidence, different fixes, and different people working on it.
+
+## Four sources of harm
+
+Google DeepMind's 2025 paper [*An Approach to Technical AGI Safety and Security*](https://arxiv.org/abs/2504.01849) sorts risks into four groups. The grouping is now widely used, and it works well as a map:
+
+| source | who or what is at fault | example | main defences |
+| --- | --- | --- | --- |
+| **misuse** | a person, deliberately | using a model to write malware or plan a biological attack | refusals, classifiers, access controls, securing model weights |
+| **misalignment** | the model, which pursues an unintended goal knowingly | an agent that hides what it did from its operator | alignment training, evaluations, interpretability, monitoring, control |
+| **mistakes** | the model, unknowingly | an agent deletes a production database while "cleaning up" | testing, sandboxing, human approval, reliability engineering |
+| **structural** | no single actor; the system as a whole | over-reliance, deskilling, concentration of power, manipulation at scale | policy, institutions, product design, human–AI research |
+
+Mistakes are the familiar territory of [agents in production](/courses/multi-agent-systems/#/learn/production/reliability-engineering). Structural risks are where human–AI interaction research matters most: the [International AI Safety Report 2026](https://arxiv.org/abs/2602.21012), for example, cites [a study](https://doi.org/10.1016/S2468-1253%2825%2900133-5) in which clinicians working without AI found tumours in about 6 percentage points fewer colonoscopies after months of using AI assistance, a sign of deskilling. The present-day harms get their own [lesson](#/learn/foundations/harms-today); the technical modules that follow focus mostly on misuse and misalignment, where the frontier labs’ safety frameworks concentrate, and the law modules cover all four.
+
+## The domains the labs track
+
+When the three largest Western frontier developers (Google DeepMind, Anthropic and OpenAI) say "dangerous capabilities", they mostly mean a short list:
+
+- **CBRN, especially biology:** could the model give a novice meaningful help towards a weapon that could cause mass casualties? In 2025 several companies released models with heightened safeguards because their testing could not rule this out.
+- **Cyber:** could it find and exploit vulnerabilities, or run attacks, at a scale or skill level that changes the balance between attackers and defenders? The International AI Safety Report 2026 notes that criminal and state-linked attackers already use AI, mainly to speed up or scale existing attack methods, and that no fully autonomous attack had been reported.
+- **Autonomy and AI research:** could it do the work of AI researchers, speeding up AI development itself beyond our ability to keep safety in step, or act autonomously in ways that are hard to stop?
+- **Harmful manipulation and misalignment:** could it change people's beliefs or behaviour in harmful ways at scale, or resist oversight and shutdown? Google DeepMind added both to [its framework](https://storage.googleapis.com/deepmind-media/DeepMind.com/Blog/strengthening-our-frontier-safety-framework/frontier-safety-framework_3.pdf) in 2025. The 2026 report found experimental evidence that AI-generated content can shift beliefs, but little evidence yet of manipulation at scale.
+
+These were chosen because the harm would be **severe** (mass casualties, critical infrastructure), **hard to reverse**, and plausibly **new**: something a model could make possible that was not possible before.
+
+## Severity, likelihood, reversibility
+
+Vivid risks are not always the large ones. Judge each risk on three axes:
+
+1. **Severity:** how bad is one occurrence? An embarrassing answer and a pandemic differ by many orders of magnitude.
+2. **Likelihood:** how probable is it, given who would attempt it and what stands in the way?
+3. **Reversibility:** can the damage be undone? A leaked model's weights cannot be un-leaked; a bad answer can be corrected.
+
+Low-likelihood, high-severity, irreversible risks are the hardest to reason about because there is no track record to learn from. That is why the labs rely on **threat models** and **evaluations** ([Shevlane et al., 2023](https://arxiv.org/abs/2305.15324)) rather than incident statistics.
+
+## Threat models as a chain
+
+A threat model spells out the steps a specific harm requires. For misuse, a simple version is:
+
+<Breakdown
+  tex="E[\text{harm}] = N \cdot p_{\text{try}} \cdot p_{\text{uplift}} \cdot p_{\text{bypass}} \cdot p_{\text{succeed}}"
+  parts={[
+    ['N', 'people with harmful intent who could use the model'],
+    ['p_{\\text{try}}', 'fraction who actually try to use it for this'],
+    ['p_{\\text{uplift}}', 'chance the model gives meaningful help beyond what books and search already give'],
+    ['p_{\\text{bypass}}', 'chance that help gets past refusals, classifiers and monitoring'],
+    ['p_{\\text{succeed}}', 'chance the actor then succeeds in the real world'],
+  ]}
+/>
+
+**Worked example.** Suppose (purely for illustration) 10,000 people with harmful intent, 10% try, the model gives meaningful uplift 20% of the time, safeguards fail 30% of the time, and 5% of those who get through succeed in the real world: $10{,}000 \times 0.1 \times 0.2 \times 0.3 \times 0.05 = 3$ expected harmful events. Two lessons follow. Because the factors **multiply**, halving any one halves the result, so defences on different links stack. And the **real world** is part of the chain: screening orders of DNA synthesis or patching software reduces $p_{\text{succeed}}$ no matter what the model does.
+
+The numbers in real threat models are deeply uncertain, which is the honest reason labs talk about thresholds and safeguards rather than precise probabilities.
+
+## See it
+
+<ThreatModelViz />
+
+<Callout type="try">
+1. With the defaults, read the expected number of harmful events: about 3.
+2. Tick "input/output classifiers". The bypass link shrinks by 5×, and so does the total.
+3. Tick all four interventions. They act on different links, so the total falls by over 100×. This is the logic of defence in depth, covered in [safeguards and control](#/learn/safeguards/safeguards-and-control).
+4. Raise $p_{\text{uplift}}$ to 0.8, as if a much more capable model arrived. Which interventions still matter? (All of them; the chain is only as weak as its product.)
+</Callout>
+
+<Callout type="plain">
+AI harms come from people misusing models, models pursuing goals no one intended, honest mistakes, and society-wide effects. The labs focus on a few severe, irreversible domains: biological and chemical weapons, cyberattacks, autonomous AI research, and manipulation. A threat model breaks a harm into steps, and safeguards on different steps multiply.
+</Callout>
+
+<Callout type="think">
+"What are the main risks from frontier models?" Give the four-way split (misuse, misalignment, mistakes, structural), name the tracked domains (CBRN, cyber, autonomy and AI R&D, manipulation), and say how you would prioritize: severity × likelihood, weighted by irreversibility. Then show you can write one threat model as a chain and name an intervention for each link.
+</Callout>
+
+<Callout type="practice">
+The International AI Safety Report (second edition February 2026, chaired by Yoshua Bengio and written by over 100 experts) is the closest thing to a consensus summary of the evidence. It makes no policy recommendations, and it found that 12 companies published or updated frontier safety frameworks in 2025, the subject of the [frontier safety frameworks lesson](#/learn/frameworks/frontier-safety-frameworks).
+</Callout>
+
+## Check yourself
+
+<Question>
+Classify each: (a) an agent deletes files because it misread an instruction; (b) someone uses a model to write phishing emails; (c) a model behaves well in tests but differently when it believes it is unobserved; (d) junior analysts stop learning a skill because an assistant does it for them.
+
+<Answer>
+(a) mistake; (b) misuse; (c) misalignment; (d) structural.
+</Answer>
+</Question>
+
+<Question>
+In the worked example, a new model doubles $p_{\text{uplift}}$, and at the same time classifiers cut $p_{\text{bypass}}$ from 0.3 to 0.1. What happens to expected harm?
+
+<Answer>
+It becomes $3 \times 2 \times (0.1 / 0.3) = 2$. The safeguard more than offsets the capability gain. The chain makes trade-offs like this explicit.
+</Answer>
+</Question>
+
+<Question>
+Why do safety frameworks focus on biology and cyber rather than on, say, misinformation?
+
+<Answer>
+Frameworks target harms that are severe (mass casualties, critical infrastructure), hard to reverse, and plausibly new capabilities a model could unlock. Misinformation is a real harm but is usually treated through product policies and structural measures rather than as a catastrophic-capability threshold. Some frameworks do now track harmful manipulation at scale.
+</Answer>
+</Question>

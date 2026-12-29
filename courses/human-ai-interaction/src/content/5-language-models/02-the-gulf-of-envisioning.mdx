@@ -1,0 +1,121 @@
+import { EnvisionViz } from '../../viz/language-models/EnvisionViz'
+
+export const meta = {
+  title: 'The gulf of envisioning',
+  summary: 'Before you can write a prompt, you must imagine what the model can do, how to say it and what a good result looks like.',
+  goals: [
+    'Name the three gaps of the gulf of envisioning',
+    'Compute why a short request leaves much to chance',
+    'Explain what metacognition is and why AI needs more of it',
+    'Suggest designs that help people see what they want',
+  ],
+  terms: [
+    ['Envision', 'To see something in your mind before it exists.', 'Picturing the finished room'],
+    ['Intention', 'What you want to do and how.', 'A short, warm letter to a friend'],
+    ['Metacognition', 'Thinking about your own thinking.', '"Do I really understand this?"'],
+  ],
+  papers: ['subramonyam-2024', 'tankelevitch-2024', 'suh-2024'],
+}
+
+You sit at the hairdresser. "What would you like?" You know it when you see it. You cannot say it. So you point at a photo. Now imagine a hairdresser with no photos, who starts to cut after your first sentence.
+
+## The idea in plain words
+
+The lesson on [Norman's two gulfs](#/learn/foundations/the-two-gulfs) was about systems with buttons. The buttons show you what is possible. An empty text box shows you nothing. Before you type, you must build the whole thing in your head.
+
+[Subramonyam et al. (2024)](https://arxiv.org/abs/2309.14459) call this the **gulf of envisioning**. It has three gaps.
+
+- **Capability gap.** What can the model do, and how should I set up the task for it?
+- **Instruction gap.** How do I say it so that the model understands what I mean?
+- **Intentionality gap.** What should the result look like, and will I know a good one when I see it?
+
+## See it
+
+A short request leaves almost everything open. The model must fill in the rest, and it will do so without telling you.
+
+<EnvisionViz />
+
+<Callout type="try">
+
+1. With no details, 64 different letters fit your request. The chance to get yours is 2%.
+2. Turn on the details one by one. Each one halves the number of letters.
+3. With all six on, one letter is left. Look at the six details. Would you have thought of all of them before you started?
+
+</Callout>
+
+The third step is the real difficulty. The model did not lack ability. You had not yet decided what you wanted.
+
+## Thinking about your own thinking
+
+[Tankelevitch et al. (2024)](https://arxiv.org/abs/2312.10893) explain this from psychology. Working with generative AI asks for a lot of **metacognition**. That means watching and steering your own thinking.
+
+| Moment | What you must ask yourself |
+| --- | --- |
+| Before the prompt | What do I want? Which parts does the task have? |
+| Reading the answer | Is this good? Can I judge that at all? |
+| Deciding how to go on | Should I use AI for this, or do it myself? |
+
+A manager who hands out work does this all day. Now everyone with a chatbot is such a manager, most without practice.
+
+## Designs that help
+
+- **Show examples of results** before asking for a prompt. This is the photo at the hairdresser.
+- **Ask back.** "Is this for a friend or for a client?"
+- **Show choices.** [Suh et al. (2024)](https://arxiv.org/abs/2310.12953) built **Luminate**. It first shows the dimensions of an idea, such as the mood or the ending of a story, and then makes versions along them. In their study 14 professional writers tried it. The results suggest that it helps people explore before they settle on one idea.
+- **Say what was assumed.** "I kept it short and warm. Change that?"
+
+<Callout type="example">
+
+You type "make a logo for my café".
+
+- **Capability.** You do not know if it can draw letters correctly.
+- **Instruction.** You wrote six words, and you have a picture in your head with much more in it.
+- **Intentionality.** You see the result and it is wrong, and you cannot say why.
+
+A helpful tool shows six very different logos first. You point at two and say "this color, that shape". Pointing is easier than describing.
+
+</Callout>
+
+<Callout type="warn">
+
+**Solving everything with better prompts.** Courses that teach prompting work on the second gap. If someone does not know what they want or what is possible, a better sentence does not help them.
+
+</Callout>
+
+<Callout type="research">
+
+When you study a prompt interface, find out which gap your participants fell into. Ask them to think aloud *before* they type. Most logs begin with the first prompt, and by then the hardest part is over.
+
+</Callout>
+
+<Callout type="plain">
+
+You must know what is possible, how to say it and what you want, before you see anything. That is a lot to ask. Good tools show options early, ask back, and tell you what they assumed.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+"I do not know if it can read my handwriting." Which gap is this?
+
+<Answer>
+The capability gap. You do not know what the system can do.
+</Answer>
+</Question>
+
+<Question>
+You read the answer and feel that it is not right, but you cannot say why. Which gap?
+
+<Answer>
+The intentionality gap. You do not have a clear picture of the result you want.
+</Answer>
+</Question>
+
+<Question>
+Why does it help to show several different results?
+
+<Answer>
+People recognize what they want more easily than they describe it. Differences between the results also show which choices exist.
+</Answer>
+</Question>

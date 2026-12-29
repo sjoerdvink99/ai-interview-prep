@@ -1,0 +1,100 @@
+import { TokenizerViz } from '../../viz/TokenizerViz'
+
+export const meta = {
+  title: 'Tokenization',
+  summary: 'Before a model reads text, the text is cut into pieces from a fixed list. Common words stay whole and rare words fall apart.',
+  goals: [
+    'Explain why models use pieces of words instead of whole words or letters',
+    'Carry out two merges of byte pair encoding by hand',
+    'Explain why models have trouble counting letters',
+    'Say why the same message can cost more in another language',
+  ],
+  notation: [
+    ['V', 'V, the vocabulary size', 'How many different tokens exist'],
+  ],
+}
+
+A network works with numbers, and text is made of characters. The first step is always to cut the text into pieces and give every piece a number. The pieces are called **tokens**. This step looks boring, but it explains some of the strangest mistakes that language models make.
+
+## The idea in plain words
+
+How big should the pieces be? Think of building with bricks.
+
+- **Whole words** are big bricks. You need a different brick for every word, and you are stuck when a new word such as *unfriendable* comes along.
+- **Single letters** are tiny bricks. You can build anything, but every sentence needs a huge number of them, and long inputs are expensive.
+- **Pieces of words** are the middle way. Common words are one brick. Rare words are built from a few smaller ones.
+
+Nearly all language models use the third option.
+
+## How the pieces are chosen
+
+The most common method is **byte pair encoding**, or BPE ([Sennrich et al., 2015](https://arxiv.org/abs/1508.07909)). It is a simple loop.
+
+1. Start with single characters.
+2. Find the pair of neighbors that appears most often in a large text.
+3. Glue that pair together into a new token, everywhere.
+4. Repeat until you have as many tokens as you want.
+
+<Callout type="example">
+The text is `low low lower newer`. We ignore the spaces.
+
+1. Count the pairs. `l o` appears 3 times and `o w` appears 3 times. On a tie, take the first one. Merge `l` and `o` into `lo`.
+2. Count again. `lo w` appears 3 times and now wins. Merge it into `low`.
+3. The text is now `low low low·e·r n·e·w·e·r`. The word *low* has become a single token after two merges.
+
+Next comes `e r`, which appears twice. This is how common endings become tokens too.
+</Callout>
+
+## See it
+
+<TokenizerViz />
+
+<Callout type="try">
+1. Start at 0 merges. Every character is a token.
+2. Raise the slider slowly and watch *tower*-like pieces appear. Short common pieces come first, and whole words come later.
+3. Set the slider to the end and type a word that has nothing to do with towers. It falls apart into single letters, or nearly so, because the tokenizer never saw anything like it.
+</Callout>
+
+After cutting, each token is replaced by its position in the list, for example 3797. That number is all the model gets.
+
+## What this explains
+
+**Models are bad at spelling.** Ask how many times the letter *r* appears in *strawberry*. The model may receive `str`, `aw` and `berry` as three numbers. It never sees the letters. It has to remember how each token is spelled, and it can get that wrong. [Edman et al. (2024)](https://arxiv.org/abs/2409.15452) found that most models seem to know the spelling of their tokens and still fail to use it.
+
+**Some languages cost more.** Most tokenizers are trained mainly on English. The same sentence in Burmese or Hindi can be cut into several times as many tokens ([Petrov et al., 2023](https://arxiv.org/abs/2305.15425)). That makes it slower and more expensive, and it fills up the context sooner.
+
+**Numbers are awkward.** A number such as 12345 may be split as `123` and `45`, and 1234 as `123` and `4`. The digits do not line up, which makes arithmetic harder ([Singh and Strouse, 2024](https://arxiv.org/abs/2402.14903)).
+
+<Callout type="real">
+[GPT-2](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) used 50,257 tokens. Newer models often use 100,000 to 200,000. As a rough rule, one token is about three quarters of an English word, so 1,000 tokens is about 750 words.
+</Callout>
+
+<Callout type="plain">
+A tokenizer is a fixed list of text pieces. Frequent text gets big pieces, rare text gets small ones, and the model only ever sees their numbers.
+</Callout>
+
+## Check yourself
+
+<Question>
+A text contains the pairs `t h` 50 times, `h e` 40 times and `q u` 10 times. What does BPE merge first?
+
+<Answer>
+`t` and `h`, because that pair appears most often.
+</Answer>
+</Question>
+
+<Question>
+Why can a tokenizer with whole words only not handle a typo such as *recieve*?
+
+<Answer>
+The misspelled word is not on its list, so there is no number for it. With pieces of words, it is built from smaller tokens.
+</Answer>
+</Question>
+
+<Question>
+You double the vocabulary from 50,000 to 100,000 tokens. Name one advantage and one cost.
+
+<Answer>
+Texts become shorter in tokens, so the model reads and writes them in fewer steps. The cost is a table with twice as many rows, and rare tokens that get few examples to learn from.
+</Answer>
+</Question>

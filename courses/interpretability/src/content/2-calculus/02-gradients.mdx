@@ -1,0 +1,138 @@
+import { GradientViz } from '../../viz/GradientViz'
+
+export const meta = {
+  title: 'Partial derivatives & gradients',
+  summary: 'With many inputs, take one derivative per input. Stack them into a vector and it points straight uphill.',
+  goals: [
+    'Compute a partial derivative by holding the other inputs fixed',
+    'Assemble partial derivatives into the gradient vector',
+    'Explain why the gradient points in the direction of steepest ascent',
+    'Explain why the gradient crosses contour lines at a right angle',
+  ],
+  notation: [
+    ['\\frac{\\partial f}{\\partial x}', 'partial f by partial x', 'Derivative of f with respect to x, holding all other inputs fixed'],
+    ['\\partial', 'partial', 'The curly d marks a partial derivative'],
+    ['\\nabla f', 'grad f, or nabla f', 'The gradient: the vector of all partial derivatives'],
+    ['\\nabla_{\\mathbf{x}} f', 'gradient of f with respect to x', 'Gradient with respect to one specific group of variables'],
+    ['f: \\mathbb{R}^n \\to \\mathbb{R}', 'f maps R n to R', 'A function taking n numbers in and giving one number out'],
+    ['\\hat{\\mathbf{u}}', 'u hat', 'A unit vector: a direction with length 1'],
+    ['D_{\\hat{\\mathbf{u}}} f', 'directional derivative of f along u hat', 'The slope of f when you walk in direction û'],
+  ],
+}
+
+A neural network's loss takes **millions** of parameters as input and returns one number. We need to know how that number responds to each parameter. That means one [derivative](#/learn/calculus/derivatives) per input.
+
+## The idea: a hillside
+
+Picture a function of two inputs, $f(x, y)$, as a landscape: $x$ is east–west, $y$ is north–south, and $f(x, y)$ is the height of the ground. Standing at one spot, you can ask two simple questions:
+
+- If I take a tiny step **east**, how fast does the ground rise? That is $\frac{\partial f}{\partial x}$.
+- If I take a tiny step **north**, how fast does it rise? That is $\frac{\partial f}{\partial y}$.
+
+Each is called a **partial derivative**: the slope in one direction, while the other inputs stay where they are.
+
+## Computing a partial derivative
+
+Treat every other variable as if it were a fixed number, then differentiate as usual.
+
+**Worked example.** $f(x, y) = x^2 y + 3y$.
+
+1. For $\frac{\partial f}{\partial x}$, pretend $y$ is a constant like $5$. Then $x^2 y$ is "a constant times $x^2$", with derivative $2xy$. The term $3y$ has no $x$, so it is a constant with derivative $0$. Result: $\frac{\partial f}{\partial x} = 2xy$.
+2. For $\frac{\partial f}{\partial y}$, pretend $x$ is a constant. Then $x^2 y$ is "a constant times $y$", with derivative $x^2$. And $3y$ gives $3$. Result: $\frac{\partial f}{\partial y} = x^2 + 3$.
+3. At the point $(1, 2)$: $\frac{\partial f}{\partial x} = 2 \cdot 1 \cdot 2 = 4$ and $\frac{\partial f}{\partial y} = 1 + 3 = 4$.
+
+## The gradient
+
+Stack all the partial derivatives into one vector. That vector is the **gradient**:
+
+<Breakdown
+  tex="\nabla f(\mathbf{x}) = \begin{bmatrix} \partial f / \partial x_1 \\ \vdots \\ \partial f / \partial x_n \end{bmatrix}"
+  parts={[
+    ['\\nabla f', 'the gradient of f, pronounced "grad f"'],
+    ['\\mathbf{x} = (x_1, \\dots, x_n)', 'the point where you measure it: all n inputs together'],
+    ['\\partial f / \\partial x_i', 'the slope of f when only input i moves'],
+  ]}
+/>
+
+In the example above, $\nabla f(1, 2) = (4, 4)$.
+
+The gradient has as many entries as the function has inputs. If $f$ takes a 4096-dimensional activation, $\nabla f$ is also a 4096-dimensional vector: an arrow in the same space as the input.
+
+<GradientViz />
+
+<Callout type="try">
+1. Drag the point around the bowl. The orange arrow always points uphill, away from the center. The aqua arrow points downhill, but usually not straight at the center, because the bowl is steeper along $y$ than along $x$.
+2. Move the point close to the center. The arrows get shorter: near the bottom the ground is almost flat.
+3. Look at where the arrows cross the bands. They always cross at a right angle.
+4. Switch to **saddle** and drag the point onto the middle. The gradient becomes $(0, 0)$ even though this is not a lowest point.
+</Callout>
+
+<Callout type="plain">
+The gradient is an arrow that points in the direction where the function grows fastest. Its length says how steep that climb is. Flip it around and it points steepest downhill.
+</Callout>
+
+## Why the gradient points steepest uphill
+
+To find the slope in **any** direction, take a unit vector $\hat{\mathbf{u}}$ (an arrow of length $1$) and compute a [dot product](#/learn/linear-algebra/dot-product):
+
+<Breakdown
+  tex="D_{\hat{\mathbf{u}}} f = \nabla f \cdot \hat{\mathbf{u}} = \|\nabla f\|\,\cos\theta"
+  parts={[
+    ['D_{\\hat{\\mathbf{u}}} f', 'the directional derivative: the slope when you walk in direction û'],
+    ['\\nabla f \\cdot \\hat{\\mathbf{u}}', 'dot product of the gradient with your walking direction'],
+    ['\\|\\nabla f\\|', 'the length of the gradient'],
+    ['\\theta', 'the angle between the gradient and your walking direction'],
+  ]}
+/>
+
+Now read off three cases:
+
+1. Walk **along** the gradient: $\theta = 0$, $\cos\theta = 1$, and the slope is $\|\nabla f\|$, the largest possible.
+2. Walk **against** it: $\theta = 180°$, $\cos\theta = -1$, and you descend as fast as possible.
+3. Walk **sideways**, at a right angle: $\cos\theta = 0$, so the height does not change. That sideways path is a contour line, which is why the gradient always crosses contours at a right angle.
+
+<Callout>
+$-\nabla f$ points steepest downhill. That single fact is the whole idea behind [gradient descent](/courses/ai-foundations/#/learn/training/gradient-descent), the basis of the algorithms that train almost every neural network.
+</Callout>
+
+<Callout type="warn">
+A zero gradient means the ground is flat **at that spot**, not that you are at the bottom. It could be a minimum, a maximum, or a saddle, like the middle of the saddle surface in the figure. In high-dimensional losses, saddles are thought to be far more common than poor local minima ([Dauphin et al., 2014](https://arxiv.org/abs/1406.2572)).
+</Callout>
+
+<Callout type="steer">
+The directional derivative is exactly the question steering asks: "if I move this activation a little in direction $\hat{\mathbf{v}}$, how much does the output change?" Take the gradient of the output with respect to the activation $\mathbf{h}$, dot it with a candidate direction, and you get a cheap first estimate of that direction's effect. [TCAV](https://arxiv.org/abs/1711.11279) uses this number to test how much an image classifier relies on a concept.
+</Callout>
+
+## Check yourself
+
+<Question>
+Compute $\nabla f$ for $f(x, y) = 3x + y^2$ at the point $(1, 2)$.
+
+<Answer>
+Holding $y$ fixed, $\frac{\partial f}{\partial x} = 3$. Holding $x$ fixed, $\frac{\partial f}{\partial y} = 2y$, which is $4$ at $y = 2$. So $\nabla f(1, 2) = (3, 4)$.
+</Answer>
+</Question>
+
+<Question>
+At some point $\nabla f = (3, 4)$. Which unit direction increases $f$ fastest, and how fast?
+
+<Answer>
+The gradient's own direction. Its length is $\sqrt{3^2 + 4^2} = 5$, so the unit direction is $(3/5, 4/5) = (0.6, 0.8)$, and the slope in that direction is $5$.
+</Answer>
+</Question>
+
+<Question>
+Still with $\nabla f = (3, 4)$: what is the slope if you walk in direction $(0.8, -0.6)$?
+
+<Answer>
+$(3, 4) \cdot (0.8, -0.6) = 2.4 - 2.4 = 0$. That direction is at a right angle to the gradient, so you are walking along a contour line and the height does not change.
+</Answer>
+</Question>
+
+<Question>
+On the saddle surface, the gradient at the origin is $(0, 0)$. Is the origin a minimum?
+
+<Answer>
+No. Walking along $x$ the surface curves up, but walking along $y$ it curves down. The gradient being zero only says the ground is flat at that exact spot.
+</Answer>
+</Question>

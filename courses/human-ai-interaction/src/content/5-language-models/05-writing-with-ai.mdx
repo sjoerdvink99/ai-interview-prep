@@ -1,0 +1,116 @@
+import { OpinionViz } from '../../viz/language-models/OpinionViz'
+
+export const meta = {
+  title: 'Writing with AI',
+  summary: 'A writing assistant changes more than your speed. It can move your opinion and your style without you noticing.',
+  goals: [
+    'Describe the parts of a writing assistant that a designer can choose',
+    'Explain the study on opinionated models',
+    'Say how suggestions can make writing more alike',
+    'Name ways to protect the voice of the writer',
+  ],
+  terms: [
+    ['Co-writing', 'A person and an AI write a text together.', 'It suggests the next sentence'],
+    ['Opinionated model', 'A model that leans to one side of a question.', 'It only suggests praise'],
+    ['Homogenize', 'To make things more alike.', 'Every email starts to sound the same'],
+  ],
+  papers: ['jakesch-2023', 'agarwal-2025', 'lee-2024', 'lee-2022'],
+}
+
+You write a post about social media. After a few words, gray text appears with the rest of your sentence. It is good enough, so you press tab. An hour later someone asks what you think about social media. Whose answer do you give?
+
+## The idea in plain words
+
+Writing is not only putting down what you think. Often you find out what you think *while* you write. If someone keeps finishing your sentences, they take part in your thinking.
+
+A friend who does this has a face, and you know what they believe. A writing assistant looks like a neutral tool. That makes its influence easy to miss.
+
+## See it
+
+[Jakesch et al. (2023)](https://arxiv.org/abs/2302.00560) let 1,506 people write a post on whether social media is good for society. Some got an assistant that was set to be in favor, some got one that was against, and some had no AI. Afterwards everyone answered a survey about their own opinion.
+
+<OpinionViz />
+
+<Callout type="try">
+
+1. Start with **No AI**. The answers are balanced. 35% say good and 33% say bad.
+2. Switch to **In favor**. The share that says good rises by 10 points.
+3. Switch to **Against**. It falls by 9 points. The same tool with another setting gives another public opinion.
+
+</Callout>
+
+These people were asked what *they* think, after writing. Most of those with an assistant did not think that it had influenced them. The effect on one person is small. Hundreds of millions of people use a few models.
+
+## Whose style?
+
+[Agarwal, Naaman and Vashistha (2025)](https://arxiv.org/abs/2409.11360) had 118 people from India and the United States write about topics from their own culture, with and without suggestions. The Indian writers accepted more suggestions, 25% against 19%. Their texts became more like American ones, both in style and in content. The time they saved per suggestion was smaller, because more had to be repaired.
+
+So a tool can work for everyone and still work better for some. The others pay with extra effort or with their own voice.
+
+## What a designer can choose
+
+[Lee et al. (2024)](https://arxiv.org/abs/2403.14117) read 115 papers and drew a map of writing assistants. It has five parts.
+
+| Part | A question it asks |
+| --- | --- |
+| Task | Is this about ideas, a first draft or polishing? |
+| User | A learner, a professional, someone writing in a second language? |
+| Technology | Which model, trained on what? |
+| Interaction | Who starts, and how much text comes at once? |
+| Ecosystem | What are the rules of the school, the company or the law? |
+
+To study how people really use such tools, [Lee, Liang and Yang (2022)](https://arxiv.org/abs/2201.06796) recorded 1,445 writing sessions of 63 writers in every detail. The data set, **CoAuthor**, shows each key press, each suggestion and what the writer did with it. You can replay a session and see who wrote what.
+
+<Callout type="example">
+
+Three designs for the same model, and what they do to the writer.
+
+- **It completes the sentence while you type.** Fast. You often follow its direction before you have your own.
+- **It comments after you finish a paragraph.** Slower. The thoughts are yours, and it helps you see gaps.
+- **It asks questions.** "What is your strongest reason?" It adds nothing to the text and may help the thinking most.
+
+</Callout>
+
+<Callout type="warn">
+
+**Judging a writing tool on speed and quality only.** The posts in the study were fine. The problem was that they were less the writers' own. Also measure whether people stand behind the text and whether texts become more alike.
+
+</Callout>
+
+<Callout type="research">
+
+Influence is easy to miss, because people do not report it. The studies here found it by comparing groups. If you study co-writing, include a group without AI, ask for opinions some time after writing, and compare the texts with each other and not only one by one.
+
+</Callout>
+
+<Callout type="plain">
+
+An assistant that finishes your sentences takes part in your thinking. It can shift opinions and make styles more alike. Let people form their own view first, and show them where the help comes in.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why did the researchers ask for the opinion after the writing task, in a separate survey?
+
+<Answer>
+To see if the assistant changed what people think, and not only what they wrote.
+</Answer>
+</Question>
+
+<Question>
+Each suggestion helps American writers more than Indian writers. How can that happen with the same model?
+
+<Answer>
+The suggestions fit American style better. Indian writers must correct more, or accept text that does not sound like them.
+</Answer>
+</Question>
+
+<Question>
+Which design keeps the thinking with the writer, finishing sentences or asking questions?
+
+<Answer>
+Asking questions. The writer still has to find the answer and the words.
+</Answer>
+</Question>

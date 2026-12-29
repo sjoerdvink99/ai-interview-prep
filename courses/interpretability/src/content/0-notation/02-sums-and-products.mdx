@@ -1,0 +1,162 @@
+import { SumViz } from '../../viz/SumViz'
+
+export const meta = {
+  title: 'Sums, products and indices',
+  summary: 'Σ and Π are loops written as a single symbol. Once you can unroll them in your head, half of every equation becomes readable.',
+  goals: [
+    'Unroll a Σ or Π expression into its individual terms',
+    'Point to the index, its bounds and the summand in any sum',
+    'Read subscripted variables like xᵢ and wᵢⱼ',
+    'Write the dot product and a neuron’s weighted sum with Σ',
+  ],
+  notation: [
+    ['\\sum_{i=1}^{n} a_i', 'the sum of a i, for i from 1 to n', 'a₁ + a₂ + … + aₙ'],
+    ['\\prod_{i=1}^{n} a_i', 'the product of a i, for i from 1 to n', 'a₁ · a₂ · … · aₙ'],
+    ['x_i', 'x sub i', 'The i-th component of x'],
+    ['w_{ij}', 'w sub i j', 'Entry in row i, column j of a matrix W'],
+    ['\\sum_{i} a_i', 'the sum over i', 'Bounds left implicit: sum over every valid i'],
+    ['\\sum_{x \\in S}', 'the sum over x in S', 'Sum over every element of a set S'],
+    ['n!', 'n factorial', '1 · 2 · … · n'],
+    ['\\dots,\\ \\cdots', 'dots', 'The pattern continues'],
+  ],
+}
+
+Machine learning formulas are full of long additions: add up the error on every example, add up every weight times every input. Writing them out in full would take pages. Instead, papers use two compact symbols: $\Sigma$ for adding many things and $\Pi$ for multiplying many things.
+
+## A loop in one symbol
+
+$\Sigma$ is the capital Greek letter sigma, for **S**um. It tells you to plug a counter into a pattern again and again and add the results. If you can read a `for` loop, you can read $\Sigma$.
+
+<Breakdown
+  tex="\sum_{i=1}^{n} a_i \;=\; a_1 + a_2 + \dots + a_n"
+  parts={[
+    ['\\sum', 'add up everything that follows'],
+    ['i', 'the index: a counter, like the loop variable in code'],
+    ['i = 1', 'the lower bound: start counting at 1'],
+    ['n', 'the upper bound: stop after n'],
+    ['a_i', 'the summand: the pattern to add, with the current i plugged in'],
+  ]}
+/>
+
+The same thing in code:
+
+```python
+total = 0
+for i in range(1, n + 1):
+    total += a[i]
+```
+
+### Worked example
+
+Compute $\sum_{i=1}^{4} i^2$ step by step:
+
+1. The index runs $i = 1, 2, 3, 4$.
+2. Plug each value into the summand $i^2$: $1^2 = 1$, $2^2 = 4$, $3^2 = 9$, $4^2 = 16$.
+3. Add them: $1 + 4 + 9 + 16 = 30$.
+
+## See it
+
+<SumViz />
+
+<Callout type="try">
+1. Leave the summand at $i$ and move $n$ from 1 to 8. One new bar appears per step, and the total grows by that bar.
+2. Pick $(\tfrac{1}{2})^i$. The bars shrink by half each time, and the total creeps toward $1$ without ever passing it.
+3. Switch to $\Pi$ with summand $i$. You are now computing $1 \cdot 2 \cdot 3 \cdots n$, which grows very fast.
+</Callout>
+
+<Callout type="warn">
+The index is a **dummy variable**: a throwaway name that only exists inside the sum. $\sum_{i=1}^n i^2$ and $\sum_{k=1}^n k^2$ are exactly the same number. If you see an $i$ outside the sum, it means something else.
+</Callout>
+
+## Subscripts are positions
+
+A small number or letter written low after a symbol is a **subscript**. It says *which one*:
+
+- $x_i$ reads "x sub i": the $i$-th entry of the vector $\mathbf{x}$. If $\mathbf{x} = (5, 7, 9)$, then $x_2 = 7$.
+- $w_{ij}$ reads "w sub i j": the entry of matrix $W$ in row $i$ and column $j$. Row first, always.
+
+Combine subscripts with $\Sigma$ and you can already read two of the most important formulas in this curriculum.
+
+The [dot product](#/learn/linear-algebra/dot-product) of two vectors multiplies matching entries and adds them up:
+
+<Breakdown
+  tex="\mathbf{u}\cdot\mathbf{v} = \sum_{i=1}^{n} u_i v_i"
+  parts={[
+    ['u_i v_i', 'multiply the i-th entry of u by the i-th entry of v'],
+    ['\\sum_{i=1}^{n}', 'do that for every position and add the results'],
+  ]}
+/>
+
+A [neuron](/courses/ai-foundations/#/learn/neural-networks/the-neuron) computes a weighted sum of its inputs plus a bias:
+
+<Breakdown
+  tex="z = \sum_{j=1}^{d} w_j x_j + b"
+  parts={[
+    ['x_j', 'the j-th input'],
+    ['w_j', 'how much the neuron cares about input j (its weight)'],
+    ['b', 'the bias: a constant added at the end'],
+    ['z', 'the result, one number'],
+  ]}
+/>
+
+For example, with weights $(2, -1)$, inputs $(3, 4)$ and bias $1$: $z = 2\cdot 3 + (-1)\cdot 4 + 1 = 6 - 4 + 1 = 3$.
+
+## Products: Π
+
+$\Pi$ (capital pi, for **P**roduct) works the same way with multiplication:
+
+$$
+\prod_{i=1}^{4} i = 1 \cdot 2 \cdot 3 \cdot 4 = 24
+$$
+
+This particular product has its own name: $4!$, read "four factorial".
+
+Products appear whenever probabilities are chained together. A language model ([Bengio et al., 2003](https://www.jmlr.org/papers/v3/bengio03a.html)), for instance, assigns a probability to a whole sentence by multiplying the probabilities of each next token:
+
+$$
+p(x_1, \dots, x_T) = \prod_{t=1}^{T} p(x_t \mid x_1, \dots, x_{t-1})
+$$
+
+Multiplying many small numbers quickly becomes too small for a computer to store. The [next lesson](#/learn/notation/exponentials-and-logarithms) shows how logarithms turn this product back into a sum.
+
+<Callout type="plain">
+$\Sigma$ means "add up this pattern for every value of the counter". $\Pi$ means "multiply them instead". A subscript tells you which entry you are looking at.
+</Callout>
+
+<Callout type="steer">
+Almost every quantity in interpretability is a sum. In a transformer, as [Elhage et al. (2021)](https://transformer-circuits.pub/2021/framework/index.html) describe, the activation at layer $\ell$ is the input embedding plus **the sum of what every earlier layer wrote**: $\mathbf{h}^{(\ell)} = \mathbf{h}^{(0)} + \sum_{k<\ell} \text{block}_k$. Seeing it as a sum is what lets you add one more term of your own: a steering vector.
+</Callout>
+
+## Check yourself
+
+<Question>
+Compute $\sum_{i=1}^{4} (2i - 1)$.
+
+<Answer>
+Plug in $i = 1, 2, 3, 4$: the terms are $1, 3, 5, 7$. Their sum is $16$. (The first $n$ odd numbers always add up to $n^2$.)
+</Answer>
+</Question>
+
+<Question>
+Write $\prod_{k=1}^{5} k$ in shorter notation and compute it.
+
+<Answer>
+It is $5! = 1\cdot2\cdot3\cdot4\cdot5 = 120$.
+</Answer>
+</Question>
+
+<Question>
+Are $\sum_{i=1}^{3} i$ and $\sum_{j=1}^{3} j$ different?
+
+<Answer>
+No. Both are $1 + 2 + 3 = 6$. The index name is a dummy variable and can be anything.
+</Answer>
+</Question>
+
+<Question>
+What does $\sum_{j} w_{ij} x_j$ compute, if $W$ is a matrix and $\mathbf{x}$ a vector?
+
+<Answer>
+Fix the row $i$ and run over the columns $j$: multiply each entry of row $i$ by the matching entry of $\mathbf{x}$ and add. That is the dot product of row $i$ with $\mathbf{x}$, which is the $i$-th entry of the matrix-vector product $W\mathbf{x}$.
+</Answer>
+</Question>

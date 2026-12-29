@@ -1,0 +1,118 @@
+import { RouterViz } from '../../viz/serving/RouterViz'
+
+export const meta = {
+  title: 'Routing & autoscaling',
+  summary:
+    'Which replica gets a request decides whether its prefix is already cached, and how fast you add replicas decides whether a traffic spike becomes an outage.',
+  goals: [
+    'Explain why round-robin load balancing is a poor fit for LLM servers',
+    'Compute how much prefill a prefix-cache hit saves, and how routing changes the hit rate',
+    'Describe the tension between cache affinity and load balance, and how bounded-load routing resolves it',
+    'Estimate a cold-start time and name the signals an LLM autoscaler should use',
+  ],
+  notation: [
+    ['h', 'h', 'Prefix-cache hit rate: fraction of requests whose shared prefix is already cached on their replica'],
+    ['n_{\\text{pre}},\\ n_{\\text{new}}', 'n pre, n new', 'Tokens in the shared prefix and in the new, unique part of a prompt'],
+    ['\\frac{h\\, n_{\\text{pre}}}{n_{\\text{pre}} + n_{\\text{new}}}', 'h n pre over n pre plus n new', 'Fraction of prefill work saved by prefix caching'],
+    ['R', 'R', 'Number of replicas'],
+    ['T_{\\text{cold}}', 'T cold', 'Time from deciding to add a replica until it serves traffic'],
+  ],
+}
+
+A web load balancer can treat servers as interchangeable and spread requests evenly. LLM replicas are not interchangeable. Each one holds a different set of cached prefixes in GPU memory, requests differ in cost by a factor of a hundred, and adding a replica takes minutes, not seconds. Routing and autoscaling are where those facts turn into latency and cost.
+
+## Why round-robin fails
+
+Round-robin sends request $i$ to replica $i \bmod R$. Two things go wrong:
+
+- **Cost varies wildly.** One request is 50 tokens in and 20 out; the next is 30,000 tokens in and 2,000 out. Even counts of requests can mean very uneven work. Better load signals are the number of running sequences, queued prompt tokens, and KV-cache usage.
+- **It throws away the cache.** [Prefix caching](#/learn/inference/prefix-caching) reuses the KV cache of a shared prompt prefix, such as a system prompt or an earlier part of a conversation. But the cache lives on one replica. If the next turn of the same chat lands somewhere else, the whole history is prefilled again.
+
+## What a hit is worth
+
+Take a request with a 2,000-token shared prefix and 200 new tokens. On a hit only the 200 new tokens need prefill, a saving of $2000/2200 \approx 91\%$. Across traffic with hit rate $h$, the prefill work saved is
+
+$$
+\frac{h \cdot n_{\text{pre}}}{n_{\text{pre}} + n_{\text{new}}}
+$$
+
+At $h = 0.8$ that is $0.8 \times 0.91 \approx 73\%$ less prefill compute, which shows up directly as lower TTFT and more capacity. For multi-turn chat and agents, whose prompts grow by appending to the same history, hit rates can be very high, but only if the router sends each conversation back to where its cache lives.
+
+## Affinity vs balance
+
+The obvious fix is **affinity**: hash the prefix (or the session id) and always send it to the same replica. Now each prefix is cached on one replica instead of all of them, so the fleet's effective cache is $R$ times larger. The catch is skew. If one system prompt carries 40% of traffic, pure affinity sends at least 40% of all requests to one replica out of four: 1.6× its fair share, with a queue to match.
+
+The standard compromise is **cache-aware routing with a load bound**, an idea related to [consistent hashing with bounded loads](https://arxiv.org/abs/1608.01350): send the request to a replica that already holds its prefix, unless that replica is more than some margin busier than the least-loaded one; in that case send it to the least-loaded replica, which then warms its own copy. Popular prefixes end up cached on several replicas, rare ones on one.
+
+## See it
+
+<RouterViz />
+
+<Callout type="try">
+  1. With round-robin, read the hit rate. Every popular prefix has to be cached on every replica, so the small caches thrash. 2. Switch to prefix-aware. The
+  same caches now hold different prefixes per replica, and the hit rate jumps. 3. Raise the popularity skew to 2. Prefix-aware routing would pile the top prefix
+  onto one replica; the load bound spreads it, at the cost of a few misses. Compare busiest/average with least-loaded routing. 4. Raise the number of distinct
+  prefixes until they no longer fit across all caches combined. The hit rate falls under every policy, though prefix-aware still does best. The fix is more cache memory, or offloading the cache to
+  CPU memory or SSD.
+</Callout>
+
+## Autoscaling
+
+Traffic to a model has a daily cycle and sudden bursts. Scaling decisions must look at the right signals and account for slow starts.
+
+**Signals.** CPU utilization and requests per second are poor proxies. Use queue length or waiting time, KV-cache utilization, running sequences per replica, and directly the TTFT and TPOT percentiles against the SLO.
+
+**Cold starts.** A new replica must get a GPU, pull the container, load the weights, and warm up (compile kernels, capture CUDA graphs). [ServerlessLLM](https://arxiv.org/abs/2401.14351) studies how to shorten this. Weight loading alone for a 70B model in BF16 is 141 GB. From object storage at 2 GB/s, close to [what AWS measured](https://aws.amazon.com/blogs/containers/fast-model-loading-for-ai-inference-on-amazon-eks), that is about 70 s; from local NVMe at 7 GB/s, about 20 s; and GPU allocation itself can take minutes when capacity is tight. Mitigations: keep a warm buffer of idle replicas, pre-stage weights on local disk or in host memory, scale on leading signals (queue growth) rather than lagging ones (p99), and scale down slowly to avoid flapping.
+
+**Many models, few GPUs.** If you serve hundreds of fine-tunes of the same base model, load the base once and swap small [**LoRA adapters**](https://arxiv.org/abs/2106.09685) per request, as [S-LoRA](https://arxiv.org/abs/2311.03285) does for thousands of them. An adapter is typically tens of megabytes against 16 GB for an 8B base, so hundreds fit next to one copy of the weights, and the router can batch requests for different adapters together.
+
+<Callout type="plain">
+  Send each conversation back to the replica that already remembers its beginning, unless that replica is swamped. Scale on queues and cache pressure, and start
+  new replicas before you need them, because they take minutes to warm up.
+</Callout>
+
+<Callout type="interview">
+  "Design the load balancer for an LLM fleet." Cover: load signals based on tokens and KV usage rather than request counts; prefix- or session-aware routing
+  with a load bound; separate queues or priorities for interactive and batch traffic; health checks that detect a stuck replica; and autoscaling on queue depth
+  with a warm pool sized to the cold-start time. Quantify one thing, such as prefill saved at a given hit rate.
+</Callout>
+
+<Callout type="prod">
+  Cache-aware routing is now a standard component: [SGLang](https://arxiv.org/abs/2312.07104) ships a cache-aware router, [NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo) routes on KV-cache overlap, and Kubernetes-based stacks such
+  as [llm-d](https://github.com/llm-d/llm-d) and the [Gateway API inference extension](https://gateway-api-inference-extension.sigs.k8s.io/) route on model-server metrics like queue depth and cache usage. Hosted APIs make the same idea visible to
+  users as discounted cached-input pricing.
+</Callout>
+
+## Check yourself
+
+<Question>
+Prompts are 3,000 shared tokens plus 500 new ones, and the hit rate is 60%. What fraction of prefill work does prefix caching save?
+
+<Answer>
+$0.6 \times 3000 / 3500 \approx 0.6 \times 0.857 \approx 51\%$.
+</Answer>
+</Question>
+
+<Question>
+Why does least-loaded routing by *request count* still give uneven latency?
+
+<Answer>
+Requests differ hugely in cost: a replica with three requests carrying 30k-token prompts is far busier than one with ten short chats. Load should be measured in work, for example queued prompt tokens, running sequences and KV-cache usage.
+</Answer>
+</Question>
+
+<Question>
+You serve the 70B model in FP8 (about 71 GB of weights). Weights load at 2 GB/s, warm-up takes 30 s, and traffic can double in 90 s. Is scaling only when p99 TTFT breaks the SLO good enough?
+
+<Answer>
+No. The cold start is about $71/2 + 30 \approx 65$ s after the decision, and p99 only breaks once queues have already built up. By the time a new replica is ready, most of the 90 s spike has hit an under-provisioned fleet. Keep a warm buffer and scale on a leading signal such as queue growth.
+</Answer>
+</Question>
+
+<Question>
+One system prompt accounts for 40% of all traffic across 4 replicas. What goes wrong with pure prefix affinity, and what is the fix?
+
+<Answer>
+Every request with that prompt goes to one replica, which receives at least 40% of traffic, 1.6× an even share, so its queue and latency blow up while others idle. Bound the load: once the warm replica is too far above the least-loaded one, send requests elsewhere so the hot prefix gets cached on several replicas.
+</Answer>
+</Question>

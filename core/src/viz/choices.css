@@ -1,0 +1,60 @@
+.choices {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+}
+
+.choices button {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.choices button:hover {
+  border-color: var(--accent);
+}
+
+.choices button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.detail {
+  width: 100%;
+  min-height: 220px;
+}
+
+.detail h4 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.detail p {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.detail dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.detail dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.detail dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+}

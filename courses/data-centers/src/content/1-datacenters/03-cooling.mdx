@@ -1,0 +1,159 @@
+import { CoolingViz } from '../../viz/datacenters/CoolingViz'
+import { HeatPathViz } from '../../viz/datacenters/HeatPathViz'
+
+export const meta = {
+  title: 'Cooling',
+  summary: 'Every watt that goes into a chip comes out as heat, and that heat must leave the building. See how air does it, why air is not enough for AI racks, and how water takes over.',
+  goals: [
+    'Explain why the heat to remove equals the power that goes in',
+    'Compare the air and the water that one rack needs',
+    'Follow the heat from the chip to the outside air',
+    'Explain why AI racks moved from air to liquid',
+  ],
+  terms: [
+    ['Cold aisle', 'The path in front of the racks where cold air is supplied.', 'Servers breathe in here'],
+    ['Hot aisle', 'The path behind the racks where hot air comes out.', 'As warm as a summer day in the desert'],
+    ['Containment', 'Walls or curtains that keep hot and cold air apart.', 'A door at the end of each aisle'],
+    ['Cooling tower', 'A machine outside that cools water by letting some of it evaporate.', 'It makes the white plumes on a cold day'],
+    ['Dry cooler', 'A large radiator with fans. It uses no water.', 'The radiator of a car, as big as a truck'],
+    ['Chiller', 'A large refrigerator that pushes heat to a warmer place.', 'It uses a lot of electricity'],
+    ['Free cooling', 'Cooling with outside air or water, with the chillers off.', 'A cool night in autumn'],
+    ['Cold plate', 'A metal plate with water channels that sits on the chip.', 'It carries heat away right at the source'],
+    ['CDU', 'Coolant distribution unit. It passes heat from the water of the racks to the water of the building.', 'A cabinet at the end of a row'],
+    ['Immersion cooling', 'Servers hang in a bath of liquid that does not conduct electricity.', 'A tank of special oil'],
+  ],
+  notation: [
+    ['F = Q / (c \\times \\Delta T)', 'F equals Q over c times delta T', 'The flow of air or water that a rack needs'],
+    ['Q', 'Q', 'Heat from the rack in kilowatts, equal to the power it uses'],
+    ['c', 'c', 'Heat that one cubic meter takes per degree. About 1.2 kJ for air and 4,180 kJ for water'],
+    ['\\Delta T', 'delta T', 'How many degrees warmer the air or water leaves than it enters'],
+  ],
+}
+
+An AI rack uses 120 kW. It does not store that energy, and it does not send it out with the answers. All of it becomes heat, within a fraction of a second. So the rack is also a heater of 120 kW, as strong as 60 electric room heaters, packed into one cabinet. How do you keep that cool?
+
+## The idea in plain words
+
+Cooling is a relay race. The first runner takes the heat from the chip. It passes the heat to the next runner, and so on, until the last one drops it in the air outside. The runners are air and water.
+
+A chip that gets too hot slows itself down to survive. NVIDIA's older P100, for example, [halves its clock speed at 82 °C](https://images.nvidia.com/content/tesla/pdf/NV-tesla-p100-pcie-PB-08248-001-v01.pdf). So the race can never stop. This is the route in a new AI building.
+
+<HeatPathViz />
+
+You know the rules of this race from [heat from scratch](#/learn/basics/heat-from-scratch). A stream carries more heat when more of it flows, and when it warms up more. Heat goes to a colder place by itself.
+
+## Air for normal racks
+
+Most data centers cool with air. The racks stand in rows, face to face.
+
+Cold air comes into the path in front of the racks, the **cold aisle**. Fans in the servers pull it in and blow it out at the back, into the **hot aisle**. Walls or curtains keep the two apart. That is called **containment**.
+
+Large air coolers along the wall take in the hot air. They blow it over pipes with cold water and send it back cold. The water, now warm, goes outside to give off its heat.
+
+[Airflow](#/learn/cooling/airflow) shows these aisles in detail.
+
+## Why air runs out
+
+How much air does a rack need? Turn the rule from the basics around. The flow is the heat, divided by what each cubic meter can take:
+
+$$
+F = \frac{Q}{c \times \Delta T}
+$$
+
+$F$ is the flow in cubic meters per second. $Q$ is the heat in kilowatts and $\Delta T$ is how many degrees the stream warms up. The number $c$ is what one cubic meter takes per degree. It is about 1.2 for air and 4,180 for water. That gap decides everything.
+
+<Callout type="example">
+
+Take a rack of 120 kW. The air or water may warm up by 12 °C.
+
+- **Air.** 120 / (1.2 × 12) ≈ **8.3 cubic meters every second**. That empties a small room of 30 cubic meters in less than four seconds. Pushed through the front of one rack, it is a wind of about 43 km/h, day and night.
+- **Water.** 120 / (4,180 × 12) ≈ 0.0024 cubic meters every second. That is **2.4 liters per second**, or about a bathtub per minute.
+
+Water needs about 3,500 times less volume for the same job.
+
+</Callout>
+
+<CoolingViz />
+
+<Callout type="try">
+
+1. Start at 120 kW. The block of air is taller than the person. The block of water would fit in a shoebox.
+2. Go to 8 kW, a normal rack in a company. Now the wind is only about 3 km/h. Air is easy.
+3. Go to 41 kW, four AI servers. Air still works, but the wind is already about 15 km/h.
+4. Go back to 120 kW and let the stream warm up by 20 degrees instead of 12. Both flows drop by 40%.
+
+</Callout>
+
+In practice, air from the room is comfortable up to [about 20 kW per rack](https://www.opencompute.org/documents/acs-door-hx-whitepaper-final-230419-pdf/). Containment and a water-cooled door on the back of the rack take it further. Above [roughly 50 kW](https://www.datacenterknowledge.com/ai-data-centers/ai-rack-density-s-real-limits-power-cooling-failure-risk) you cannot push enough air through the rack.
+
+## Water on the chip
+
+So AI racks bring water to the chip itself. A **cold plate** is a metal plate with tiny channels, pressed onto the chip. Water with some antifreeze flows through it and takes the heat right where it is made.
+
+The warm water goes to a **CDU**, short for coolant distribution unit. There the heat crosses over to the water of the building. The two waters never touch, so the water near the chips stays very clean.
+
+This has two extra benefits. The servers need few fans or none, which saves power. And the water does not have to be cold. It can enter at 30 to 45 °C and still cool the chip.
+
+There is also **immersion cooling**, where whole servers hang in a bath of special liquid. It is less common for large AI sites, because GPU makers design their racks around cold plates. [Liquid cooling](#/learn/cooling/liquid-cooling) compares them.
+
+## How the heat leaves the site
+
+At the end the heat goes into the outside air. There are three ways to get it there.
+
+- A **dry cooler** is a large radiator with fans. It uses no water. It works only if the water in the pipes is warmer than the air outside.
+- A **cooling tower** lets some water evaporate. It uses little electricity and a lot of water.
+- A **chiller** is a large refrigerator. It works in any weather, but it uses a lot of electricity.
+
+When it is cool outside, the chillers can stay off. This is called **free cooling**. Warm water makes it possible almost all year, because water that leaves the racks at 45 to 50 °C is warmer than the air nearly everywhere. [Chillers and heat rejection](#/learn/cooling/chillers-and-heat-rejection) has the details.
+
+<Callout type="warn">
+
+**Thinking that colder is always better.** A data center does not need to feel like a refrigerator. Colder water needs a chiller, and a chiller costs electricity. The best temperature is the warmest one that still keeps the chips safe.
+
+</Callout>
+
+<Callout type="field">
+
+In 2026 NVIDIA described its Rubin generation as [100% liquid cooled](https://blogs.nvidia.com/blog/liquid-cooling-ai-factories/), with no fans in the system. That counts the chips and the network parts. Other parts of the rack [still give about 4% of the heat to the air](#/learn/cooling/liquid-cooling). The water enters at up to 45 °C, warmer than a hot tub, and leaves at about 55 °C. In a suitable climate that works without chillers. Older buildings have a harder time. Many were made for air at 10 to 20 kW per rack and have no water pipes near the racks at all.
+
+</Callout>
+
+<Callout type="plain">
+
+All electricity that goes into a rack comes out as heat. Air can carry it away up to about 50 kW per rack, and AI racks use 120 kW or more. So water flows through plates on the chips, and warm water can give its heat to the outside air without a chiller.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A rack uses 40 kW. Air enters at 25 °C and leaves at 40 °C. How much air must flow through it?
+
+<Answer>
+The air warms by 15 degrees, so the flow is 40 / (1.2 × 15) ≈ 2.2 cubic meters every second.
+</Answer>
+</Question>
+
+<Question>
+Why does water of 45 °C need no chiller in most places, while water of 15 °C does?
+
+<Answer>
+Heat only goes to a colder place by itself. Water of 45 °C is warmer than the outside air almost everywhere, so fans and a radiator are enough. Water of 15 °C is colder than the air on a summer day, so a machine must push the heat uphill.
+</Answer>
+</Question>
+
+<Question>
+What is the job of a CDU?
+
+<Answer>
+It passes heat from the clean water that touches the chips' cold plates to the water of the building. The two waters never mix.
+</Answer>
+</Question>
+
+<Question>
+A hall switches from air to water, and the server fans are removed. They used 8% of the computer power. What happens to the total energy?
+
+<Answer>
+It falls. The fans are gone and cooling takes less work. The usual score for data centers may still not improve, because fans count as computer power. [The next lesson](#/learn/datacenters/pue-and-efficiency) explains why.
+</Answer>
+</Question>

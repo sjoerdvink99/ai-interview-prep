@@ -1,0 +1,127 @@
+import { MemoryViz } from '../../viz/napkin-math/MemoryViz'
+
+export const meta = {
+  title: 'Counting memory',
+  summary: 'Weights, KV cache, gradients, optimizer state and activations: where every gigabyte goes, for serving and for training.',
+  goals: [
+    'Compute the weight memory of a model at any precision',
+    'Compute the KV cache per token and for a batch of long sequences',
+    'Explain the 16 bytes per parameter of mixed-precision Adam training',
+    'Estimate activation memory and what activation checkpointing trades for it',
+  ],
+  notation: [
+    ['b_w', 'b w', 'Bytes per weight: 2 for BF16, 1 for FP8, 0.5 for INT4'],
+    ['m_{kv} = 2 L h_{kv} d_h b', 'm k v', 'KV-cache bytes per token: keys and values, every layer, every KV head'],
+    ['n', 'n', 'Context length in tokens'],
+    ['B', 'B', 'Number of sequences in the batch'],
+    ['16N', 'sixteen N', 'Bytes of weights, gradients and Adam state in mixed-precision training'],
+    ['M_{act}', 'M act', 'Activation memory: intermediate values saved for the backward pass'],
+  ],
+}
+
+"Does it fit?" is the first question about any deployment or training run, and it is answered by adding up a short list. The list is different for serving and for training, and the difference surprises people: in training, the weights themselves are only one-eighth of the fixed cost.
+
+## Serving: weights plus KV cache
+
+**Weights.** $N \times b_w$ bytes. The 8B model in BF16 is 16 GB; the 70B model is 141 GB, already more than one 80 GB H100.
+
+**KV cache.** To avoid recomputing attention over the whole prefix at every step, each layer stores a key and a value vector for every past token and every KV head (see [the KV cache](#/learn/inference/kv-cache)):
+
+<Breakdown
+  tex="m_{kv} = 2 \cdot L \cdot h_{kv} \cdot d_h \cdot b"
+  parts={[
+    ['2', 'one key and one value'],
+    ['L', 'layers'],
+    ['h_{kv}', 'key/value heads'],
+    ['d_h', 'width of each head'],
+    ['b', 'bytes per number, 2 in BF16'],
+  ]}
+/>
+
+For the 70B model: $2 \times 80 \times 8 \times 128 \times 2 = 327{,}680$ bytes, about **0.33 MB per token**. For the 8B model, 0.13 MB.
+
+That sounds small until you multiply. Sixteen conversations of 8,192 tokens each is 131,072 tokens, or **43 GB** of cache for the 70B model. A single 128k-token context costs the same 43 GB.
+
+Activations during inference are small (a few vectors per token being processed), so for serving the budget is
+
+$$
+M \approx N b_w + n \cdot B \cdot m_{kv}
+$$
+
+## Training: 16 bytes per parameter
+
+Standard [mixed-precision training](https://arxiv.org/abs/1710.03740) with the [Adam optimizer](https://arxiv.org/abs/1412.6980) keeps five numbers per parameter:
+
+| what | precision | bytes |
+| --- | --- | --- |
+| weights used in forward/backward | BF16 | 2 |
+| gradients | BF16 | 2 |
+| master copy of the weights | FP32 | 4 |
+| Adam first moment $m$ | FP32 | 4 |
+| Adam second moment $v$ | FP32 | 4 |
+| **total** | | **16** |
+
+The FP32 master copy exists because small updates vanish when added to BF16 weights (more in [number formats](#/learn/gpus/number-formats)). For the 8B model that is 128 GB before a single activation; for 70B, 1.13 TB, or at least 15 H100s just to hold the state. This is the problem that [ZeRO and FSDP](#/learn/distributed/zero-and-fsdp) solve by sharding it across GPUs.
+
+## Activations
+
+The backward pass needs intermediate values from the forward pass. For a standard transformer layer in BF16 with FlashAttention, a good estimate is about $34\,d$ bytes per token per layer ([Korthikanti et al., 2022](https://arxiv.org/abs/2205.05198)). For the 8B model: $34 \times 4096 \times 32 \approx 4.5$ MB per token. With 32,768 tokens in flight per GPU, that is **146 GB**.
+
+**Activation checkpointing** ([Chen et al., 2016](https://arxiv.org/abs/1604.06174)) stores only each layer's input ($2d$ bytes per token per layer) and recomputes the rest during the backward pass. Memory drops 17×, to about 8.6 GB, at the price of one extra forward pass: training compute goes from $6N$ to about $8N$ per token, 33% more.
+
+## See it
+
+<MemoryViz />
+
+<Callout type="try">
+1. Inference, 70B, BF16, 16 sequences of 8k. Count the H100s. Now switch to INT4: the weights shrink 4× but the KV cache does not move.
+2. Raise the context to 128k. The cache overtakes the weights. Long context is a memory problem before it is a compute problem.
+3. Switch to training on the 8B model. The weights are one-eighth of the static memory; gradients and optimizer state are the rest.
+4. Raise the tokens in flight, then turn on checkpointing. Activations go from the biggest item to a small one.
+</Callout>
+
+<Callout type="plain">
+Serving needs the weights and a cache that grows with every token of every conversation. Training needs eight times the weight memory for gradients and optimizer state, plus activations that you can trade for recomputation.
+</Callout>
+
+<Callout type="interview">
+"How many GPUs to serve a 70B model?" Weights: 141 GB in BF16. Cache: pick a concurrency and context, e.g. 32 users × 8k = 86 GB. Leave 10 to 20% for activations, CUDA context and fragmentation. About 250 GB, so 4 H100s (a power of two suits tensor parallelism), or 2 if both weights and cache are stored in FP8. Then say what you would trade: precision, context or concurrency.
+</Callout>
+
+<Callout type="prod">
+Serving engines such as [vLLM](https://arxiv.org/abs/2309.06180) claim most of the GPU memory at startup, load the weights, and give everything left to the KV cache. The number of tokens that fits in that space directly caps the number of concurrent requests.
+</Callout>
+
+## Check yourself
+
+<Question>
+How much KV cache does the 8B model need for 64 concurrent requests of 4,096 tokens each, in BF16?
+
+<Answer>
+$m_{kv} = 2 \times 32 \times 8 \times 128 \times 2 = 131{,}072$ bytes per token. Tokens: $64 \times 4096 = 262{,}144$. Total: $262{,}144 \times 131{,}072 \approx 34.4$ GB, about twice the weights.
+</Answer>
+</Question>
+
+<Question>
+Without grouped-query attention ($h_{kv} = h = 64$), how big would the 70B model's KV cache be per token?
+
+<Answer>
+Eight times larger: $2 \times 80 \times 64 \times 128 \times 2 \approx 2.6$ MB per token. A single 128k context would need 344 GB. This is why almost every large model now uses GQA or a similar trick.
+</Answer>
+</Question>
+
+<Question>
+Why can't you train the 8B model with Adam on one 80 GB GPU, even with tiny batches?
+
+<Answer>
+Weights, gradients and Adam state need $16 \times 8.03 \times 10^9 \approx 128$ GB, more than 80 GB, before any activations. You need to shard the state across GPUs (ZeRO/FSDP), offload it to CPU, or use a lighter optimizer or a parameter-efficient method such as [LoRA](https://arxiv.org/abs/2106.09685).
+</Answer>
+</Question>
+
+<Question>
+Activation checkpointing cuts activation memory by about 17×. Why does it cost only about a third more compute, not twice as much?
+
+<Answer>
+It recomputes the forward pass once during the backward pass. Training is $2N$ forward plus $4N$ backward; adding another $2N$ forward gives $8N$, which is $8/6 \approx 1.33$ times the original.
+</Answer>
+</Question>

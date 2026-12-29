@@ -1,0 +1,177 @@
+import { LowRankViz } from '../../viz/LowRankViz'
+
+export const meta = {
+  title: 'Representation editing & low-rank interventions',
+  summary: 'Beyond adding one vector: rewrite a learned subspace, add whole tasks as vectors, or edit a single fact in the weights with a rank-one update.',
+  goals: [
+    'Write the LoReFT intervention and explain the shape and role of each term',
+    'Explain how replacing a coordinate differs from adding a vector',
+    'Describe task vectors in activation space and in weight space',
+    'Check by hand that a rank-one update rewrites exactly one key–value association',
+  ],
+  notation: [
+    ['\\Phi(\\mathbf{h})', 'phi of h', 'An intervention: the edited version of the activation h'],
+    ['R', 'R', 'An r × d matrix whose r rows are orthonormal directions spanning the subspace being edited'],
+    ['W,\\ \\mathbf{b}', 'W and b', 'An r × d matrix and an r-vector that compute the new coordinates inside the subspace'],
+    ['\\boldsymbol{\\tau}', 'tau', 'Task vector in weight space: fine-tuned weights minus pretrained weights'],
+    ['\\mathbf{u}\\mathbf{v}^\\top', 'u v transpose', 'Outer product: a rank-one matrix (every column is a multiple of u)'],
+    ['\\mathbf{k}^*,\\ \\mathbf{v}^*', 'k star, v star', 'The key to edit and the value it should now produce'],
+    ['\\Delta W = BA', 'delta W equals B A', 'LoRA: a low-rank weight update, B is d × r and A is r × k'],
+  ],
+}
+
+**What you need.** This lesson builds on four earlier ones:
+
+- A [steering vector](#/learn/steering/steering-vectors) adds the same $\alpha\mathbf{v}$ to every activation.
+- [Projection](#/learn/linear-algebra/projection) reads how far a vector reaches along a direction, using a dot product.
+- [Matrix multiplication](#/learn/linear-algebra/matrix-multiplication) applies a matrix to a vector.
+- [Rank](#/learn/linear-algebra/span-basis-rank) counts how many independent directions a matrix can output.
+
+## Why this matters
+
+Adding one steering vector is a blunt tool. Every input gets the same push. Inputs that already express the concept strongly get pushed too far, into activations the model never sees in normal use. And you can only move along one fixed direction.
+
+Current research offers finer tools at three levels: editing a **subspace** of the activations, adding a whole **task**, and editing the **weights** themselves.
+
+## The idea in one picture
+
+Picture a mixing desk with many sliders. A steering vector pushes one slider up by the same amount, whatever its current position. A **replacement** sets that slider to an exact position, wherever it started. Every other slider stays exactly where it was.
+
+Representation editing chooses which sliders to touch (the subspace) and what to set them to.
+
+## Learned subspace interventions (ReFT)
+
+**ReFT** ([Wu et al. 2024](https://arxiv.org/abs/2404.03592)) learns where and how to intervene. Its low-rank version, **LoReFT**, picks an $r$-dimensional subspace and rewrites only the coordinates inside it:
+
+<Breakdown
+  tex="\Phi(\mathbf{h}) = \mathbf{h} + R^\top\big(W\mathbf{h} + \mathbf{b} - R\mathbf{h}\big)"
+  parts={[
+    ['\\mathbf{h}', 'the original activation, d numbers'],
+    ['R\\mathbf{h}', 'where h currently sits in the subspace: r numbers (R is r × d)'],
+    ['W\\mathbf{h} + \\mathbf{b}', 'where h should sit in the subspace: r numbers, learned (W is r × d, b has r entries)'],
+    ['W\\mathbf{h} + \\mathbf{b} - R\\mathbf{h}', 'the correction needed inside the subspace'],
+    ['R^\\top(\\dots)', 'turn that r-number correction back into a d-number vector inside the subspace'],
+  ]}
+/>
+
+Read it right to left: measure where $\mathbf{h}$ sits, compute where it should sit, and add the difference. Anything outside the subspace is left exactly as it was.
+
+The figure uses one direction $\mathbf{r}$ (so $r = 1$) and sets $W = w\,\mathbf{r}^\top$. The new coordinate along $\mathbf{r}$ becomes $w\,(\mathbf{r}^\top\mathbf{h}) + b$.
+
+**Worked example.** Let $\mathbf{r} = (1, 0)$ and $\mathbf{h} = (3, 2)$, so $\mathbf{r}^\top\mathbf{h} = 3$.
+
+**Replace** with $w = 0$ and $b = 1$. The new coordinate is $0 \cdot 3 + 1 = 1$:
+
+$$
+\Phi(\mathbf{h}) = (3, 2) + (1, 0)\,(1 - 3) = (1, 2)
+$$
+
+**Add** with $w = 1$ and $b = 1$. The new coordinate is $3 + 1 = 4$:
+
+$$
+\Phi(\mathbf{h}) = (3, 2) + (1, 0)\,(4 - 3) = (4, 2)
+$$
+
+In both cases the second coordinate, $2$, is unchanged.
+
+<LowRankViz />
+
+<Callout type="try">
+1. The figure starts in **Replace** mode with $b = 2$. Every aqua point lands on the dashed line: they all read exactly $2$ along $\mathbf{r}$. The spread along $\mathbf{r}$ drops to $0$.
+2. Click **Add**. Now every point shifts by the same amount. Points that were already far along $\mathbf{r}$ end up even further.
+3. Drag $\mathbf{r}$ around. The thin lines show each point's movement, and it is always parallel to $\mathbf{r}$. The sideways movement stays at exactly $0$.
+</Callout>
+
+ReFT trains $R$, $W$ and $\mathbf{b}$ with gradient descent on a task, much like fine-tuning, but with a tiny fraction of the parameters. It changes **activations**, not weights.
+
+<Callout>
+Addition, ablation and replacement are all special cases of the same formula. [Directional ablation](#/learn/steering/directional-ablation) is $w = 0$, $b = 0$. Activation addition is $w = 1$. Clamping an [SAE feature](#/learn/steering/sparse-autoencoders) is a close relative. It also moves $\mathbf{h}$ along one direction toward a set value, but it reads the current value with the SAE encoder instead of a projection.
+</Callout>
+
+## Task and function vectors
+
+Steering vectors usually encode a *concept*. **Function vectors** ([Todd et al. 2024](https://arxiv.org/abs/2310.15213)) and **task vectors** ([Hendel et al. 2023](https://arxiv.org/abs/2310.15916)) encode a whole *task*. The recipe for a function vector has three steps.
+
+1. Show a model a few examples of a task, such as "hot → cold, big → small" (antonyms).
+2. Average the output of each of a few chosen attention heads over many such prompts, and add those averages up.
+3. Add the result to the model's activations on a new input with no examples.
+
+The model now performs the task anyway. The task has been compressed into one vector. A task vector does the same with the hidden state at one layer, copied from a prompt with examples.
+
+The same arithmetic works on **weights**. [Ilharco et al. (2023)](https://arxiv.org/abs/2212.04089) define a task vector as the difference between fine-tuned and original weights, $\boldsymbol{\tau} = \theta_{\text{ft}} - \theta_{\text{pre}}$. Adding $\boldsymbol{\tau}$ adds the skill, subtracting it removes the skill, and adding two task vectors often gives both skills. This was first shown on image models such as CLIP.
+
+## Editing one fact in the weights (ROME)
+
+A weight matrix $W$ can be read as a lookup table. An input pattern $\mathbf{k}$ (the **key**) produces an output $W\mathbf{k}$ (the **value**). To make one specific key $\mathbf{k}^*$ produce a new value $\mathbf{v}^*$, add a **rank-one** matrix, an outer product $\mathbf{u}\mathbf{q}^\top$:
+
+<Breakdown
+  tex="W' = W + (\mathbf{v}^* - W\mathbf{k}^*)\,\mathbf{q}^\top, \qquad \mathbf{q} = \frac{C^{-1}\mathbf{k}^*}{(C^{-1}\mathbf{k}^*)^\top\mathbf{k}^*}"
+  parts={[
+    ['\\mathbf{v}^* - W\\mathbf{k}^*', 'the error: what the output should be minus what it is now'],
+    ['\\mathbf{q}', 'decides which inputs are affected; scaled so that q · k* = 1'],
+    ['C', 'the uncentered covariance of typical keys (the average of k kᵀ); dividing by it picks the direction that disturbs other keys least'],
+    ['(\\dots)\\,\\mathbf{q}^\\top', 'an outer product: a rank-one matrix that only adds outputs along the error direction'],
+  ]}
+/>
+
+**Check that it works.** Since $\mathbf{q}^\top\mathbf{k}^* = 1$:
+
+$$
+W'\mathbf{k}^* = W\mathbf{k}^* + (\mathbf{v}^* - W\mathbf{k}^*)\cdot 1 = \mathbf{v}^*
+$$
+
+**Worked example.** Let $W = I$ (the 2 × 2 identity), $\mathbf{k}^* = (1, 0)$, $\mathbf{v}^* = (0, 1)$ and $C = I$. Then $\mathbf{q} = (1, 0)$, and the error $\mathbf{v}^* - W\mathbf{k}^*$ is $(-1, 1)$:
+
+$$
+W' = \begin{bmatrix}1&0\\0&1\end{bmatrix} + \begin{bmatrix}-1\\1\end{bmatrix}\begin{bmatrix}1 & 0\end{bmatrix} = \begin{bmatrix}0&0\\1&1\end{bmatrix}
+$$
+
+Now $W'(1, 0) = (0, 1)$, the new value, and the other key $(0, 1)$ still maps to $(0, 1)$, unchanged.
+
+Dividing by $C$ is the same "account for the shape of the data" idea as in [LEACE](#/learn/frontier/concept-erasure). This method is **ROME** ([Meng et al. 2022](https://arxiv.org/abs/2202.05262)). **LoRA** ([Hu et al. 2021](https://arxiv.org/abs/2106.09685)) also adds a low-rank matrix, $\Delta W = BA$ of rank $r$, but learns it with gradient descent on a whole dataset. It is a standard cheap way to fine-tune large models.
+
+<Callout type="plain">
+You can edit a network at three levels. Edit a few coordinates of the activations (ReFT). Add a vector that carries a whole task (function and task vectors). Or add a thin, rank-one patch to the weights that changes one fact and leaves the rest alone (ROME).
+</Callout>
+
+<Callout type="warn">
+An edit that works on the exact input you tested can fail to **generalize**: reworded inputs ignore it. It can also fail to stay **specific**: unrelated inputs change too. [Cohen et al. (2023)](https://arxiv.org/abs/2307.12976) found that facts that follow from an edited fact often stay unchanged. Always test edits on held-out inputs that should change, and on inputs that should not.
+</Callout>
+
+<Callout type="steer">
+Choosing an intervention means choosing a point on a spectrum. **Steering vectors** need no training, use one direction and are easy to interpret. **LoReFT** trains a small subspace but still acts on activations. **LoRA and ROME** permanently change the weights. Moving along this spectrum buys more control at the cost of interpretability.
+</Callout>
+
+## Check yourself
+
+<Question>
+With $\mathbf{r} = (0, 1)$, $\mathbf{h} = (5, 4)$, $w = 0$ and $b = -1$, what is $\Phi(\mathbf{h})$?
+
+<Answer>
+$\mathbf{r}^\top\mathbf{h} = 4$, and the new coordinate is $0 \cdot 4 + (-1) = -1$. So $\Phi(\mathbf{h}) = (5, 4) + (0, 1)(-1 - 4) = (5, -1)$. The first coordinate is untouched.
+</Answer>
+</Question>
+
+<Question>
+In LoReFT, what happens to the part of $\mathbf{h}$ that lies outside the subspace?
+
+<Answer>
+Nothing. $R^\top(\cdot)$ can only add vectors that lie inside the subspace spanned by the rows of $R$, so everything outside it passes through unchanged.
+</Answer>
+</Question>
+
+<Question>
+Your inputs express a concept to very different degrees. Why might replacement ($w = 0$) work better than addition?
+
+<Answer>
+Addition pushes every input by the same amount, so inputs that already express the concept strongly overshoot into unusual activations. Replacement sets every input to the same target value along the direction, so nothing overshoots.
+</Answer>
+</Question>
+
+<Question>
+What is the rank of $(\mathbf{v}^* - W\mathbf{k}^*)\,\mathbf{q}^\top$, and why does that matter?
+
+<Answer>
+Rank one: every column is a multiple of the same vector $\mathbf{v}^* - W\mathbf{k}^*$. The edit can only change outputs along that one direction, which limits how much it disturbs other key–value associations.
+</Answer>
+</Question>

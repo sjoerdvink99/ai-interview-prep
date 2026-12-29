@@ -1,0 +1,153 @@
+import { FreeHoursViz } from '../../viz/cooling/FreeHoursViz'
+import { FridgeViz } from '../../viz/cooling/FridgeViz'
+import { RejectViz } from '../../viz/cooling/RejectViz'
+
+export const meta = {
+  title: 'Chillers and heat rejection',
+  summary: 'Heat flows from hot to cold by itself. A chiller pushes it the other way and needs electricity for that. The warmer your water and the cooler your climate, the less you need it.',
+  goals: [
+    'Explain the four steps of a refrigeration loop',
+    'Use the coefficient of performance to work out the power of a chiller',
+    'Compare a cooling tower with a dry cooler',
+    'Explain why the water temperature and the climate decide the hours of free cooling',
+  ],
+  terms: [
+    ['Heat rejection', 'Handing the heat to the outside air, the last step of cooling.', 'Fans on the roof of a data center'],
+    ['Chiller', 'A large refrigeration machine that makes cold water.', 'The same loop as in a kitchen fridge'],
+    ['Refrigerant', 'A fluid that boils at a low temperature. It carries the heat inside a chiller.', 'It can boil at 5 °C under the right pressure'],
+    ['Compressor', 'The pump that squeezes the refrigerant gas and makes it hot.', 'The part of a fridge that hums'],
+    ['Coefficient of performance (COP)', 'Units of heat moved for each unit of electricity.', 'A COP of 7 moves 7 kW of heat with 1 kW'],
+    ['Dry cooler', 'A large radiator with fans that cools water with outside air.', 'The radiator of a car, but the size of a truck'],
+    ['Cooling tower', 'A tower where part of the water evaporates and cools the rest.', 'It works like sweat on your skin'],
+    ['Free cooling', 'Cooling with outside air while the chiller is off.', 'A cold night in Stockholm'],
+  ],
+  notation: [['\\text{COP} = \\dfrac{Q}{W}', 'C O P equals Q over W', 'Heat moved, Q, divided by the electricity used, W']],
+}
+
+Your kitchen fridge is cold inside, and the back of it is warm. It takes heat out of the milk and gives it to the kitchen. A chiller at a data center does the same with a whole building. The question of this lesson is when you need that machine and when the weather can do the job.
+
+## The idea in plain words
+
+Heat rolls downhill. It moves from hot to cold by itself, like a ball down a slope. If the water from the hall is warmer than the air outside, the heat leaves on its own. You need only pumps and fans.
+
+If the water is colder than the outside air, the heat must go **uphill**. Then you need a machine to push it, and the machine needs electricity. That machine is a **chiller**. The steeper the hill, the harder the push.
+
+Handing the heat to the outside air is called **heat rejection**. It is the last stop in the story of power in, computing, heat out.
+
+## How a fridge pushes heat uphill
+
+The trick is a fluid that boils when it is cold, a **refrigerant**. Boiling takes in heat. Turning back into a liquid gives the heat off again. By changing the pressure, the machine decides where each of the two happens.
+
+<FridgeViz />
+
+The heat of the hall goes in on the left and comes out on the right. The **compressor** at the top is the part that hums in your kitchen, and it uses nearly all the electricity.
+
+## How good is a chiller?
+
+A chiller moves much more heat than the electricity it uses. The **coefficient of performance**, or COP, says how much more. Divide the heat it moves by the electricity it needs:
+
+$$
+\text{COP} = \frac{Q}{W}
+$$
+
+$Q$ is the heat moved, in kilowatts. $W$ is the electric power, in kilowatts. A higher COP is better.
+
+The COP depends on the height of the hill. That is why colder water costs more, and why a chiller uses more power on a hot afternoon.
+
+<Callout type="example">
+
+A hall gives off 1,000 kW of heat. The US government publishes [the efficiency it asks for](https://www.energy.gov/femp/purchasing-energy-efficient-water-cooled-electric-chillers) when it buys chillers (October 2024). Turned into COP at full load, the numbers are about 7.0 for a very large chiller cooled by water and 3.2 for a large one cooled by air.
+
+- Cooled by water, it needs 1,000 / 7.0 ≈ **143 kW**, about 70 kettles.
+- Cooled by air, it needs 1,000 / 3.2 ≈ **313 kW**, about 155 kettles.
+
+The first one looks far better. But it usually needs a cooling tower next to it, and a cooling tower uses water.
+
+</Callout>
+
+## Two ways out of the building
+
+A **dry cooler** is a big radiator with fans, like the one in a car. The water stays inside the pipes. It can never get colder than the outside air, and in practice it stays several degrees warmer.
+
+A **cooling tower** lets the water rain down through a stream of air. A small part evaporates and takes heat away from the rest, like sweat does on your skin. So a tower can make water that is **colder** than the air. The price is the water that evaporates. The [water lesson](#/learn/resources/water) counts it.
+
+<RejectViz />
+
+<Callout type="try">
+
+1. Start at 35 °C and 30% humidity. The dry cooler reaches 43 °C. The tower reaches 26 °C, colder than the air itself.
+2. Raise the humidity to 100%. Now the tower reaches only 39 °C. Damp air has no room for more water, so little evaporates.
+3. Keep the 100% and set 5 °C outside. Both make water colder than 15 °C. On such a day the chiller can rest.
+
+</Callout>
+
+## Free cooling and the map of the world
+
+When the outside equipment alone makes the water cold enough, the chiller can stay off. This is **free cooling**. The fans and pumps still run, so it is cheap and not quite free.
+
+Two things decide how many hours you get. One is the climate. The other is how cold the water must be, and that is the part the designer controls.
+
+<FreeHoursViz />
+
+<Callout type="try">
+
+1. Start with a dry cooler and water of 20 °C. Stockholm gets 5,795 free hours, two thirds of the year. Singapore gets none.
+2. Raise the water to 30 °C. Stockholm and Dublin now need a chiller for less than 3% of the year.
+3. Go to 45 °C, the warm water that AI racks accept. Even Singapore is free all year. Only Phoenix still needs a chiller for more than a few hours.
+4. Go back to 20 °C and pick the cooling tower. Phoenix jumps from 970 to 5,824 hours, because its air is dry. Damp Singapore stays at zero.
+
+</Callout>
+
+This explains two trends at once. Data centers like cool places. And chip makers work hard to make their machines accept warm water.
+
+<Callout type="warn">
+
+**Reading a COP of 7 as "700% efficient".** A chiller does not create energy. It moves heat that already exists, and its own electricity becomes heat as well. A hall of 1,000 kW with a chiller of 143 kW must reject 1,143 kW outside.
+
+</Callout>
+
+<Callout type="field">
+
+Intel tried cooling a data center with outside air at 35 °C at the server inlet. The racks used up to 43 kW each. ENERGY STAR [reports](https://www.energystar.gov/products/data_center_equipment/16-more-ways-cut-energy-waste-data-center/use-air-side-economizer) that outside air was enough for all but 39 hours of the year.
+
+</Callout>
+
+<Callout type="plain">
+
+Heat leaves by itself when the water is warmer than the outside air. When it is not, a chiller must push the heat uphill, and that takes electricity. Warmer water and a cooler climate mean more hours without a chiller.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+A chiller has a COP of 5 and removes 2,000 kW of heat. How much electricity does it need, and how much heat goes outside?
+
+<Answer>
+It needs 2,000 / 5 = 400 kW. The outside air gets 2,400 kW, because the electricity of the chiller also turns into heat.
+</Answer>
+</Question>
+
+<Question>
+Why does the compressor have to make the refrigerant hotter than the outside air?
+
+<Answer>
+Heat only flows from hot to cold by itself. The refrigerant can give off its heat outside only when it is warmer than the air there.
+</Answer>
+</Question>
+
+<Question>
+Which city gains more from a cooling tower, dry Phoenix or damp Singapore?
+
+<Answer>
+Phoenix. Dry air takes up a lot of water, so evaporation cools well. In Singapore the air is already nearly full. Phoenix pays for it with water, which is scarce there.
+</Answer>
+</Question>
+
+<Question>
+A designer can raise the water temperature from 20 to 30 °C. What happens to the chiller?
+
+<Answer>
+It runs far fewer hours, because the outside air is colder than the water more often. In the hours when it still runs, it also needs less electricity, because the hill is lower.
+</Answer>
+</Question>

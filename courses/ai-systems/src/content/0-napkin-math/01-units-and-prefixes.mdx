@@ -1,0 +1,278 @@
+import { TimeLadderViz } from '../../viz/napkin-math/TimeLadderViz'
+import { UnitConverterViz } from '../../viz/napkin-math/UnitConverterViz'
+
+export const meta = {
+  title: 'Units and prefixes',
+  summary: 'Bits and bytes, milliseconds and microseconds, watts and watt-hours. This is the page to come back to when a number in this course is unclear.',
+  goals: [
+    'Convert between bits and bytes, and tell Gb/s from GB/s',
+    'Put the prefixes from pico to exa in order',
+    'Tell an amount from a speed, such as FLOPs from FLOP/s and kWh from kW',
+    'Work out a time by dividing an amount by a speed and checking the units',
+  ],
+  notation: [
+    ['1\\ \\text{B} = 8\\ \\text{b}', 'one byte is eight bits', 'Capital B is bytes, small b is bits'],
+    ['1\\ \\text{GB} = 10^{9}\\ \\text{B}', 'gigabyte', 'One billion bytes'],
+    ['1\\ \\text{GiB} = 2^{30}\\ \\text{B}', 'gibibyte', 'About 1.074 billion bytes, so 7.4% more than a GB'],
+    ['1\\ \\text{ms} = 10^{-3}\\ \\text{s}', 'millisecond', 'One thousandth of a second'],
+    ['1\\ \\mu\\text{s} = 10^{-6}\\ \\text{s}', 'microsecond', 'One millionth of a second'],
+    ['1\\ \\text{ns} = 10^{-9}\\ \\text{s}', 'nanosecond', 'One billionth of a second'],
+    ['1\\ \\text{kWh} = 1\\ \\text{kW} \\times 1\\ \\text{h}', 'kilowatt-hour', 'The energy used by 1 kW running for one hour'],
+  ],
+}
+
+A number like 400 Gb/s has three parts. **400** is the count. **G** is a prefix that means billion. **b/s** is the unit, bits per second. Once you can split a number this way, you can read every number in this course.
+
+Start with the reference tables when you need a quick answer. The sections below them explain each part.
+
+## Reference tables
+
+### Prefixes
+
+A prefix multiplies the unit behind it. Each step up is 1,000 times bigger.
+
+| prefix | say | means | power of ten |
+| --- | --- | --- | --- |
+| E | exa | quintillion | $10^{18}$ |
+| P | peta | quadrillion | $10^{15}$ |
+| T | tera | trillion | $10^{12}$ |
+| G | giga | billion | $10^{9}$ |
+| M | mega | million | $10^{6}$ |
+| k or K | kilo | thousand | $10^{3}$ |
+| none | | one | $10^{0}$ |
+| m | milli | thousandth | $10^{-3}$ |
+| µ | micro | millionth | $10^{-6}$ |
+| n | nano | billionth | $10^{-9}$ |
+| p | pico | trillionth | $10^{-12}$ |
+
+### Data, an amount
+
+| unit | size | example |
+| --- | --- | --- |
+| b (bit) | a single 0 or 1 | one weight stored in INT4 takes 4 bits |
+| B (byte) | 8 bits | one weight stored in BF16 takes 2 bytes |
+| KB | 1,000 bytes | one SM of an H100 has 256 KB of registers |
+| MB | 1,000 KB | an H100 has 50 MB of L2 cache |
+| GB | 1,000 MB | an H100 has 80 GB of memory |
+| TB | 1,000 GB | training a 70B model with Adam needs 1.13 TB |
+| PB | 1,000 TB | about 1,000 SSDs of 1 TB each |
+
+### Data speed, an amount per second
+
+| unit | size | example |
+| --- | --- | --- |
+| Gb/s | 0.125 GB/s | an InfiniBand NDR link is 400 Gb/s |
+| GB/s | 8 Gb/s | that same link is 50 GB/s |
+| TB/s | 1,000 GB/s | an H100 reads its memory at 3.35 TB/s |
+
+### Time
+
+| unit | size | example |
+| --- | --- | --- |
+| ns | a billionth of a second | one H100 clock tick is about 0.5 ns |
+| µs | 1,000 ns | a message to another server takes about 5 µs |
+| ms | 1,000 µs | a message across a continent takes about 35 ms |
+| s | 1,000 ms | loading a 70B model from an SSD takes about 20 s |
+
+### Compute
+
+| unit | size | example |
+| --- | --- | --- |
+| FLOP | one calculation, such as an addition | the 70B model needs about 141 billion FLOPs per token |
+| TFLOP/s | a trillion FLOPs each second | an H100 reaches about 989 TFLOP/s in BF16 |
+| PFLOP/s | 1,000 TFLOP/s | that same H100 is about 1 PFLOP/s |
+| EFLOP/s | 1,000 PFLOP/s | about 1,000 H100s together |
+
+### Power, a speed
+
+| unit | size | example |
+| --- | --- | --- |
+| W | one joule each second | an H100 draws up to 700 W |
+| kW | 1,000 W | an 8-GPU H100 server is [rated at about 10.2 kW](https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html) |
+| MW | 1,000 kW | a large data center draws 100 MW |
+| GW | 1,000 MW | a 1 GW campus holds about 500,000 GPUs |
+
+### Energy, an amount
+
+| unit | size | example |
+| --- | --- | --- |
+| Wh | 1 W for one hour, or 3,600 J | Google [reported 0.24 Wh](https://arxiv.org/abs/2508.15734) for a median Gemini text prompt in 2025 |
+| kWh | 1,000 Wh | a US home [uses about 29 kWh a day](https://www.eia.gov/energyexplained/use-of-energy/electricity-use-in-homes.php) |
+| MWh | 1,000 kWh | training GPT-3 [used about 1,287 MWh](https://arxiv.org/abs/2104.10350) |
+| GWh | 1,000 MWh | the GPUs that trained the Llama 3.1 models used [about 27.5 GWh](https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md) |
+| TWh | 1,000 GWh | all data centers together used [about 415 TWh in 2024](https://www.iea.org/reports/energy-and-ai/executive-summary) |
+
+## Converter
+
+<UnitConverterViz />
+
+<Callout type="try">
+1. Keep 400 Gb/s and read the steps. Dividing by 8 turns bits into bytes.
+2. Open Data. A 140 GB model shows up as about 130 GiB. It is the same amount of data.
+3. Open Energy and click the joules row. Watt-hours are only a more convenient size.
+4. Type in a number from another lesson that you found unclear.
+</Callout>
+
+## Bits and bytes
+
+A **bit** is a single 0 or 1. A **byte** is 8 bits. The symbols differ only in the capital letter, and that letter changes the number by a factor of 8.
+
+- Memory, files and model weights are measured in **bytes**, with a capital B.
+- Network speeds are advertised in **bits** per second, with a small b.
+- Number formats are named after their **bits**. FP32 has 32 bits, which is 4 bytes. BF16 has 16 bits, which is 2 bytes. INT4 has 4 bits, which is half a byte.
+
+To go from bits to bytes, divide by 8. To go from bytes to bits, multiply by 8.
+
+<Callout type="warn">
+The B in "70B model" is not bytes. It means 70 billion parameters. How many bytes that takes depends on the number format. In BF16 it is 140 GB, and in INT4 it is 35 GB.
+</Callout>
+
+## GB and GiB
+
+Computers count in powers of two, so there is a second family of units with an extra **i** in the name. A KiB is $2^{10} = 1{,}024$ bytes, where a KB is 1,000. The gap grows with each step.
+
+| decimal | binary | the binary unit is bigger by |
+| --- | --- | --- |
+| KB | KiB | 2.4% |
+| MB | MiB | 4.9% |
+| GB | GiB | 7.4% |
+| TB | TiB | 10% |
+
+Spec sheets for disks use GB and TB. Tools such as `nvidia-smi` and PyTorch report MiB and GiB. So a 140 GB model shows up as about 130 GiB, and nothing is missing.
+
+Some software writes GB when it means GiB. This course uses GB for one billion bytes. For napkin math the difference is small enough to ignore. It matters when you check whether something just fits in memory.
+
+The number 1,024 also appears in context lengths. A context of 8k is usually 8,192 tokens, which is $8 \times 1{,}024$.
+
+## Time
+
+Each step from nanoseconds to microseconds, milliseconds and seconds is a factor of 1,000. These steps are too small to feel, so the figure can slow time down until one nanosecond takes one second.
+
+<TimeLadderViz />
+
+<Callout type="try">
+1. In real time, compare GPU memory at 350 ns with an SSD at 100 µs. The SSD is almost 300 times slower.
+2. Switch to the slowed-down view. The GPU now waits almost 6 minutes for its own memory and more than a day for the SSD.
+3. Find the message across a continent. In slowed-down time it takes more than a year.
+</Callout>
+
+Two shortcuts help when something happens many times.
+
+- A **million** times 1 µs is 1 second.
+- A **billion** times 1 ns is 1 second.
+
+## Amounts and speeds
+
+Most confusing pairs of units are an amount and a speed. A speed is an amount per second.
+
+| amount | speed |
+| --- | --- |
+| GB, how much data | GB/s, how fast it moves |
+| FLOPs, how many calculations | FLOP/s, how fast they are done |
+| tokens, how much text | tokens/s, how fast it is written |
+| Wh, how much energy | W, how fast it is used |
+
+One formula connects every row.
+
+$$
+\text{time} = \frac{\text{amount}}{\text{speed}}
+$$
+
+<Callout type="warn">
+Many sources write FLOPS with a capital S for calculations per second. That looks almost the same as FLOPs, the number of calculations. This course writes FLOP/s for the speed.
+</Callout>
+
+### Power and energy
+
+Energy is the odd one out, because its unit has a time in the name. A watt is already a speed. It means one joule each second. So to get an amount of energy, you **multiply** power by time.
+
+An H100 that draws 700 W for 10 hours uses $0.7\ \text{kW} \times 10\ \text{h} = 7$ kWh. You pay for the kWh. The kW tells you how thick the cable must be.
+
+## Working with the numbers
+
+### Let the prefixes cancel
+
+A billion of something times bytes gives GB directly. You never have to write the zeros.
+
+$$
+70\ \text{billion parameters} \times 2\ \text{bytes} = 140\ \text{GB}
+$$
+
+### Use powers of ten
+
+To multiply powers of ten, add the exponents. To divide, subtract them. For example, $10^{12} \times 10^{3} = 10^{15}$ and $10^{12} / 10^{9} = 10^{3}$.
+
+### Check the units
+
+Write the units in the formula and cancel them like numbers. If the result is not the unit you want, the formula is wrong.
+
+$$
+\frac{140\ \text{GB}}{50\ \text{GB/s}} = 2.8\ \text{s}
+$$
+
+The GB cancels and seconds remain. Both numbers must have the same prefix and both must be in bytes.
+
+### Turn a speed around
+
+One divided by a speed is the time for one item. At 25 tokens/s, each token takes $1/25 = 0.04$ s, which is 40 ms.
+
+## Worked example
+
+How long does it take to move 140 GB, the size of a 70B model, over a 400 Gb/s network? And how long at 3.35 TB/s, the speed of an H100's memory?
+
+1. **Make the units match.** The network is in bits, so $400 / 8 = 50$ GB/s. The memory is in TB, so $3.35 \times 1{,}000 = 3{,}350$ GB/s.
+2. **Divide for the network.** $140 / 50 = 2.8$ s.
+3. **Divide for the memory.** $140 / 3{,}350 \approx 0.042$ s, which is 42 ms.
+4. **Compare.** $2.8 / 0.042 \approx 67$, so the memory is 67 times faster.
+
+If you forget to divide by 8, you get 0.35 s for the network. That answer is 8 times too fast.
+
+<Callout type="plain">
+Split every number into a count, a prefix and a unit. Small b is bits and capital B is bytes, with 8 bits in a byte. Every prefix step is a factor of 1,000. Time is an amount divided by a speed.
+</Callout>
+
+<Callout type="interview">
+Say the units out loud while you calculate. "140 gigabytes divided by 50 gigabytes per second is 2.8 seconds." It shows your reasoning, and you will hear it when the units do not match.
+</Callout>
+
+## Check yourself
+
+<Question>
+A network card is sold as 200 Gb/s. How long does it take to send 100 GB?
+
+<Answer>
+4 seconds. The card moves $200 / 8 = 25$ GB/s, and $100 / 25 = 4$ s.
+</Answer>
+</Question>
+
+<Question>
+Which is longer, 250 µs or 0.3 ms?
+
+<Answer>
+0.3 ms. One ms is 1,000 µs, so 0.3 ms is 300 µs.
+</Answer>
+</Question>
+
+<Question>
+An 8B model is stored in FP32. How many GB is that?
+
+<Answer>
+32 GB. FP32 uses 32 bits, which is 4 bytes, and 8 billion times 4 bytes is 32 GB.
+</Answer>
+</Question>
+
+<Question>
+A news story says a data center "uses 100 MW per year". What is wrong with that?
+
+<Answer>
+MW is already a speed, so "per year" makes no sense. A site that draws 100 MW all year uses $100\ \text{MW} \times 8{,}760\ \text{h} = 876{,}000$ MWh, or 876 GWh.
+</Answer>
+</Question>
+
+<Question>
+Your model file is 16 GB, but a tool says it takes 14.9 GiB. Did you lose data?
+
+<Answer>
+No. A GiB is 7.4% bigger than a GB, so you need fewer of them. $16 / 1.074 \approx 14.9$.
+</Answer>
+</Question>

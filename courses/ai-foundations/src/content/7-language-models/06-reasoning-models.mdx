@@ -1,0 +1,99 @@
+import { VotingViz } from '../../viz/VotingViz'
+
+export const meta = {
+  title: 'Reasoning models',
+  summary: 'Give a model room to work things out before it answers, and train it on problems whose answers can be checked.',
+  goals: [
+    'Explain why writing steps helps a transformer solve harder problems',
+    'Compute what a majority vote over several attempts gains',
+    'Describe how reasoning is trained with rewards that can be checked',
+    'Say when longer thinking is worth its cost',
+  ],
+}
+
+What is $17 \times 24$? You probably cannot say it at once. You work it out in steps, perhaps on paper. For years, language models had to answer such questions in one go. Letting them use paper made a big difference.
+
+## The idea in plain words
+
+A transformer does a **fixed amount of work per token**. GPT-2 small has 12 layers, for an easy word and for a hard sum alike. If the answer has to be the very next token, 12 layers of thinking is all there is.
+
+If the model first writes down steps, it gets more. Every token it writes is another pass through all the layers. The text also serves as **memory**, because later tokens can look back at the earlier steps.
+
+| Answer at once | Work it out |
+| --- | --- |
+| 17 × 24 = 398 ✗ | 17 × 20 = 340 |
+| | 17 × 4 = 68 |
+| | 340 + 68 = 408 ✓ |
+
+This is called a **chain of thought**. [Wei et al. (2022)](https://arxiv.org/abs/2201.11903) showed the effect with eight worked examples in the prompt. Large models became much better at math word problems.
+
+## Try several times
+
+A second trick is to let the model solve the same problem several times and take the answer that comes up most often. Wrong attempts go wrong in different ways, while right attempts agree.
+
+<VotingViz />
+
+<Callout type="try">
+1. With 60% per attempt, raise the number of attempts to 21. The majority is right 83% of the time.
+2. Lower the first slider to 0.4. Now more attempts make things **worse**. With two possible answers, a majority vote strengthens whatever the model already leans toward. With many possible answers, voting can still help below 50%, as long as the right answer comes up more often than any single wrong one.
+3. Look at the cost. The last few percent are the expensive ones.
+</Callout>
+
+<Callout type="example">
+One attempt is right with probability $0.6$. Take three attempts. The majority is right if all three are right, or exactly two.
+
+1. All three: $0.6^3 = 0.216$.
+2. Exactly two: $3 \cdot 0.6^2 \cdot 0.4 = 0.432$.
+3. Together: $0.648$. Three attempts lift 60% to about 65%.
+</Callout>
+
+On [a set of school math problems](https://arxiv.org/abs/2110.14168), voting over many chains of thought raised the accuracy by 17.9 percentage points compared with a single one ([Wang et al., 2022](https://arxiv.org/abs/2203.11171)).
+
+## Training a model to reason
+
+A **reasoning model** does not need to be told to think. It was trained to. The method is [reinforcement learning](#/learn/language-models/reinforcement-learning) on problems whose answers a computer can check.
+
+1. Give the model a math problem or a programming task.
+2. Let it write many attempts, each with its own chain of thought.
+3. Check the final answers. For math, compare with the solution. For code, run the tests.
+4. Make the attempts that were right more likely.
+
+Nobody tells the model **how** to think. During this training, models start to write longer chains, check their work, and go back when something looks wrong. **DeepSeek-R1** ([DeepSeek-AI, 2025](https://arxiv.org/abs/2501.12948)) described this openly. Similar methods are behind the reasoning models of other companies.
+
+## More thinking or a bigger model?
+
+You can now spend compute in two places, during training or while answering. This second kind is called **test-time compute** ([Snell et al., 2024](https://arxiv.org/abs/2408.03314)). It is useful when a problem is hard and the answer can be checked. For "What is the capital of France?" it is a waste. Many assistants let you choose how long the model may think.
+
+<Callout type="warn">
+The written chain is not always the real reason for the answer. Models sometimes leave out a hint they used ([Chen et al., 2025](https://arxiv.org/abs/2505.05410)), or write a neat explanation for an answer they already had ([Turpin et al., 2023](https://arxiv.org/abs/2305.04388)). Read it as a useful clue, and do not treat it as proof.
+</Callout>
+
+<Callout type="plain">
+Writing steps gives a model more computation and a memory. Training on problems that can be checked teaches it to use them well.
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does a chain of thought help more with $17 \times 24$ than with "What is the capital of France?"
+
+<Answer>
+The product needs several steps, and each one uses the result of the step before. The capital is a single fact that the model either knows or does not know.
+</Answer>
+</Question>
+
+<Question>
+One attempt is right 30% of the time on a yes-or-no question. Should you take a majority vote?
+
+<Answer>
+No. The model is wrong more often than right, so the vote will be wrong even more often.
+</Answer>
+</Question>
+
+<Question>
+Why is it easier to train reasoning on math than on poetry this way?
+
+<Answer>
+A computer can check a math answer, so the reward is cheap and reliable. For a poem there is no such check, only people's taste.
+</Answer>
+</Question>

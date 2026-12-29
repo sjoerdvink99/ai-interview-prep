@@ -1,0 +1,109 @@
+import { PretrainingViz } from '../../viz/PretrainingViz'
+
+export const meta = {
+  title: 'Pretraining',
+  summary: 'Show the model trillions of tokens and let it guess each next one. Nearly all of its knowledge comes from this stage.',
+  goals: [
+    'Describe one pretraining step from text to updated weights',
+    'Compute the loss for a single token',
+    'Explain what a loss of 2 means in words',
+    'Name the steps that turn raw web pages into training data',
+  ],
+  notation: [
+    ['p', 'p', 'The probability the model gave to the token that really came next'],
+    ['-\\log p', 'minus log p', 'The loss for one token, also called surprise'],
+    ['e^{L}', 'e to the L', 'Perplexity: the number of equally likely options with the same loss'],
+  ],
+}
+
+You have the [whole transformer](#/learn/transformers/the-whole-transformer). Its weights are random, and it writes gibberish. **Pretraining** turns it into something that knows grammar, facts and code. It is by far the largest stage of training, and the idea behind it is very simple.
+
+## The idea in plain words
+
+Take a book. Cover the page with a sheet of paper and slide it to the right, one word at a time. Before each word appears, guess it. Then look, and learn from your mistake.
+
+Now do this with a large part of the internet, millions of books and a mountain of code. That is pretraining.
+
+## The loss is surprise
+
+How wrong was the guess? Look at the probability $p$ that the model had given to the word that really came. The loss is $-\log p$, with the natural logarithm.
+
+| $p$ for the right token | Loss | In words |
+| --- | --- | --- |
+| 1 | 0 | knew it for sure |
+| 0.5 | 0.69 | expected it |
+| 0.1 | 2.30 | a bit surprised |
+| 0.001 | 6.91 | did not see it coming |
+
+This loss is called **cross-entropy**. The math behind it is in [Math for Interpretability](/courses/interpretability/#/learn/probability/entropy-and-kl).
+
+A loss is easier to read after undoing the logarithm. A loss of 2 means $e^2 \approx 7.4$. The model is as unsure as someone who has to pick among about 7 equally likely words. This number is called **perplexity** ([Jelinek et al., 1977](https://doi.org/10.1121/1.2016299)).
+
+## See it
+
+<PretrainingViz />
+
+<Callout type="try">
+1. Before training, the average loss is about 10.8. The model is as lost as someone guessing among all 50,257 tokens of its vocabulary.
+2. Slide to the end. After "Paris is the capital of", the word *France* is no surprise.
+3. Look at the first word. *Paris* stays surprising even after training, because nothing before it gives a hint. Some of the loss can never go away.
+</Callout>
+
+## One training step
+
+1. Take a batch of texts and cut them into tokens.
+2. Let the model predict the next token at **every** position at once. The causal mask makes sure that it cannot cheat.
+3. Compute the average loss.
+4. Find all gradients with [backpropagation](#/learn/neural-networks/backpropagation).
+5. Take a step with [Adam](#/learn/training/optimizers).
+
+Repeat this for weeks or months, on thousands of chips.
+
+## Data matters as much as the model
+
+Raw web pages are full of menus, spam and copies. Before training, the text goes through a kitchen.
+
+- **Extract** the actual text from each page.
+- **Filter** out spam, broken text and harmful content.
+- **Remove duplicates**, because a model memorizes what it sees a thousand times ([Lee et al., 2021](https://arxiv.org/abs/2107.06499)).
+- **Mix** the sources, with more weight on good ones such as books, code and science.
+
+Better filtering can improve a model as much as a much larger training budget ([Li et al., 2024](https://arxiv.org/abs/2406.11794)).
+
+<Callout type="real">
+[Llama 3](https://arxiv.org/abs/2407.21783) was pretrained on more than 15 trillion tokens. A person who reads 250 words a minute, day and night, would need about 85,000 years for that.
+</Callout>
+
+<Callout type="note">
+The result is a **base model**. It continues text, and it does not yet answer questions. Knowledge has a cut-off date, because the model never saw anything written after its training data was collected.
+</Callout>
+
+<Callout type="plain">
+Pretraining is one guessing game, played trillions of times. The loss is the surprise at the right answer. Less surprise means more knowledge.
+</Callout>
+
+## Check yourself
+
+<Question>
+The model gave the right token a probability of 0.25. What is the loss, and what is the perplexity?
+
+<Answer>
+$-\log 0.25 \approx 1.39$. Undoing the logarithm gives $1/0.25 = 4$, so it was as unsure as someone with four equal options.
+</Answer>
+</Question>
+
+<Question>
+Why does pretraining need no human labels?
+
+<Answer>
+The right answer is the next token, and it is already in the text. This is self-supervised learning.
+</Answer>
+</Question>
+
+<Question>
+A web page appears 10,000 times in the training data. What could go wrong?
+
+<Answer>
+The model may learn it by heart and repeat it word for word. It also wastes training time that could have gone to new text.
+</Answer>
+</Question>

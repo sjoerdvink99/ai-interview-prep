@@ -1,0 +1,108 @@
+import { ErrorsViz } from '../../viz/design/ErrorsViz'
+
+export const meta = {
+  title: 'Which errors hurt',
+  summary: 'Two systems can have the same accuracy and feel completely different. The kind of mistake matters as much as the number.',
+  goals: [
+    'Tell a miss from a false alarm',
+    'Show that one accuracy can hide opposite errors',
+    'Choose a threshold from the cost of each error',
+    'Name ways to set the right expectations',
+  ],
+  terms: [
+    ['False alarm', 'The system says yes when the answer is no. Also called a false positive.', 'The smoke alarm rings when you make toast'],
+    ['Miss', 'The system says no when the answer is yes. Also called a false negative.', 'The alarm stays silent in a fire'],
+    ['Threshold', 'The score above which the system speaks up.', 'Warn me above 0.5'],
+  ],
+  papers: ['kocielnik-2019'],
+}
+
+Your smoke alarm rings every time you make toast. It is annoying, and you would still not trade it for one that never rings at breakfast and sometimes sleeps through a fire.
+
+## The idea in plain words
+
+A system that looks for something can be wrong in two ways. It can shout when nothing is there, which is a **false alarm**. Or it can stay silent when something is there, which is a **miss**.
+
+You usually cannot avoid both. Most detectors give each case a score, and somebody chooses the score above which the system speaks up. Lower this **threshold** and you get fewer misses and more false alarms. Raise it and you get the opposite. The model stays the same. This is a design choice, and somebody has to make it.
+
+## See it
+
+A system reads your email and points out messages that ask for a meeting.
+
+<ErrorsViz />
+
+<Callout type="try">
+
+1. Set the line to **0.40**. You get 5 missed meetings and 25 false alarms.
+2. Set it to **0.60**. Now you get 25 missed meetings and 5 false alarms. The accuracy is 70% both times.
+3. Raise the cost of a missed meeting to 5 and look at the cheapest line. It moves to 0.32. The system should speak up much more often.
+
+</Callout>
+
+## The same accuracy feels different
+
+[Kocielnik, Amershi and Bennett (2019)](https://doi.org/10.1145/3290605.3300641) tested this with people. They built a detector for meeting requests in two versions. Both were right half of the time. One was tuned to avoid false alarms, and the other to avoid misses.
+
+People rated the version that avoided false alarms as less accurate, and they accepted it less. That surprised the authors, because many product teams do the reverse. A likely reason lies in the task. A false alarm was easy to ignore. To repair a miss, people had to find the message themselves.
+
+This does not mean that misses are always worse. It means that you should ask what it takes to **recover** from each error.
+
+<Callout type="example">
+
+| System | A false alarm means | A miss means | Tune against |
+| --- | --- | --- | --- |
+| Smoke alarm | noise | death | misses |
+| Spam filter | a lost job offer | one more advert | false alarms |
+| Spell checker | a line you ignore | an embarrassing letter | misses, a little |
+
+The best threshold differs, even if the three models are equally good.
+
+</Callout>
+
+## Say what to expect
+
+The same study tried three ways to prepare people for an imperfect system. It showed how accurate the system is, gave examples of how it works, or let people move a slider between more and fewer detections. Each one changed what people expected. Together they raised acceptance only for the version that avoided false alarms, which people had liked less. Acceptance depends on the gap between what people expect and what they get, and you can work on both sides of that gap.
+
+<Callout type="warn">
+
+**Reporting one accuracy number.** It hides which mistakes the system makes. Report misses and false alarms separately, and say who pays for each. For a bank that looks for fraud, the false alarm is a real person whose card stops working.
+
+</Callout>
+
+<Callout type="research">
+
+If you compare two AI systems with people, keep the accuracy equal and also report the type of errors. Otherwise you cannot say if people reacted to your design or to a different kind of mistake.
+
+</Callout>
+
+<Callout type="plain">
+
+Accuracy counts mistakes and says nothing about their kind. Work out what each kind costs and how hard it is to repair. Then choose the threshold, and tell people what to expect.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+You lower the threshold of a detector. What happens to misses and false alarms?
+
+<Answer>
+Misses go down and false alarms go up, because the system speaks up more often.
+</Answer>
+</Question>
+
+<Question>
+Should a spam filter prefer misses or false alarms?
+
+<Answer>
+Misses. An advert in your inbox costs a second. A real message in the spam folder may never be seen.
+</Answer>
+</Question>
+
+<Question>
+Two systems are right in 70% of cases. Why might people prefer one of them?
+
+<Answer>
+They can make different kinds of errors. People prefer the system whose errors are easier to notice and repair.
+</Answer>
+</Question>

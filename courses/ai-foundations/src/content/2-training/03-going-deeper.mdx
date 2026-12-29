@@ -1,0 +1,104 @@
+import { DepthViz } from '../../viz/DepthViz'
+
+export const meta = {
+  title: 'Going deeper',
+  summary: 'For years, networks with many layers would not train. Better activations, careful starting weights, skip connections and normalization fixed that.',
+  goals: [
+    'Explain why the learning signal can vanish or explode in a deep network',
+    'Compute how fast a signal shrinks when every layer multiplies it by the same factor',
+    'Explain why a skip connection lets the signal through',
+    'Name the four fixes that made deep networks trainable',
+  ],
+  notation: [
+    ['\\mathbf{h}', 'h', 'The activations that enter a layer'],
+    ['F(\\mathbf{h})', 'F of h', 'What the layer computes from them'],
+    ['\\mathbf{h} + F(\\mathbf{h})', 'h plus F of h', 'A skip connection: the input is added to the output'],
+    ['c^{L}', 'c to the power L', 'What is left after L layers that each multiply by c'],
+  ],
+}
+
+More layers should make a network more powerful. In practice, networks with more than a handful of layers used to learn nothing. This lesson explains why, and the four fixes that solved it. Every modern model uses all four.
+
+## The idea in plain words
+
+Remember the game of telephone. A message is whispered from person to person. After twenty people nothing is left of it.
+
+[Backpropagation](#/learn/neural-networks/backpropagation) has the same problem. The learning signal starts at the output and passes back through every layer. Each layer multiplies it by something. If that something is usually below 1, the signal fades. If it is usually above 1, the signal explodes. [Bengio et al. (1994)](https://doi.org/10.1109/72.279181) analyzed this problem in recurrent networks.
+
+<Callout type="example">
+A sigmoid has a slope of at most $0.25$. Suppose every layer multiplies the signal by $0.25$.
+
+1. After 5 layers, $0.25^5 \approx 0.001$ is left.
+2. After 10 layers, $0.25^{10} \approx 0.000001$ is left.
+
+Now suppose every layer multiplies by $1.5$. After 50 layers the signal is $1.5^{50} \approx 640$ million times larger, and training blows up.
+</Callout>
+
+## See it
+
+<DepthViz />
+
+<Callout type="try">
+1. With *sigmoid* and 12 layers, the first layer receives almost nothing. It cannot learn.
+2. Switch to *relu*. Most of the signal survives, because the slope of ReLU is exactly 1 for every active neuron.
+3. Go back to *sigmoid* and turn on **skip connections**. Even at 30 layers the signal arrives in full.
+</Callout>
+
+## The four fixes
+
+**1. Activations that do not flatten.** ReLU ([Glorot et al., 2011](https://proceedings.mlr.press/v15/glorot11a.html)) and its smooth relatives have slope 1, or close to it, for positive inputs. The signal is not squeezed at every layer.
+
+**2. Careful starting weights.** Weights start random, but their size matters. Too small and the signal fades. Too large and it explodes. The standard recipe picks the size so that, on average, a signal leaves a layer as strong as it entered ([Glorot and Bengio, 2010](https://proceedings.mlr.press/v9/glorot10a.html), and [He et al., 2015](https://arxiv.org/abs/1502.01852) for ReLU). The more inputs a neuron has, the smaller its starting weights.
+
+**3. Skip connections.** Add the input of a layer to its output.
+
+<Breakdown
+  tex="\mathbf{h}_{\text{new}} = \mathbf{h} + F(\mathbf{h})"
+  parts={[
+    ['\\mathbf{h}', 'what came in, passed along unchanged'],
+    ['F(\\mathbf{h})', 'what the layer computes: only the change'],
+    ['\\mathbf{h}_{\\text{new}}', 'the sum, handed to the next layer'],
+  ]}
+/>
+
+On the way back, the signal splits at the plus sign. One copy goes through the layer. The other copy goes straight past it, untouched. However many layers there are, a direct road to the first one stays open.
+
+**4. Normalization.** Rescale the numbers inside the network so that they keep a steady size. Networks for images often use **batch normalization** ([Ioffe and Szegedy, 2015](https://arxiv.org/abs/1502.03167)), which uses the average over a batch of examples. Transformers use [layer normalization](#/learn/transformers/layernorm), which works on one example at a time.
+
+<Callout type="real">
+Skip connections were the breakthrough. **ResNet** ([He et al., 2015](https://arxiv.org/abs/1512.03385)) used them to train an image network with 152 layers, and won the ImageNet contest that year. Every transformer uses them too, under the name [residual stream](#/learn/transformers/residual-stream).
+</Callout>
+
+<Callout type="plain">
+A deep network is a long chain. The signal must survive every link. Skip connections add a road that goes past the links.
+</Callout>
+
+## Why depth is worth it
+
+Depth lets a network build ideas out of simpler ideas. In an image network the first layers find edges, the next ones combine edges into corners and textures, and later ones combine those into eyes and wheels ([Zeiler and Fergus, 2013](https://arxiv.org/abs/1311.2901)). Each layer reuses what the one before it found. A single wide layer would have to find a wheel directly from pixels.
+
+## Check yourself
+
+<Question>
+Every layer multiplies the learning signal by $0.5$. How much is left after 10 layers?
+
+<Answer>
+$0.5^{10} \approx 0.001$, so about one thousandth. The first layer learns a thousand times slower than the last one.
+</Answer>
+</Question>
+
+<Question>
+A layer with a skip connection computes $F(\mathbf{h}) = \mathbf{0}$. What does it output?
+
+<Answer>
+Its input, unchanged. This is why adding layers with skips rarely hurts. A layer that has nothing to add can simply do nothing.
+</Answer>
+</Question>
+
+<Question>
+Why does switching from sigmoid to ReLU help deep networks?
+
+<Answer>
+The slope of a sigmoid is at most 0.25, so it shrinks the signal at every layer. ReLU has slope 1 for every active neuron, so the signal passes at full strength.
+</Answer>
+</Question>

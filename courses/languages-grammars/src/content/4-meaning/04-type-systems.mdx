@@ -1,0 +1,186 @@
+import { SemanticsViz } from '../../viz/SemanticsViz'
+
+export const meta = {
+  title: 'Type systems',
+  summary: 'A static check, in the same rule notation, that rejects programs before they run. And a theorem saying what that buys you.',
+  plain: 'A type system is a quick check that runs before the program does. It sorts every piece of the program into broad kinds, here "number" and "true or false", and checks that the kinds fit together. It is like checking units in a physics formula: you can tell that metres plus seconds is nonsense without measuring anything. If everything fits, a theorem guarantees the program will not break on a mix-up of kinds; the price is that the check is cautious and sometimes rejects a program that would have worked.',
+  terms: [
+    ['type', 'A broad classification of values, such as Int for whole numbers or Bool for true and false.'],
+    ['type system', 'A set of rules that assigns a type to every part of a program, or reports where that is impossible.'],
+    ['static check', 'A check made by reading the program, before it runs; a dynamic check happens while it runs.'],
+    ['typing context', 'A table recording the type of each variable in scope, written Γ (Gamma); the type-level version of an environment.'],
+    ['typing judgement', 'The statement that, given a typing context, an expression has a particular type.'],
+    ['well-typed', 'Describes a program for which a typing derivation exists, so the type checker accepts it.'],
+    ['type soundness', 'The guarantee that well-typed programs never get stuck when they run and produce values of the predicted type.'],
+    ['progress and preservation', 'The two halves of a soundness proof: a well-typed program can always take another step or is finished, and taking a step never changes its type.'],
+    ['sound but incomplete', 'Never accepts a bad program, but sometimes rejects a good one.'],
+  ],
+  goals: [
+    'Read a typing judgement Γ ⊢ e : τ',
+    'Apply typing rules such as T-If and T-Let',
+    'Locate the exact rule where an ill-typed program fails',
+    'State type soundness informally: well-typed programs don’t get stuck',
+  ],
+  notation: [
+    ['\\Gamma \\vdash e : \\tau', 'in context Gamma, e has type tau', 'Typing judgement'],
+    ['\\Gamma', 'Gamma', 'Typing context: maps variables to types'],
+    ['\\tau ::= \\textsf{Int} \\mid \\textsf{Bool}', 'tau is Int or Bool', 'The types of our language'],
+    ['\\Gamma, x : \\tau', 'Gamma extended with x of type tau', 'Context extension'],
+    ['\\vdash e : \\tau \\implies e \\Downarrow v \\land v : \\tau', 'soundness', 'Typed programs evaluate to values of their type'],
+  ],
+}
+
+The rules of the last lesson only told us what happens when things go right. `1 + true` simply had no derivation, and we found that out by *running* it. For a three-character program that is fine. For a program that runs for an hour before reaching the bad line, it is not.
+
+A **type system** finds such errors *without running the program*. Instead of computing each value, it computes a rough summary of it, its **type**. Our language has two types: $\textsf{Int}$ for numbers and $\textsf{Bool}$ for `true` and `false`. A check that works from the program text alone, like this one, is called **static**. One that happens while the program runs is **dynamic**.
+
+## The typing judgement
+
+The notation deliberately mirrors evaluation. Replace the environment of *values* with a **context of types**, and the value with a type:
+
+$$
+\Gamma \vdash e : \tau \qquad \text{“in context } \Gamma\text{, expression } e \text{ has type } \tau\text{”}
+$$
+
+- $\Gamma$ ("Gamma") is the **typing context**: a table saying what type each variable in scope has, such as $x : \textsf{Int}$. It plays the role $\sigma$ played in evaluation.
+- $\tau$ ("tau") is a metavariable standing for either type, $\textsf{Int}$ or $\textsf{Bool}$.
+- The colon is read "has type".
+
+For example, $x : \textsf{Int} \vdash x < 4 : \textsf{Bool}$ says: "if $x$ is a number, then `x < 4` is a boolean." Notice that we never needed to know *which* number.
+
+## Typing rules
+
+The rules are read exactly as before: if everything above the line holds, the thing below holds.
+
+**Constants and variables.** A number has type Int, with no conditions (`true` and `false` similarly have type Bool, by a rule T-Bool). A variable has whatever type the context records for it.
+
+$$
+\frac{}{\Gamma \vdash n : \textsf{Int}}\ \textsf{T-Int}
+\qquad
+\frac{\Gamma(x) = \tau}{\Gamma \vdash x : \tau}\ \textsf{T-Var}
+$$
+
+**Operators.** If both sides are Ints, a sum is an Int. Comparison is the interesting one: it takes two Ints but produces a Bool.
+
+$$
+\frac{\Gamma \vdash e_1 : \textsf{Int} \quad \Gamma \vdash e_2 : \textsf{Int}}{\Gamma \vdash e_1 + e_2 : \textsf{Int}}\ \textsf{T-Add}
+\qquad
+\frac{\Gamma \vdash e_1 : \textsf{Int} \quad \Gamma \vdash e_2 : \textsf{Int}}{\Gamma \vdash e_1 < e_2 : \textsf{Bool}}\ \textsf{T-Lt}
+$$
+
+Subtraction and multiplication have rules just like T-Add.
+
+**Conditionals.** If the condition is a Bool, and both branches have the same type $\tau$, then the whole `if` has type $\tau$.
+
+$$
+\frac{\Gamma \vdash e_1 : \textsf{Bool} \quad \Gamma \vdash e_2 : \tau \quad \Gamma \vdash e_3 : \tau}{\Gamma \vdash \textsf{if}\ e_1\ \textsf{then}\ e_2\ \textsf{else}\ e_3 : \tau}\ \textsf{T-If}
+$$
+
+**Let.** Find the type $\tau_1$ of the bound expression. Then check the body in a context where $x$ has type $\tau_1$. The body's type is the type of the whole `let`.
+
+$$
+\frac{\Gamma \vdash e_1 : \tau_1 \quad \Gamma, x : \tau_1 \vdash e_2 : \tau_2}{\Gamma \vdash \textsf{let}\ x = e_1\ \textsf{in}\ e_2 : \tau_2}\ \textsf{T-Let}
+$$
+
+Here $\Gamma, x : \tau_1$ means "$\Gamma$ with one more entry, saying $x$ has type $\tau_1$", the type-level version of $\sigma[x \mapsto v]$.
+
+Two differences from evaluation matter:
+
+- **T-If checks both branches**, even though only one will run. Evaluation's E-IfTrue never looked at $e_3$, but the type checker cannot know in advance which way the condition will go, so it must be safe either way. We say the rule is *conservative*.
+- Both branches must have the **same** type. The rule enforces this simply by writing the same metavariable $\tau$ in both premises.
+
+## A typing derivation worked by hand
+
+Let's type `let x = 3 in x < 4` in the empty context.
+
+1. It is a `let`, so we use T-Let. First premise: $\varnothing \vdash 3 : \tau_1$. T-Int gives $\tau_1 = \textsf{Int}$.
+2. Second premise: the body in the extended context, $x : \textsf{Int} \vdash x < 4 : \ ?$. That is a comparison, so we use T-Lt, which needs both sides to be Int.
+3. Left side: T-Var looks up $x$ in the context and finds Int. Right side: T-Int. Both premises of T-Lt hold, so the body has type Bool.
+4. T-Let passes Bool down: the whole program has type Bool.
+
+$$
+\dfrac{
+  \dfrac{}{\varnothing \vdash 3 : \textsf{Int}}\ \textsf{T-Int}
+  \qquad
+  \dfrac{
+    \dfrac{}{x : \textsf{Int} \vdash x : \textsf{Int}}\ \textsf{T-Var}
+    \quad
+    \dfrac{}{x : \textsf{Int} \vdash 4 : \textsf{Int}}\ \textsf{T-Int}
+  }{x : \textsf{Int} \vdash x < 4 : \textsf{Bool}}\ \textsf{T-Lt}
+}{\varnothing \vdash \textsf{let}\ x = 3\ \textsf{in}\ x < 4 : \textsf{Bool}}\ \textsf{T-Let}
+$$
+
+The shape is the same as the evaluation tree of the last lesson. The difference is that no value was ever computed: we never needed to know that the answer is `true`.
+
+<SemanticsViz mode="type" />
+
+Now try the error presets in the figure:
+
+- `if 1 then 2 else 3` fails at T-If, because the condition has type Int, not Bool.
+- `if true then 1 else false` fails at T-If, because the branches disagree. Note that this program would **run fine**, returning 1, yet it is rejected anyway.
+- `1 + true` fails at T-Add: the right side is Bool.
+
+That second case is the deal every type system makes. It gives up some programs that would have worked in exchange for guarantees about all the programs it accepts.
+
+## Soundness: what the check buys you
+
+The payoff is a theorem connecting the typing rules to the evaluation rules. In words: **if the checker says a program has type $\tau$, then running it produces a value, and that value has type $\tau$.** In notation:
+
+$$
+\varnothing \vdash e : \tau \quad\implies\quad \varnothing \vdash e \Downarrow v \ \text{ for some } v \text{ of type } \tau
+$$
+
+Read aloud: "if $e$ has type $\tau$ in the empty context, then $e$ evaluates to some value $v$, and $v$ has type $\tau$." In particular, a well-typed program can never get stuck on something like `1 + true`. This is **type soundness**. In [Robin Milner's phrase (1978)](https://doi.org/10.1016/0022-0000%2878%2990014-4), "well-typed programs cannot go wrong".
+
+(For our language, evaluation always finishes. In a language with loops, the theorem says instead that a well-typed program either produces a value of type $\tau$ or runs forever, but never gets stuck.)
+
+In practice, soundness is proved with the step-by-step semantics of the last lesson, as two lemmas. The approach comes from [Wright and Felleisen (1994)](https://doi.org/10.1006/inco.1994.1093):
+
+- **Progress**: a well-typed program is either already a value or can take another step. It is never stuck.
+- **Preservation**: taking a step keeps the type the same. A step from an Int program leads to another Int program.
+
+Together they give soundness: you can take step after step, the type never changes, and you are never stuck.
+
+<Callout type="formal">
+Static checks are approximations, and in a Turing-complete language they have to be. By [Rice's theorem](https://doi.org/10.1090/S0002-9947-1953-0053041-6) (lesson 2.7), no algorithm can decide any non-trivial question about what *every* program in such a language does when it runs. A type system makes the question decidable by being conservative: it is **sound** (it never accepts a program that would get stuck) but **incomplete** (it sometimes rejects one that would not, such as `if true then 1 else false`).
+</Callout>
+
+<Callout type="lens">
+Types are **lightweight, checkable contracts**, and that makes them a strong tool for human–AI collaboration. Structured outputs with [JSON Schema](https://json-schema.org/specification), typed tool calls for agents and [typed holes](https://doi.org/10.1145/3290327) in program synthesis all ask an AI to produce something that *type-checks*. Type rules can even steer a model while it writes code ([Mündler et al., 2025](https://arxiv.org/abs/2504.09246)). The person reads the types (small, stable and meaningful) instead of verifying every output in full. When a check fails, the typing derivation points to exactly where and why, as this figure does.
+</Callout>
+
+## Check yourself
+
+<Question>
+What type does `1 < 2` have, and which rules prove it?
+
+<Answer>
+Bool. T-Lt, with two premises that are both T-Int: $\varnothing \vdash 1 : \textsf{Int}$ and $\varnothing \vdash 2 : \textsf{Int}$.
+</Answer>
+</Question>
+
+<Question>
+Write the rule for `&&`.
+
+<Answer>
+$$\frac{\Gamma \vdash e_1 : \textsf{Bool} \quad \Gamma \vdash e_2 : \textsf{Bool}}{\Gamma \vdash e_1\ \&\&\ e_2 : \textsf{Bool}}\ \textsf{T-And}$$
+</Answer>
+</Question>
+
+<Question>
+Is `let x = true in 1` well typed? Does the type checker care that `x` is never used?
+
+<Answer>
+Yes, it has type Int. T-Let types the binding (Bool) and the body (Int), and an unused variable is not a type error. A linter might still warn about it.
+</Answer>
+</Question>
+
+<Question>
+In our language, `==` compares two Ints or two Bools, but not one of each. Write typing rules for it. Can you do it with a single rule?
+
+<Answer>
+Two rules would work, one with Int premises and one with Bool premises, both concluding Bool. A single rule can use a metavariable to say "the same type on both sides":
+$$\frac{\Gamma \vdash e_1 : \tau \quad \Gamma \vdash e_2 : \tau}{\Gamma \vdash e_1 == e_2 : \textsf{Bool}}\ \textsf{T-Eq}$$
+Using $\tau$ twice is what forces the two sides to agree, the same trick T-If uses for its branches.
+</Answer>
+</Question>

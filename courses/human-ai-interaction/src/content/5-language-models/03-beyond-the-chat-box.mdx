@@ -1,0 +1,118 @@
+import { ShapesViz } from '../../viz/language-models/ShapesViz'
+
+export const meta = {
+  title: 'Beyond the chat box',
+  summary: 'Chat is one way to use a language model. For many tasks, pointing, steps or a canvas work better.',
+  goals: [
+    'Say what chat is good and bad at',
+    'Describe four other ways to work with a language model',
+    'Match a task to an interface',
+    'Explain why chaining helps people stay in control',
+  ],
+  terms: [
+    ['Chat interface', 'You type, the model answers, one message below the other.', 'Most AI assistants'],
+    ['Chain', 'A task cut into steps, where each step uses the result of the one before.', 'Find points, then write'],
+    ['Canvas', 'A flat surface on which you place and connect things.', 'A wall with sticky notes'],
+  ],
+  papers: ['masson-2024', 'wu-2022', 'suh-2023', 'cao-2025'],
+}
+
+Imagine a photo editor that is one text box. "Make the sky a bit more blue. No, less. Not the lake, only the sky." You would throw it away in five minutes. For writing, coding and planning, we accept this every day.
+
+## The idea in plain words
+
+Talking is great when you do not know the way yet. You ask, you get an answer, you ask further. Talking is bad when you know exactly what you want to change. Then you want to **point**.
+
+Chat became the standard because it was the first form that worked for everyone. It is not the best form for every task.
+
+## See it
+
+<ShapesViz />
+
+<Callout type="try">
+
+1. In **Chat** you type 18 words, mostly to describe where the paragraph is. Then you get the whole text back and must check that nothing else changed.
+2. In **Point** you click the paragraph and type one word. Only that part changes.
+3. Look at **Steps** and **Versions**. The first shows how the result came about. The second gives you a choice.
+
+</Callout>
+
+## Four other shapes
+
+**Point at things.** [Masson et al. (2024)](https://arxiv.org/abs/2310.03691) built **DirectGPT**. You select a piece of text, code or a drawing, and act on it. Common requests become buttons, and you can undo. Compared with ChatGPT, people were 50% faster and used 50% fewer prompts, which were also 72% shorter. These are the ideas of [direct manipulation](#/learn/foundations/the-two-gulfs) from the 1980s, used on a model of today.
+
+**Cut it into steps.** [Wu, Terry and Cai (2022)](https://arxiv.org/abs/2110.01691) introduced **AI Chains**. A task is split into small steps, and each step is a separate prompt. You see every result on the way, and you can change it before the next step runs. The 20 people in the study made better results and felt more in control.
+
+**Spread it out.** [Suh et al. (2023)](https://arxiv.org/abs/2305.11483) built **Sensecape** for exploring a topic. Answers become cards on a canvas, and you can zoom from an overview to details. People explored about 68 concepts, against 23 with a normal chat and canvas.
+
+**Let the AI build the interface.** [Cao, Jiang and Xia (2025)](https://arxiv.org/abs/2503.04084) go one step further. You say that you want to plan a dinner. The system first writes a small **data model** with dishes, guests and ingredients, and it builds the interface from that. If your needs change, the model of the task changes, and the interface follows.
+
+## Which one when?
+
+| You want to | A good shape |
+| --- | --- |
+| find out what is possible | Chat |
+| change one part of something | Point |
+| do a long task that must be right | Steps |
+| compare and choose | Versions next to each other |
+| get an overview of a topic | Canvas |
+| repeat a task with structure | A generated interface |
+
+Real tools mix them. Many coding tools now have a chat next to the code, and a button inside it.
+
+<Callout type="example">
+
+A student prepares an essay.
+
+1. **Canvas** to explore the topic and group ideas.
+2. **Versions** to compare three outlines.
+3. **Point** to improve single sentences.
+4. **Chat** for the question "what would a critic say?"
+
+One chat window could do all four, and the student would scroll up and down all evening.
+
+</Callout>
+
+<Callout type="warn">
+
+**Hiding the work in the scroll.** In a chat, an old good version is somewhere above, between ten others. If people make something over time, give the thing a place of its own and keep the chat beside it.
+
+</Callout>
+
+<Callout type="research">
+
+A new interface needs a fair comparison. Give the baseline the same model and the same functions as far as you can. Otherwise you do not know if the interface won or the extra features did.
+
+</Callout>
+
+<Callout type="plain">
+
+Chat is good for asking and exploring. For changing, comparing, or long work, let people point, see steps, or spread things out. Give the result a place of its own.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+Why does chat cost many words when you edit?
+
+<Answer>
+You must describe in words which part you mean. When you point at it, the place is already clear.
+</Answer>
+</Question>
+
+<Question>
+How do steps help when a result is wrong?
+
+<Answer>
+You can see which step went wrong and repair only that one. The later steps then run on the corrected result.
+</Answer>
+</Question>
+
+<Question>
+A user wants to compare five product names. Which shape fits?
+
+<Answer>
+Versions next to each other. In a chat they would be spread over several messages.
+</Answer>
+</Question>

@@ -1,0 +1,124 @@
+import { ChainViz } from '../../viz/ChainViz'
+
+export const meta = {
+  title: 'The chain rule',
+  summary: 'How rates of change multiply through a chain of functions. The single rule that makes deep learning trainable.',
+  goals: [
+    'State the chain rule and explain why rates multiply',
+    'Differentiate a composition such as (3x + 1)² or σ(wx + b)',
+    'Compute the forward values of a small computation graph',
+    'Explain why gradients vanish when a sigmoid saturates',
+  ],
+  notation: [
+    ['f \\circ g', 'f composed with g, or f after g', 'Apply g first, then f: (f ∘ g)(x) = f(g(x))'],
+    ['\\frac{dy}{dx} = \\frac{dy}{du}\\frac{du}{dx}', 'dy by dx equals dy by du times du by dx', 'The chain rule'],
+    ["(f \\circ g)'(x) = f'(g(x))\\,g'(x)", 'the derivative of f of g', 'The chain rule in prime notation'],
+    ['\\sigma(z)', 'sigma of z', 'The sigmoid function 1 / (1 + e^{−z}), which squashes any number into (0, 1)'],
+    ["\\sigma'(z) = \\sigma(z)(1 - \\sigma(z))", 'sigma prime of z', 'The derivative of the sigmoid'],
+    ['\\frac{\\partial L}{\\partial w}', 'partial L by partial w', 'How much the loss L changes per small change in the weight w'],
+  ],
+}
+
+A neural network is a long chain of simple functions, each feeding the next. To train it, we need to know how the final loss responds to a number deep inside that chain. The **chain rule** tells us how.
+
+## The idea: gears
+
+Picture three gears. Turning gear $x$ turns gear $u$ three times as fast. Turning gear $u$ turns gear $y$ twice as fast. How fast does $y$ turn per turn of $x$? $3 \times 2 = 6$ times.
+
+That is the whole chain rule: **rates multiply along a chain.**
+
+<Breakdown
+  tex="\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx}"
+  parts={[
+    ['u', 'an in-between quantity: x affects u, and u affects y'],
+    ['\\frac{du}{dx}', 'how fast u changes when x changes (the first gear ratio)'],
+    ['\\frac{dy}{du}', 'how fast y changes when u changes (the second gear ratio)'],
+    ['\\frac{dy}{dx}', 'how fast y changes when x changes: the product of the two'],
+  ]}
+/>
+
+## A worked example
+
+Differentiate $y = (3x + 1)^2$.
+
+1. Spot the inner function and name it: $u = 3x + 1$. Now $y = u^2$.
+2. Inner rate: $\frac{du}{dx} = 3$.
+3. Outer rate: $\frac{dy}{du} = 2u$.
+4. Multiply: $\frac{dy}{dx} = 2u \cdot 3 = 6u = 6(3x + 1)$.
+
+Check with numbers at $x = 1$: the formula gives $6 \cdot 4 = 24$. Directly, $y(1) = 16$ and $y(1.001) = 4.003^2 = 16.024009$, a rise of about $0.024$ for a run of $0.001$: a slope of about $24$. ✓
+
+<Callout type="plain">
+To differentiate a function inside a function: differentiate the outside (leaving the inside alone), differentiate the inside, and multiply.
+</Callout>
+
+## A tiny neural network
+
+Here is the smallest possible "network". An input $x$ is multiplied by a weight $w$, a bias $b$ is added, the result goes through a sigmoid $\sigma$, and the output $a$ is compared to a target $t$ with a squared error. Each box shows the value computed in the **forward pass**, from left to right.
+
+<ChainViz />
+
+<Callout type="try">
+1. Move the $w$ slider. The boxes $z$, $a$ and $L$ update, because they all depend on $w$. The input boxes do not.
+2. Move the target $t$ close to the output $a$ (about $0.67$ at the start). The loss $L$ drops to nearly $0$.
+3. Turn on **Show backward pass**. Orange labels appear on the edges: each one is the rate of change across that one step.
+</Callout>
+
+The loss depends on $w$ through a chain of three steps: $w \to z \to a \to L$. So the chain rule multiplies three rates:
+
+<Breakdown
+  tex="\frac{\partial L}{\partial w} = \frac{\partial L}{\partial a} \cdot \frac{\partial a}{\partial z} \cdot \frac{\partial z}{\partial w} = 2(a - t) \cdot \sigma(z)(1 - \sigma(z)) \cdot x"
+  parts={[
+    ['\\frac{\\partial L}{\\partial a} = 2(a - t)', 'how the loss responds to the output, from L = (a − t)²'],
+    ["\\frac{\\partial a}{\\partial z} = \\sigma(z)(1-\\sigma(z))", 'how the sigmoid output responds to its input'],
+    ['\\frac{\\partial z}{\\partial w} = x', 'how z = wx + b responds to w: the input x itself'],
+  ]}
+/>
+
+The curly $\partial$ instead of $d$ means there are other inputs ($x$, $b$, $t$) held fixed while we vary $w$. See [gradients](#/learn/calculus/gradients).
+
+**With the starting values** $x = 1.5$, $w = 0.8$, $b = -0.5$, $t = 1$:
+
+1. Forward: $z = 0.8 \cdot 1.5 - 0.5 = 0.7$, then $a = \sigma(0.7) \approx 0.668$, then $L = (0.668 - 1)^2 \approx 0.110$.
+2. Backward, one factor at a time: $2(a - t) \approx -0.664$, $\ a(1 - a) \approx 0.222$, $\ x = 1.5$.
+3. Multiply: $\frac{\partial L}{\partial w} \approx -0.664 \cdot 0.222 \cdot 1.5 \approx -0.221$.
+
+The negative sign says: increase $w$ and the loss goes down. Compare with the $\partial L / \partial w$ readout in the figure.
+
+<Callout>
+Every gradient in deep learning is a product of **local** derivatives: small, easy derivatives of one operation each, multiplied along the path from the loss back to the parameter. Computing them right-to-left is called **backpropagation** ([Rumelhart et al., 1986](https://doi.org/10.1038/323533a0)); see [backpropagation](/courses/ai-foundations/#/learn/neural-networks/backpropagation).
+</Callout>
+
+<Callout type="warn">
+When a variable reaches the output along **several paths**, compute the product along each path and **add** the results. Forgetting a path is a common mistake when deriving gradients by hand.
+</Callout>
+
+<Callout type="steer">
+A steering vector added at layer 10 affects the output through layers 11, 12, and so on. In a transformer it also travels straight to the output along the residual stream. The chain rule describes how the effect gets amplified, damped or rotated along the way. It also explains why the same vector can have very different effects at different depths.
+</Callout>
+
+## Check yourself
+
+<Question>
+Differentiate $y = e^{2x}$.
+
+<Answer>
+Name the inside: $u = 2x$, so $y = e^u$. Outer rate: $\frac{dy}{du} = e^u$. Inner rate: $\frac{du}{dx} = 2$. Multiply: $\frac{dy}{dx} = 2e^{2x}$.
+</Answer>
+</Question>
+
+<Question>
+In the figure, set $x = 0$. What is $\partial L / \partial w$, and why?
+
+<Answer>
+It is $0$. The last factor is $\frac{\partial z}{\partial w} = x = 0$, and anything times zero is zero. When the input is zero, changing the weight changes nothing, so its gradient vanishes.
+</Answer>
+</Question>
+
+<Question>
+Set $w = 2$, $x = 2$ and $b = 2$, so $z = 6$. What happens to the gradients, and why?
+
+<Answer>
+They become tiny. $a = \sigma(6) \approx 0.998$, so the middle factor $a(1 - a) \approx 0.002$. The sigmoid is almost flat that far out, and that near-zero factor multiplies everything upstream. This is the **vanishing gradient** problem ([Hochreiter, 1998](https://doi.org/10.1142/S0218488598000094)).
+</Answer>
+</Question>

@@ -1,0 +1,167 @@
+import { FittingViz } from '../../viz/models/FittingViz'
+
+export const meta = {
+  title: 'Fitting the models',
+  summary: 'You see only right and wrong answers. Fitting finds the abilities and difficulties that explain those answers best.',
+  goals: [
+    'Explain likelihood in plain words and compute a small one',
+    'Say why the zero point of the ability scale is a free choice',
+    'Compare the joint and the marginal way of fitting',
+    'Explain what a prior does for a model that gets everything right',
+  ],
+  terms: [
+    [
+      'Likelihood',
+      'The chance of seeing exactly your data if certain abilities and difficulties were true.',
+      '0.32 for ability 1 and 0.27 for ability 0',
+    ],
+    ['Maximum likelihood', 'Choosing the values that make your data most likely.', 'Pick ability 1 over ability 0'],
+    ['Identifiable', 'The data can point to one single answer.', 'Ability is not identifiable until you fix the zero point'],
+    ['Prior', 'What you assume about a value before you see the data.', 'Most abilities lie between −2 and 2'],
+    [
+      'EM',
+      'A method that alternates between estimating abilities and updating difficulties.',
+      'Guess, update, repeat until nothing changes',
+    ],
+  ],
+}
+
+Nobody can look inside a model and read its ability. You only have a table of ones and zeros. So how do you get from there to a number like 1.3?
+
+## The idea in plain words
+
+A detective finds wet shoes by the door. Rain explains them well. A burst pipe explains them a bit. A sunny walk explains them badly. The detective picks the story that makes the evidence least surprising.
+
+Fitting works the same way. Try an ability. Ask how likely the real answers would be if it were true. Try another. Keep the ability that makes the real answers most likely. That is **maximum likelihood** ([Fisher, 1922](https://doi.org/10.1098/rsta.1922.0009)).
+
+## A likelihood by hand
+
+<Callout type="example">
+
+These numbers are invented. A model answers three questions with difficulties −1, 0 and 1. It gets the first two right and the third wrong. For each ability, multiply the chance of what happened on each question.
+
+| Ability | First right | Second right | Third wrong | Likelihood |
+| ------- | ----------- | ------------ | ----------- | ---------- |
+| −1      | 0.500       | 0.269        | 0.881       | 0.118      |
+| 0       | 0.731       | 0.500        | 0.731       | 0.267      |
+| 1       | 0.881       | 0.731        | 0.500       | **0.322**  |
+
+Of these three, ability 1 explains the answers best.
+
+</Callout>
+
+With thousands of questions the product becomes too small for a computer to store. So we add logarithms instead. The best ability stays the same.
+
+<Breakdown
+  tex="\ell = \sum_{i,j} \Big[ Y_{ij}(\theta_i - \beta_j) - \log\big(1 + e^{\theta_i - \beta_j}\big) \Big]"
+  parts={[
+    ['\\ell', 'the log-likelihood of the whole table, where higher means a better explanation'],
+    ['\\sum_{i,j}', 'add up over every model and every question'],
+    ['Y_{ij}', '1 for a right answer and 0 for a wrong one'],
+    ['\\theta_i - \\beta_j', 'ability minus difficulty, which counts only when the answer is right'],
+    ['\\log(1 + e^{\\theta_i - \\beta_j})', 'a cost that grows when the model claims that right answers are easy'],
+  ]}
+/>
+
+## See it
+
+<FittingViz />
+
+<Callout type="try">
+
+1. The model has 4 of 5 right. At a guess of 0 you expect only 2.5 right answers. Raise your guess until the expected number is 4.0. You are at about 1.9, the top of the curve.
+2. Set the right answers to 5. The curve keeps rising to the right. There is no best ability.
+3. Turn on **Add a prior**. The curve now has a top at 1.38.
+4. Set the right answers back to 4. The prior also pulls this estimate toward zero, from 1.93 to 0.82. Five answers are little evidence, so the prior weighs heavily.
+
+</Callout>
+
+Step 1 shows the rule behind the fit. **At the best ability, the expected number of right answers equals the observed number.** If you observed more than expected, raise the ability. For a question it works the other way around. If more models solved it than expected, lower its difficulty. This is [gradient descent](/courses/ai-foundations/#/learn/training/gradient-descent) with a very readable gradient.
+
+## The zero point is your choice
+
+Add 10 to every ability and 10 to every difficulty. All the differences stay the same, so every chance stays the same. The data cannot tell the two versions apart. We say the scale is not **identifiable**.
+
+The fix is a convention. A common one makes the difficulties add up to zero. Then an ability of 0 means a 50% chance on a question of average difficulty. Compare abilities from two separate fits only after you have put them on the same scale.
+
+## Two ways to fit
+
+**Joint.** Estimate all abilities and all difficulties at the same time. It is simple and fast. It has a flaw. On a short test each ability is a rough guess, and the difficulties are fitted to those guesses. Adding models only adds more rough guesses, so the difficulties stay wrong. [Neyman and Scott (1948)](https://doi.org/10.2307/1914288) described this problem in general. According to the textbook it works well in practice with more than 100 questions.
+
+**Marginal.** Do not estimate each ability while you learn the difficulties. Assume that abilities follow a bell curve and average over it. The difficulties then approach the right values as you add models. This also works for the 2PL and 3PL models.
+
+There is a third way for the Rasch model only. The **conditional** method ([Andersen, 1970](https://doi.org/10.1111/j.2517-6161.1970.tb00842.x)) uses the fact that the number of right answers is sufficient, so the abilities drop out of the formula.
+
+### EM in words
+
+The marginal method is often computed with **EM** ([Dempster and colleagues, 1977](https://doi.org/10.1111/j.2517-6161.1977.tb01600.x)), which repeats two steps. [Bock and Aitkin (1981)](https://doi.org/10.1007/BF02293801) brought it to test questions.
+
+1. **Expect.** Use the current difficulties. For each model, work out which abilities are plausible, and how plausible each one is.
+2. **Maximize.** Use those plausible abilities. Change the difficulties until the expected number of right answers on each question matches the observed number.
+
+Each round makes the fit better or leaves it equal. It never gets worse. Stop when the numbers no longer change.
+
+## Priors
+
+A model that gets everything right has no best ability. Any higher value explains the data even better. A **prior** solves this. It says that extreme values are unlikely before you see any data.
+
+<Breakdown
+  tex="\theta_i \sim \mathcal{N}(0, 1) \qquad \beta_j \sim \mathcal{N}(0, \sigma_\beta^2)"
+  parts={[
+    ['\\sim', 'is assumed to come from'],
+    ['\\mathcal{N}(0, 1)', 'a bell curve around 0, where most values lie between −2 and 2'],
+    ['\\sigma_\\beta', 'how widely difficulties are spread, where the textbook suggests 1 to 2'],
+  ]}
+/>
+
+The best value under both the data and the prior is called the **MAP** estimate ([Mislevy, 1986](https://doi.org/10.1007/BF02293979)). If you know machine learning, this is L2 regularization with strength $1/\sigma^2$. The lesson on [Bayes](/courses/interpretability/#/learn/probability/bayes) explains how data and prior combine.
+
+[Read chapter 4 of the textbook](https://aimsbook.org/src/chap4.html)
+
+<Callout type="warn">
+
+**Reporting a prior as a finding.** With few questions, the prior decides much of the estimate. In the figure it moved the ability from 1.93 to 0.82. Try two different priors. If your conclusion changes, you need more data.
+
+</Callout>
+
+<Callout type="research">
+
+**Simulate before you fit.** Invent abilities and difficulties, generate a table of the same size as yours, and fit it. If you do not get your invented numbers back, the real fit cannot be trusted either. This takes a few lines of code and catches most bugs.
+
+Report the method, the prior, and how you fixed the zero point.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+What does the likelihood of an ability tell you?
+
+<Answer>
+It is the chance of seeing exactly the answers you observed if that ability were true. It is not the chance that the ability is true.
+</Answer>
+</Question>
+
+<Question>
+A model answers all 50 questions correctly. Why is there no maximum likelihood estimate of its ability?
+
+<Answer>
+Every higher ability makes the perfect result more likely, so the curve never reaches a top. You need a prior, or harder questions.
+</Answer>
+</Question>
+
+<Question>
+One paper reports an ability of 1.2 for a model and another reports 0.4. Did they find different things?
+
+<Answer>
+You cannot tell yet. The zero point is a convention, and the papers may have fixed it in different ways. First put both on the same scale, for example with shared questions.
+</Answer>
+</Question>
+
+<Question>
+You fit a Rasch model and find that a model got 30 answers right while the fit expects 25. In which direction should its ability move?
+
+<Answer>
+Up. The fit expects too few right answers, so the ability is too low.
+</Answer>
+</Question>

@@ -1,0 +1,162 @@
+import { SteerViz } from '../../viz/SteerViz'
+
+export const meta = {
+  title: 'Directional ablation',
+  summary: 'Instead of pushing along a direction, delete it. Removing one direction from every activation erases a concept, such as refusal.',
+  goals: [
+    'Compute h′ = h − (h·v̂)v̂ by hand for a small vector',
+    'Explain why the result has a score of exactly zero along v̂',
+    'Explain the matrix I − v̂v̂ᵀ and why it removes exactly one direction',
+    'Describe the refusal-direction result and weight orthogonalization',
+  ],
+  notation: [
+    ['(\\mathbf{h}\\cdot\\hat{\\mathbf{v}})\\,\\hat{\\mathbf{v}}', 'h dot v hat, times v hat', 'The part of h that lies along v̂ (a vector)'],
+    ["\\mathbf{h}' = \\mathbf{h} - (\\mathbf{h}\\cdot\\hat{\\mathbf{v}})\\,\\hat{\\mathbf{v}}", 'h prime equals h minus its v-hat part', 'Directional ablation'],
+    ['\\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top', 'v hat v hat transpose', 'Outer product: the d×d matrix that keeps only the v̂ part'],
+    ['I', 'I', 'The identity matrix: leaves every vector unchanged'],
+    ['I - \\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top', 'I minus v hat v hat transpose', 'Keeps everything except the v̂ part'],
+    ['\\hat{\\mathbf{v}}^{\\perp}', 'v hat perp', 'All directions perpendicular to v̂'],
+    ["W' = (I - \\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top)\\,W", 'W prime', 'Weight orthogonalization: a weight matrix that can no longer write along v̂'],
+  ],
+}
+
+[Activation addition](#/learn/steering/steering-vectors) pushes along a direction. **Directional ablation** removes it. If a network can only express a concept along $\hat{\mathbf{v}}$, and you delete the $\hat{\mathbf{v}}$ part of every activation, the network can no longer express that concept.
+
+## The idea
+
+Think of an arrow on a sunny day. Its shadow on the ground keeps its left–right and forward–back parts and loses its height. Ablation does the same thing, with "height" replaced by the concept direction $\hat{\mathbf{v}}$. Every activation is flattened onto the "floor" of directions perpendicular to $\hat{\mathbf{v}}$.
+
+<Callout type="plain">
+Measure how far the activation reaches along the concept arrow, then subtract exactly that much. What is left has none of the concept and keeps everything else.
+</Callout>
+
+## The formula is a projection
+
+From the [projection lesson](#/learn/linear-algebra/projection), the part of $\mathbf{h}$ that lies along a unit vector $\hat{\mathbf{v}}$ is $(\mathbf{h}\cdot\hat{\mathbf{v}})\,\hat{\mathbf{v}}$: the score times the direction. Subtract it:
+
+<Breakdown
+  tex="\mathbf{h}' = \mathbf{h} - (\mathbf{h}\cdot\hat{\mathbf{v}})\,\hat{\mathbf{v}}"
+  parts={[
+    ['\\mathbf{h}', 'the original activation'],
+    ['\\hat{\\mathbf{v}}', 'the concept direction, length 1'],
+    ['\\mathbf{h}\\cdot\\hat{\\mathbf{v}}', 'a number: how far h reaches along the concept'],
+    ['(\\mathbf{h}\\cdot\\hat{\\mathbf{v}})\\,\\hat{\\mathbf{v}}', 'a vector: the concept part of h'],
+    ["\\mathbf{h}'", 'what remains: h with its concept part removed'],
+  ]}
+/>
+
+**Worked example.** Take $\hat{\mathbf{v}} = (0.6, 0.8)$, which has length $\sqrt{0.36 + 0.64} = 1$, and $\mathbf{h} = (2, 1)$.
+
+1. Score: $\mathbf{h}\cdot\hat{\mathbf{v}} = 2(0.6) + 1(0.8) = 2.0$.
+2. Concept part: $2.0\,(0.6, 0.8) = (1.2, 1.6)$.
+3. Subtract: $\mathbf{h}' = (2, 1) - (1.2, 1.6) = (0.8, -0.6)$.
+4. Check: $\mathbf{h}'\cdot\hat{\mathbf{v}} = 0.8(0.6) + (-0.6)(0.8) = 0.48 - 0.48 = 0$.
+
+The check always works, for any $\mathbf{h}$:
+
+$$
+\mathbf{h}'\cdot\hat{\mathbf{v}} = \mathbf{h}\cdot\hat{\mathbf{v}} - (\mathbf{h}\cdot\hat{\mathbf{v}})\underbrace{(\hat{\mathbf{v}}\cdot\hat{\mathbf{v}})}_{=\,1} = 0
+$$
+
+The concept's score is now exactly zero for every input.
+
+<SteerViz mode="ablate" />
+
+<Callout type="try">
+1. At $t = 0$ nothing is removed. The strip shows blue and orange well separated, and the probe is 100% accurate.
+2. Slide $t$ slowly to $1$. Every dot slides parallel to $\hat{\mathbf{v}}$ toward the dashed line $\hat{\mathbf{v}}^\perp$.
+3. At $t = 1$ all dots sit on that line. In the strip, both colors stack on the same value, and probe accuracy falls to 50%: a coin flip.
+4. Look along the dashed line: the dots are still spread out there. Everything perpendicular to $\hat{\mathbf{v}}$ survived.
+</Callout>
+
+## As a matrix
+
+The dot product $\mathbf{h}\cdot\hat{\mathbf{v}}$ can be written as a row times a column, $\hat{\mathbf{v}}^\top\mathbf{h}$. Then the whole operation becomes one matrix times $\mathbf{h}$:
+
+<Breakdown
+  tex="\mathbf{h}' = \mathbf{h} - \hat{\mathbf{v}}(\hat{\mathbf{v}}^\top\mathbf{h}) = \big(I - \hat{\mathbf{v}}\hat{\mathbf{v}}^\top\big)\,\mathbf{h}"
+  parts={[
+    ['\\hat{\\mathbf{v}}^\\top\\mathbf{h}', 'the score h · v̂, written as row × column'],
+    ['\\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top', 'a column times a row: a d×d matrix that keeps only the v̂ part of any vector'],
+    ['I', 'the identity matrix, which keeps every vector as it is'],
+    ['I - \\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top', '"keep everything" minus "keep the v̂ part" = "keep everything except v̂"'],
+  ]}
+/>
+
+For $\hat{\mathbf{v}} = (0.6, 0.8)$:
+
+$$
+\hat{\mathbf{v}}\hat{\mathbf{v}}^\top = \begin{bmatrix}0.36 & 0.48\\ 0.48 & 0.64\end{bmatrix}, \qquad I - \hat{\mathbf{v}}\hat{\mathbf{v}}^\top = \begin{bmatrix}0.64 & -0.48\\ -0.48 & 0.36\end{bmatrix}
+$$
+
+Multiply the second matrix by $\mathbf{h} = (2, 1)$ and you get $(1.28 - 0.48,\ -0.96 + 0.36) = (0.8, -0.6)$, the same answer as before. In the language of [eigenvectors](#/learn/linear-algebra/eigenvectors), this matrix has eigenvalue $0$ along $\hat{\mathbf{v}}$ (that direction is squashed flat) and eigenvalue $1$ along every perpendicular direction (left alone).
+
+<Callout>
+Addition shifts the score by a fixed amount, $\alpha\|\mathbf{v}\|$. Ablation *sets* the score to zero, whatever it was. There is no strength to tune.
+</Callout>
+
+## The refusal direction
+
+[Arditi et al. (2024)](https://arxiv.org/abs/2406.11717) took harmful and harmless instructions, computed the difference of means at every layer of 13 chat models, and picked one **refusal direction** per model:
+
+- **Ablating** it at every layer and position made the models comply with harmful requests they normally refuse.
+- **Adding** it made them refuse harmless requests, such as a question about the health benefits of yoga.
+
+One direction, found by averaging, controlled a behavior that safety training had spent a lot of effort instilling. It is both a powerful tool and a warning about how shallow some learned behaviors can be.
+
+## Weight orthogonalization
+
+Ablating at runtime means intercepting every layer. There is a cleaner way. Every component that *writes* into the residual stream (the embedding, each attention block, each MLP) does so by multiplying with an output matrix $W$. Replace each one with
+
+<Breakdown
+  tex="W' = \big(I - \hat{\mathbf{v}}\hat{\mathbf{v}}^\top\big)\,W"
+  parts={[
+    ['W', 'a weight matrix whose output is added to the activations'],
+    ['I - \\hat{\\mathbf{v}}\\hat{\\mathbf{v}}^\\top', 'the "remove v̂" matrix from above'],
+    ["W'", 'a new weight matrix whose outputs never contain any v̂ part'],
+  ]}
+/>
+
+If a component also adds an output bias, remove the $\hat{\mathbf{v}}$ part of that bias too. Now no component *can* write along $\hat{\mathbf{v}}$, so that direction stays empty all the way through. You get a permanently edited model with the same architecture and no runtime hooks.
+
+<Callout type="warn">
+Ablation is exact only for the direction you chose. If the network also stores the concept in other directions, or in a curved way, some of it survives. And if $\hat{\mathbf{v}}$ also carries other concepts, you remove those too. Always test general ability after ablating.
+</Callout>
+
+<Callout type="steer">
+In practice, ablation is the standard *necessity* test: if removing a direction kills a behavior, the network needed that direction. Addition is the *sufficiency* test: if adding it creates the behavior, the direction is enough. Researchers usually report both, and they use the same $\hat{\mathbf{v}}$ for each.
+</Callout>
+
+## Check yourself
+
+<Question>
+$\hat{\mathbf{v}} = (1, 0)$ and $\mathbf{h} = (3, 2)$. What is the ablated $\mathbf{h}'$?
+
+<Answer>
+The score is $\mathbf{h}\cdot\hat{\mathbf{v}} = 3$, so $\mathbf{h}' = (3, 2) - 3\,(1, 0) = (0, 2)$. The first coordinate (the concept) is gone and the second is untouched.
+</Answer>
+</Question>
+
+<Question>
+Apply ablation twice in a row. What do you get, and what does that say about $P = I - \hat{\mathbf{v}}\hat{\mathbf{v}}^\top$?
+
+<Answer>
+The same $\mathbf{h}'$. After the first pass there is nothing left along $\hat{\mathbf{v}}$ to remove. So $P^2 = P$: doing it twice is the same as doing it once. Matrices with this property are called *idempotent*, and every projection has it.
+</Answer>
+</Question>
+
+<Question>
+Why does the formula use the unit vector $\hat{\mathbf{v}}$ and not the raw difference of means $\mathbf{v}$?
+
+<Answer>
+With $\mathbf{v}$ the formula would subtract $(\mathbf{h}\cdot\mathbf{v})\mathbf{v} = \|\mathbf{v}\|^2(\mathbf{h}\cdot\hat{\mathbf{v}})\hat{\mathbf{v}}$. That removes too much if $\|\mathbf{v}\| > 1$ and too little if $\|\mathbf{v}\| < 1$. With the unit vector, exactly the concept part is removed.
+</Answer>
+</Question>
+
+<Question>
+Ablating a direction makes a model stop refusing. Adding the same direction does nothing noticeable. What might be going on?
+
+<Answer>
+The direction may be *necessary* but not *sufficient*: the model needs it to refuse, but refusing also depends on other signals that addition does not supply. Or $\alpha$ may be too small at that layer. Both tests together tell you more than either alone.
+</Answer>
+</Question>

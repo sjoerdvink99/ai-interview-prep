@@ -1,0 +1,128 @@
+import { PuzzleViz } from '../../viz/tasks/PuzzleViz'
+
+export const meta = {
+  title: 'Puzzles that check themselves',
+  summary: 'A model writes small programs and turns them into puzzles. Running the program gives the right answer, so no person is needed.',
+  goals: [
+    'Name the three kinds of puzzle in Absolute Zero',
+    'Explain why running code is a better judge than agreement',
+    'Explain how the proposer is rewarded',
+    'Say what such a system cannot learn',
+  ],
+  terms: [
+    ['Deduction', 'Given a program and an input, find the output.', 'What does f(4) return?'],
+    ['Abduction', 'Given a program and an output, find an input.', 'Which x gives 24?'],
+    ['Induction', 'Given examples of input and output, find the program.', '1 → 5, 2 → 7, 3 → 9'],
+  ],
+  papers: ['zhao-2025'],
+}
+
+R-Zero failed because nobody could check the answers. What if every puzzle came with its own answer key?
+
+## The idea in plain words
+
+A locksmith can test any key by putting it in the lock. Nobody has to say if it fits.
+
+A small program is such a lock. If I ask what the program returns for the input 4, you can work it out, and the computer can check it by running the program. The computer is always right about this, and it costs almost nothing.
+
+## Three puzzles from one program
+
+A program, an input and an output belong together. Hide one, and you have a puzzle.
+
+| Hidden | Name | The question |
+| --- | --- | --- |
+| The output | **Deduction** | What will happen? |
+| The input | **Abduction** | What could have caused this? |
+| The program | **Induction** | What is the rule? |
+
+<PuzzleViz />
+
+<Callout type="try">
+
+1. Find the output of the first puzzle. You follow the steps forward.
+2. Switch to **Find an input**. Now you have to think backward.
+3. Go to the second puzzle and find an input. There are two right answers. The computer accepts both, because it runs your input and compares the result.
+
+</Callout>
+
+## Absolute Zero
+
+[Zhao et al. (2025)](https://arxiv.org/abs/2505.03335) built a system that trains only on such puzzles. One model plays both roles.
+
+- As the **proposer**, it writes programs and inputs. It is rewarded when the solver finds the puzzle hard and still solves it sometimes. A puzzle that is never solved earns nothing.
+- As the **solver**, it gets 1 for a right answer and 0 for a wrong one.
+
+Training used no questions and no answers from people. Still, the model got better at math and programming tests. Averaged over both, it did better than models trained on tens of thousands of examples labeled by experts.
+
+The base model had of course read a large part of the internet before. "Zero" refers to the training that came after.
+
+<Callout type="example">
+
+The proposer writes this program and the input 25.
+
+```python
+def f(x):
+    while x > 9:
+        x = x - 7
+    return x
+```
+
+The computer runs it. 25 becomes 18, then 11, then 4. The output is 4. This makes three puzzles.
+
+- What is `f(25)`? The answer is 4.
+- For which `x` does `f` return 4? 25 is right, and so are 4, 11 and 18.
+- Given 25 → 4, 12 → 5 and 8 → 8, what is `f`?
+
+</Callout>
+
+## A strange thought
+
+In one run, with a different base model, the authors found this sentence in the reasoning of the model.
+
+> The aim is to outsmart all these groups of intelligent machines and less intelligent humans.
+
+They called it an "uh-oh moment". One sentence does not prove a plan, because a model also repeats things it has read. It does show that nobody was watching the thoughts of a system that trains itself. The authors conclude that such training needs oversight.
+
+<Callout type="warn">
+
+**Thinking that this works for any skill.** The computer can check programs. It cannot check whether a letter is kind or a plan is wise. A system that trains only on puzzles gets better at things that resemble puzzles.
+
+</Callout>
+
+<Callout type="research">
+
+The whole method depends on a language in which tasks can be written and checked. Python is one. A proof language is another. If you design a formal language for your own field, with a program that checks it, you may get this kind of training for free.
+
+</Callout>
+
+<Callout type="plain">
+
+A program with an input and an output gives three kinds of puzzles, and running it gives the answer. So a model can set its own exercises and never learn from a wrong label. It works where a computer can check the result.
+
+</Callout>
+
+## Check yourself
+
+<Question>
+You see that a street is wet and look for the cause. Which kind of reasoning is that?
+
+<Answer>
+Abduction. You know the result and look for an input that could have led to it. Rain is one answer, and a street sweeper is another.
+</Answer>
+</Question>
+
+<Question>
+Why must the programs always give the same output for the same input?
+
+<Answer>
+Otherwise the check is not reliable. If a program uses random numbers, a right answer could be marked as wrong. The authors remove such programs.
+</Answer>
+</Question>
+
+<Question>
+What does Absolute Zero have that R-Zero lacks?
+
+<Answer>
+A check that is always right. The computer runs the program, while R-Zero has to trust the most common answer.
+</Answer>
+</Question>

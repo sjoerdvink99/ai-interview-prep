@@ -1,0 +1,119 @@
+import { DescentViz } from '../../viz/DescentViz'
+
+export const meta = {
+  title: 'Gradient descent',
+  summary: 'Repeatedly take a small step downhill. Every neural network is trained this way.',
+  goals: [
+    'Write the gradient descent update rule and name each symbol',
+    'Carry out a few update steps by hand',
+    'Explain the effect of the learning rate, including oscillation and divergence',
+    'Explain what stochastic (mini-batch) gradient descent changes',
+  ],
+  notation: [
+    ['\\theta', 'theta', 'All trainable parameters, collected in one vector'],
+    ['\\theta_t', 'theta sub t', 'The parameters after t update steps'],
+    ['L(\\theta)', 'L of theta', 'The loss: one number measuring how wrong the model is'],
+    ['\\eta', 'eta', 'The learning rate: how big each step is'],
+    ['\\leftarrow', 'gets, or is updated to', 'Overwrite the left side with the value on the right'],
+    ['\\nabla_\\theta L', 'gradient of L with respect to theta', 'The direction in which the loss increases fastest'],
+    ['\\arg\\min_\\theta L(\\theta)', 'arg min over theta of L', 'The parameter values that make the loss smallest'],
+  ],
+}
+
+Training means finding the parameters $\theta$ that make the loss $L(\theta)$ as small as possible, written $\arg\min_\theta L(\theta)$. For a neural network there is no formula that gives the answer. So we start somewhere and walk downhill, one step at a time.
+
+## The idea: walking down a foggy hill
+
+Imagine standing on a hillside in thick fog. You cannot see the valley. But you can feel which way the ground slopes under your feet. So you take a step in the steepest downhill direction, feel again, take another step, and repeat. Eventually you reach the bottom.
+
+The [gradient](/courses/interpretability/#/learn/calculus/gradients) $\nabla L$ is "which way is steepest uphill". So "steepest downhill" is $-\nabla L$.
+
+## The update rule
+
+<Breakdown
+  tex="\theta \leftarrow \theta - \eta\,\nabla_\theta L(\theta)"
+  parts={[
+    ['\\theta', 'the current parameters (all the numbers we are tuning)'],
+    ['\\nabla_\\theta L(\\theta)', 'the gradient of the loss: the steepest uphill direction from here'],
+    ['-', 'go the opposite way: downhill'],
+    ['\\eta', 'the learning rate: how big a step to take'],
+    ['\\leftarrow', 'replace the old parameters with the new ones, then repeat'],
+  ]}
+/>
+
+**Worked example.** Minimize $L(\theta) = \theta^2$, whose lowest point is at $\theta = 0$. The gradient is $\nabla L = 2\theta$. Start at $\theta = 2$ with $\eta = 0.1$:
+
+| step | $\theta$ | gradient $2\theta$ | update $\theta - 0.1 \cdot 2\theta$ |
+|---|---|---|---|
+| 0 | $2$ | $4$ | $2 - 0.4 = 1.6$ |
+| 1 | $1.6$ | $3.2$ | $1.6 - 0.32 = 1.28$ |
+| 2 | $1.28$ | $2.56$ | $1.28 - 0.256 = 1.024$ |
+
+Each step multiplies $\theta$ by $0.8$, so it shrinks steadily toward $0$. Notice the steps get smaller on their own: near the bottom the slope is gentler, so the gradient is smaller.
+
+<DescentViz />
+
+<Callout type="try">
+1. Pick **bowl** and set the learning rate to about $0.3$. The path glides smoothly toward the minimum.
+2. Pick **ravine** with learning rate $0.45$. The path zig-zags across the narrow valley while creeping along it.
+3. Raise the learning rate past $0.5$. Each zig-zag overshoots more than the last, and the run **diverges** (flies off).
+4. Pick **saddle** and start slightly off the horizontal axis. Descent first slides toward the middle, then escapes downhill along the vertical direction.
+</Callout>
+
+<Callout type="plain">
+Feel which way is downhill, take a step that way, repeat. The learning rate is your stride length.
+</Callout>
+
+## Why the learning rate is tricky
+
+In the ravine, the valley is steep across and gentle along. The steep direction needs a **small** step or you overshoot the valley floor. The gentle direction needs a **large** step or you crawl. One learning rate cannot suit both.
+
+The [next lesson](#/learn/training/optimizers) shows how better optimizers get around this.
+
+<Callout type="warn">
+Too large a learning rate does not only slow training down: the loss can explode. If a training curve suddenly shoots up to huge values or "NaN", the learning rate is the first thing to check.
+</Callout>
+
+## Stochastic gradient descent
+
+The real loss is an average over the whole dataset of $N$ examples:
+
+$$
+L(\theta) = \frac{1}{N}\sum_{i=1}^{N} \ell(\theta; x_i)
+$$
+
+Here $\ell(\theta; x_i)$ is the loss on a single example $x_i$. Computing the full average at every step is too slow. Instead, each step uses a small random **mini-batch** of examples, say 32, and averages over those. That gives a noisy but cheap estimate of the gradient. This is **stochastic gradient descent** (SGD). It goes back to [Robbins and Monro (1951)](https://doi.org/10.1214/aoms/1177729586), and [Bottou et al. (2016)](https://arxiv.org/abs/1606.04838) survey its use in machine learning. The noise even helps the path escape saddle points ([Ge et al., 2015](https://arxiv.org/abs/1503.02101)).
+
+## Check yourself
+
+<Question>
+With $\theta = 3$, $\eta = 0.25$ and $L(\theta) = \theta^2$, what is $\theta$ after one step?
+
+<Answer>
+The gradient is $2\theta = 6$. The step is $0.25 \cdot 6 = 1.5$. So $\theta \leftarrow 3 - 1.5 = 1.5$.
+</Answer>
+</Question>
+
+<Question>
+Why is the update $-\eta\nabla L$ and not $+\eta\nabla L$?
+
+<Answer>
+The gradient points uphill, toward a larger loss. We want a smaller loss, so we step in the opposite direction.
+</Answer>
+</Question>
+
+<Question>
+For $L(\theta) = \theta^2$, the update is $\theta \leftarrow (1 - 2\eta)\,\theta$. For which learning rates does descent diverge?
+
+<Answer>
+Each step multiplies $\theta$ by $(1 - 2\eta)$. If that factor has size bigger than $1$, $\theta$ grows forever. $|1 - 2\eta| > 1$ happens when $\eta > 1$. Between $\eta = 0.5$ and $1$ the factor is negative but smaller than $1$ in size, so $\theta$ flips sign every step (oscillates) but still shrinks to $0$.
+</Answer>
+</Question>
+
+<Question>
+A mini-batch gradient points in a slightly different direction than the full-dataset gradient. Why is training still fine?
+
+<Answer>
+On average, the mini-batch gradient equals the full gradient: it is an unbiased estimate. Individual steps wobble, but over many small steps the wobbles cancel out, and each step is far cheaper to compute.
+</Answer>
+</Question>

@@ -1,0 +1,96 @@
+import { QueryViz } from '../../viz/QueryViz'
+
+export const meta = {
+  title: 'What makes a DSL',
+  summary: 'A small language for one domain. Why give up generality, and the two ways to build one: internal and external.',
+  plain: 'A domain-specific language is a small language made for one job, such as SQL for asking questions of a database or HTML for laying out web pages. It gives up the ability to express everything in exchange for speaking the job\'s own vocabulary, much as a musical score says less than ordinary prose but says music far better. Because it can say less, a computer can check, explain and visualize what it says far more reliably.',
+  terms: [
+    ['domain-specific language (DSL)', 'A small language designed for one kind of task, such as SQL for databases or CSS for styling web pages.'],
+    ['general-purpose language', 'A language meant for any kind of program, such as Python or Java.'],
+    ['closeness of mapping', 'How directly the concepts of a notation correspond to the concepts of the problem it describes.'],
+    ['analyzability', 'How much a tool can work out about a program, such as whether it terminates or what data it reads, without running it.'],
+    ['expressiveness', 'The range of things a language can say at all.'],
+    ['external DSL', 'A DSL with its own syntax and its own parser, separate from any other language.'],
+    ['internal DSL', 'A library inside an existing language whose functions are designed to read like a small language. Also called an embedded DSL.'],
+    ['host language', 'The general-purpose language that an internal DSL lives inside.'],
+  ],
+  goals: [
+    'Define a domain-specific language and give examples',
+    'Distinguish internal (embedded) from external DSLs',
+    'Name the trade-offs: expressiveness, learnability, analyzability, tooling',
+    'Explain how a DSL compiles to a general-purpose language',
+  ],
+  notation: [
+    ['\\text{DSL}', 'domain-specific language', 'A language specialised to one problem domain'],
+    ['\\text{GPL}', 'general-purpose language', 'Python, Java, …'],
+    ['\\text{internal DSL}', 'embedded DSL', 'A library API that reads like a language, inside a host'],
+    ['\\text{external DSL}', 'standalone DSL', 'Its own syntax, parser and tools'],
+  ],
+}
+
+A **domain-specific language** (DSL) is a small language designed for one kind of task. It gives up generality to gain closeness to that task. [Mernik et al. (2005)](https://doi.org/10.1145/1118890.1118892) survey when and how to build one. You already use many: regular expressions (lesson 1.4), SQL (first published as [SEQUEL](https://doi.org/10.1145/800296.811515)) for databases, HTML and CSS for web pages, LaTeX for documents, Graphviz `dot` for diagrams, [Vega-Lite](https://doi.org/10.1109/TVCG.2016.2599030) for charts, and the BNF of module 2 for grammars. Their opposite is a **general-purpose language** (GPL) such as Python or Java, meant for any program at all.
+
+## The trade-off
+
+What a DSL gives you:
+
+- **Closeness of mapping** (a term from the HCI framework of [cognitive dimensions of notations](https://doi.org/10.1006/jvlc.1996.0009)): the notation's concepts are the domain's concepts. A domain expert can read it, and often write it.
+- **Analyzability**: a restricted language can be checked, optimized and visualized in ways a general-purpose language cannot. For example, a tool can decide whether two regular expressions match the same strings, but no algorithm can do that for two context-free grammars (lesson 2.8). Rice's theorem (lesson 2.7) says that for a Turing-complete language, every non-trivial question about what programs do is undecidable; a deliberately weaker language can avoid that limit for the questions you care about.
+- **Concision**: one line instead of twenty.
+
+What you give up:
+
+- **Expressiveness**: things outside the domain are awkward or impossible to say.
+- **Ecosystem**: you have to build or reuse parsers, editors, error messages and debuggers, which general-purpose languages already have.
+
+<QueryViz />
+
+The query language above has a grammar of three short rules. Its AST **compiles** to JavaScript (bottom right of the figure). This is common: a DSL is often a front end for a general-purpose language, which then does the actual work. It is the compiler pipeline of module 5 at small scale.
+
+## Internal and external
+
+There are two ways to build a DSL.
+
+An **external DSL** has its own syntax and its own parser, like SQL, regular expressions or the query language above. You control the notation completely, but you have to build all the tooling yourself.
+
+An **internal DSL** (or *embedded* DSL, [Hudak, 1996](https://doi.org/10.1145/242224.242477)) is a library inside an existing language, the **host language**, whose functions are designed to chain together and read like a small language. Here is a similar query as an internal DSL in TypeScript:
+
+```ts
+rows.where(r => r.venue === 'CHI').sortBy('citations', 'desc').limit(3)
+```
+
+You get the host's parser, type checker and editor support for free. But you are bound by the host's syntax (the arrow function `r => …` is TypeScript, not domain vocabulary), and users can always escape into the full host language, which weakens analyzability: a `where` clause could now contain any code at all. Examples: jQuery, [D3](https://doi.org/10.1109/TVCG.2011.185)'s chained API, pandas, React's JSX (somewhere in between, since it extends the host's syntax), and parser combinators (lesson 6.3).
+
+<Callout type="idea">
+A useful design rule is to **design the abstract syntax first** (lesson 4.1). If the AST is right, you can provide both an external syntax for end users and an internal API for programmers, and they will mean the same thing, because both produce the same trees.
+</Callout>
+
+<Callout type="lens">
+DSLs are a strong intermediate representation for human–AI interaction. An LLM translates a vague request into a DSL program, the person reads that program (short, and in the domain's terms), and the system executes it with guarantees. The DSL is the **shared representation**: formal enough for the machine, readable enough for the person. Natural-language-to-SQL ([Yu et al., 2018](https://arxiv.org/abs/1809.08887)), natural-language-to-Vega-Lite ([Narechania et al., 2021](https://doi.org/10.1109/TVCG.2020.3030378)) and the schemas that define an agent's tool calls all follow this pattern, and the quality of the DSL largely determines how well it works.
+</Callout>
+
+## Check yourself
+
+<Question>
+Is a spreadsheet formula such as `=SUM(A1:A10)` written in a DSL? Internal or external?
+
+<Answer>
+Yes, and an external one. Spreadsheet formulas have their own syntax and their own parser inside the spreadsheet program, and their vocabulary (cells, ranges, sums) is the spreadsheet's domain.
+</Answer>
+</Question>
+
+<Question>
+Name one property that the query DSL has and an arbitrary JavaScript filter function does not.
+
+<Answer>
+Any of several: every query terminates; you can list exactly which fields a query reads (useful for permissions); it can be translated to SQL and run inside a database; and a non-programmer can read it. All follow from it being a restricted language that is not Turing-complete.
+</Answer>
+</Question>
+
+<Question>
+A team wants an LLM to write data filters that end users will run. Should the LLM produce code in an internal DSL inside Python, or programs in an external query language? Argue for one.
+
+<Answer>
+The external language is usually the better choice here. Its programs can be parsed and checked before they run, they cannot escape into arbitrary Python (which matters for security), they are short enough for an end user to read, and the grammar can constrain the LLM while it generates (lesson 6.4). An internal DSL makes more sense when the users are programmers who need the full host language and are trusted to use it.
+</Answer>
+</Question>

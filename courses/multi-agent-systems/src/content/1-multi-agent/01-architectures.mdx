@@ -1,0 +1,118 @@
+import { ArchitectureViz } from '../../viz/multi-agent/ArchitectureViz'
+
+export const meta = {
+  title: 'Multi-agent architectures',
+  summary: 'Single agent, orchestrator and workers, pipeline and debate. What each shape buys in speed and quality, and what it costs in tokens and handoffs.',
+  goals: [
+    'Draw the four common multi-agent shapes and say what each is for',
+    'Estimate wall-clock time, token cost and reliability of a shape for a given task',
+    'Explain why coupling between subtasks decides whether more agents help or hurt',
+    'Argue for a single agent when it is the right answer',
+  ],
+  notation: [
+    ['n', 'n', 'Number of subtasks the work splits into'],
+    ['c', 'c', 'Coupling, the share of subtasks that need another subtask’s result'],
+    ['e', 'e', 'Probability that one subtask goes wrong'],
+    ['e_h', 'e h', 'Probability that information is lost or garbled in one handoff'],
+    ['(1-e)^n', 'one minus e to the n', 'Chance that all n subtasks succeed, if failures are independent'],
+    ['3e^2 - 2e^3', 'three e squared minus two e cubed', 'Error rate of a majority vote of three independent attempts'],
+  ],
+}
+
+A **multi-agent system** is several model-driven loops that each have their own instructions, tools and context window, and that pass work between them. It is a software architecture decision, and like any architecture it trades simplicity for something specific. Before reaching for one, it helps to know exactly what that something is.
+
+## Four shapes
+
+- **Single agent.** One loop, one growing context. Every step sees everything that happened before. Simple to build, debug and evaluate.
+- **Orchestrator and workers.** A lead agent plans, sends subtasks to workers that run in parallel with fresh contexts, and combines their results. This is the usual shape for broad research or search.
+- **Pipeline.** Specialized agents in a fixed order: plan → write → review → test. Each stage sees only the previous stage's output. [MetaGPT](https://arxiv.org/abs/2308.00352) is organized as such an assembly line.
+- **Debate or ensemble.** Several agents attempt the same task independently (or [critique each other](https://arxiv.org/abs/2305.14325)), and a judge or a vote picks the answer.
+
+There are also hierarchical versions (orchestrators of orchestrators) and [**blackboard**](https://doi.org/10.1145/356810.356816) designs where agents read and write a shared store instead of messaging each other. They inherit the trade-offs below, plus the [collision](#/learn/multi-agent/collisions) problems of shared state.
+
+## What multiple agents buy
+
+Mainly three things:
+
+1. **Parallel time.** Independent subtasks run at once, so wall-clock time falls from $n$ to roughly the longest chain of dependent subtasks.
+2. **Fresh, focused contexts.** Each worker starts with only what it needs, instead of one context that grows with every step and degrades as it fills (see [context engineering](#/learn/agents/context-engineering)).
+3. **Independent attempts.** Agents that do not see each other's work can make different mistakes, so voting or cross-checking catches some errors. Copies of one model still [share many](#/learn/multi-agent/collusion).
+
+## What they cost
+
+- **Tokens.** Every worker must be briefed. It re-reads the task and the context it needs. Ensembles repeat the whole task. In [one study](https://arxiv.org/abs/2512.08296) teams used 1.6 to 6.2 times the tokens of a single agent.
+- **Handoffs.** Every time one agent passes results to another, information is compressed into a message, and some of it is lost or misread. See [communication and handoffs](#/learn/multi-agent/communication-and-handoffs).
+- **Coupling.** If subtask 3 needs the result of subtask 2, they cannot run in parallel, and now there is a handoff on the critical path. With high coupling, an orchestrator is a slower, more expensive single agent.
+
+## A worked example
+
+Six subtasks, each takes 1 unit of time, each fails with $e = 4\%$, handoffs fail with $e_h = 4\%$, one subtask depends on another.
+
+| shape                    | wall-clock                    | tokens            | P(success)                        |
+| ------------------------ | ----------------------------- | ----------------- | --------------------------------- |
+| single agent             | 6                             | 9 (context grows) | $0.96^6 \approx 0.78$             |
+| orchestrator + 6 workers | 3 (plan, 2-step chain, merge) | 14.5 (briefings)  | $0.78 \times 0.96 \approx 0.75$   |
+| pipeline of 6            | 6                             | 9                 | $0.78 \times 0.96^5 \approx 0.64$ |
+| debate of 3 + judge      | 7                             | 30                | $(1 - 0.0047)^6 \approx 0.97$     |
+
+The orchestrator halves the time for 60% more tokens. The debate is the only shape that raises reliability, at more than three times the cost. The pipeline takes the same time and tokens as a single agent here and succeeds less often; its value lies elsewhere (specialized prompts and tools per stage, and throughput when many tasks queue up).
+
+## See it
+
+<ArchitectureViz />
+
+<Callout type="try">
+  1. Start on **Workers** with coupling 0.2. Time is far below the single agent's; tokens are higher. 2. Push coupling to 1. Every subtask waits for the
+  previous one. The orchestrator is now slower than a single agent, costs more, and fails more often. 3. Switch to **Debate** and raise $n$. Success stays high
+  while tokens climb fastest of all. 4. Set $n = 2$. With so little to parallelize, workers save no time and cost more tokens. Debate is
+  still more reliable, at about four times the tokens.
+</Callout>
+
+## When to use what
+
+- **Single agent** by default, and for tightly coupled work such as most coding, where every step depends on the last.
+- **Orchestrator and workers** for breadth: many independent searches, files to analyze, or candidates to evaluate, where the answer is a combination. The next lesson shows [what experiments found](#/learn/multi-agent/when-teams-help).
+- **Pipeline** when stages need different tools or permissions, or when a stage is a deterministic check (tests, linters) rather than another model.
+- **Ensembles and debate** when errors are expensive and attempts are cheap relative to the cost of a mistake, and when the judge can actually tell good from bad. See [majority and debate](#/learn/group-decisions/majority-and-debate).
+
+<Callout type="plain">
+  More agents give you parallelism, fresh contexts and second opinions. They cost tokens and handoffs. If the work is tightly coupled, the costs win.
+</Callout>
+
+<Callout type="interview">
+  "Would you use multiple agents for this?" Answer with the task's structure, not the technology. How many independent parts are there, how coupled are they,
+  how expensive is an error, and what is the token budget? Then pick the simplest shape that meets the latency and reliability targets, and say what you would
+  measure to confirm it.
+</Callout>
+
+<Callout type="prod">
+  Two published systems show the pattern. [Anthropic's research feature](https://www.anthropic.com/engineering/multi-agent-research-system) uses an orchestrator
+  with workers for reading and searching. [Cognition](https://cognition.com/blog/multi-agents-working) lets several agents contribute to a coding task while only
+  one writes. Anthropic adds that the task must be valuable enough to pay for the extra tokens.
+</Callout>
+
+## Check yourself
+
+<Question>
+A task has 10 independent subtasks of 1 minute each. Briefing a worker costs 0.5 minutes, and merging results costs 1 minute. What is the wall-clock time with one agent and with an orchestrator and 10 workers?
+
+<Answer>
+Single agent: 10 minutes. Orchestrator: briefings happen in parallel (0.5), workers run in parallel (1), then merge (1), about 2.5 minutes. That is a 4× speedup, before counting the extra tokens.
+</Answer>
+</Question>
+
+<Question>
+Each subtask fails with $e = 5\%$. What is the error rate of a majority vote of three independent attempts?
+
+<Answer>
+The vote fails when at least two of three fail: $3e^2(1-e) + e^3 = 3e^2 - 2e^3 = 0.0075 - 0.00025 \approx 0.73\%$, about 7× lower. This only holds if the attempts fail independently; three copies of the same model with the same prompt often share mistakes.
+</Answer>
+</Question>
+
+<Question>
+Why can a pipeline of specialized agents be less reliable than one agent doing all the stages?
+
+<Answer>
+Each stage boundary is a handoff where the next agent sees only a summary, not the full reasoning. With $n$ stages there are $n - 1$ handoffs, each with some loss probability $e_h$, so reliability gets an extra factor $(1-e_h)^{n-1}$ that a single agent never pays.
+</Answer>
+</Question>

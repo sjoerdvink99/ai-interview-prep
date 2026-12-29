@@ -1,0 +1,124 @@
+import { MatrixViz } from '../../viz/MatrixViz'
+
+export const meta = {
+  title: 'Singular value decomposition',
+  summary: 'Every matrix, square or not, is a turn, a stretch along perpendicular axes, and another turn. The SVD finds those pieces.',
+  goals: [
+    'State A = UΣVᵀ and say what each factor does geometrically',
+    'Explain why the unit circle lands on an ellipse with axes σ₁u₁ and σ₂u₂',
+    'Relate singular values to rank and to how much each direction matters',
+    'Describe low-rank approximation: keep only the largest singular values',
+  ],
+  notation: [
+    ['A = U\\Sigma V^\\top', 'A equals U sigma V transpose', 'The singular value decomposition'],
+    ['\\sigma_i', 'sigma i', 'The i-th singular value: a stretch factor, with σ₁ ≥ σ₂ ≥ … ≥ 0'],
+    ['\\mathbf{v}_i,\\ \\mathbf{u}_i', 'v i and u i: right and left singular vectors', 'Input direction vᵢ is sent to σᵢ times output direction uᵢ'],
+    ['U^\\top U = I', 'U transpose U equals I', 'U is orthogonal: it only turns or flips, never stretches'],
+    ['A_k = \\sum_{i=1}^{k} \\sigma_i \\mathbf{u}_i \\mathbf{v}_i^\\top', 'the rank-k approximation of A', 'The closest matrix to A that uses only k directions'],
+  ],
+}
+
+[Eigenvectors](#/learn/linear-algebra/eigenvectors) give a matrix's natural axes, but only some matrices have enough of them: most rotations of the plane have no real ones, and non-square matrices have none at all. The **singular value decomposition** (SVD) works for **every** matrix. It is one of the most useful matrix tools in interpretability.
+
+## The idea: circles become ellipses
+
+Take every arrow of length 1. Their tips form the **unit circle**. Apply any matrix and that circle lands on an **ellipse** (possibly squashed flat). The ellipse has a longest axis and a shortest axis, and the two are perpendicular.
+
+The SVD names every piece of that picture:
+
+- $\mathbf{v}_1, \mathbf{v}_2$: two perpendicular arrows on the **input** circle that land exactly on the ellipse's axes.
+- $\mathbf{u}_1, \mathbf{u}_2$: the directions of the **output** ellipse's axes, as unit arrows.
+- $\sigma_1, \sigma_2$ (sigma): the lengths of those axes, called the **singular values**. By convention $\sigma_1$ is the larger one.
+
+<Breakdown
+  tex="A\mathbf{v}_i = \sigma_i\mathbf{u}_i"
+  parts={[
+    ['\\mathbf{v}_i', 'a special input direction (length 1)'],
+    ['\\mathbf{u}_i', 'the output direction it lands on (length 1)'],
+    ['\\sigma_i', 'how much it gets stretched on the way'],
+  ]}
+/>
+
+<MatrixViz show="svd" />
+
+<Callout type="try">
+1. Find the dashed blue $\mathbf{v}_1$ on the circle and follow it to the solid blue $\sigma_1\mathbf{u}_1$ on the ellipse's long axis. Do the same for the orange pair on the short axis.
+2. Notice that $\mathbf{v}_1$ and $\mathbf{v}_2$ are perpendicular, and so are the two ellipse axes, even though the arrows changed direction.
+3. Click **Rotate**: the ellipse is the circle itself and both singular values are $1$. Then click **Singular**: $\sigma_2$ drops to $0$ and the ellipse flattens into a line.
+</Callout>
+
+Compare this with eigenvectors. An eigenvector must stay on its own line. A singular vector is allowed to change direction; it only has to go from a perpendicular pair of inputs to a perpendicular pair of outputs. **Every matrix has such pairs.**
+
+## Three simple steps
+
+Stack the vectors as the columns of matrices and the whole matrix splits into three steps:
+
+<Breakdown
+  tex="A = U\Sigma V^\top"
+  parts={[
+    ['V^\\top', 'step 1: turn the plane so v₁, v₂ line up with the axes'],
+    ['\\Sigma', 'step 2: stretch axis i by σᵢ (a diagonal matrix of singular values)'],
+    ['U', 'step 3: turn the axes onto u₁, u₂'],
+  ]}
+/>
+
+Read it right to left, like any [matrix product](#/learn/linear-algebra/matrix-multiplication): first $V^\top$, then $\Sigma$, then $U$. The outer two only turn or flip; mathematicians call such matrices **orthogonal** and write $U^\top U = I$. All of the stretching lives in $\Sigma$.
+
+The shapes work for any matrix. For $A\in\mathbb{R}^{m\times n}$, $U$ is $m\times m$, $\Sigma$ is $m\times n$, and $V$ is $n\times n$.
+
+Worked example: the SVD of $A = \begin{bmatrix} 3 & 0 \\ 0 & 2 \end{bmatrix}$.
+
+1. This matrix already stretches along the axes, with no turning.
+2. So no turns are needed: $U = V = I$.
+3. The stretches are on the diagonal: $\sigma_1 = 3$ and $\sigma_2 = 2$, so $\Sigma = A$.
+
+<Callout type="plain">
+Any matrix does three things: turn, stretch along perpendicular axes, turn again. The singular values say how much each axis gets stretched, which tells you how much each direction matters.
+</Callout>
+
+## Singular values tell you rank and importance
+
+The [rank](#/learn/linear-algebra/span-basis-rank) is the number of nonzero singular values. A zero singular value means a direction that gets flattened completely.
+
+Even when no $\sigma$ is exactly zero, small ones barely matter. You can write the SVD as a sum of simple one-direction pieces:
+
+<Breakdown
+  tex="A = \sum_{i} \sigma_i\,\mathbf{u}_i\mathbf{v}_i^\top"
+  parts={[
+    ['\\mathbf{v}_i^\\top', 'measures how much of the input points along vᵢ'],
+    ['\\sigma_i', 'scales that amount'],
+    ['\\mathbf{u}_i', 'writes the result along uᵢ'],
+  ]}
+/>
+
+Keep only the first $k$ terms and you get the **best possible** approximation of $A$ that uses only $k$ directions (this is the [Eckart–Young theorem](https://doi.org/10.1007/BF02288367)). This is the math behind compression, [low-rank weight updates](https://arxiv.org/abs/2106.09685) and [PCA](#/learn/linear-algebra/pca).
+
+<Callout type="steer">
+SVD is everywhere in interpretability. The top singular vectors of a weight matrix are the directions it reads most strongly ($\mathbf{v}_i$) and writes most strongly ($\mathbf{u}_i$). In language models they often match readable groups of words ([Millidge & Black, 2022](https://www.lesswrong.com/posts/mkbGjzxD8d8XqKHzA/the-singular-value-decompositions-of-transformer-weight)). Researchers also run SVD on a stack of activation differences to check whether a behavior lives in one dominant direction. If $\sigma_1$ is much bigger than the rest, a single steering vector describes it well.
+</Callout>
+
+## Check yourself
+
+<Question>
+A rotation matrix maps the unit circle onto itself. What are its singular values?
+
+<Answer>
+Both are $1$. The "ellipse" is the circle itself, so nothing is stretched. Most rotations of the plane have no real eigenvectors, but every rotation has perfectly good singular vectors.
+</Answer>
+</Question>
+
+<Question>
+A matrix has singular values $5$ and $0$. What is its rank, and what does it do to the plane?
+
+<Answer>
+Rank 1: one nonzero singular value. It stretches one direction by 5 and flattens the other completely, so the plane is squashed onto a line.
+</Answer>
+</Question>
+
+<Question>
+A $100\times 100$ matrix has singular values $50, 3, 0.01, 0.01, \dots$. Roughly what rank is it in practice?
+
+<Answer>
+About rank 2. The first direction dominates and the second matters a little. Keeping only $\sigma_1\mathbf{u}_1\mathbf{v}_1^\top + \sigma_2\mathbf{u}_2\mathbf{v}_2^\top$ captures almost everything the matrix does.
+</Answer>
+</Question>

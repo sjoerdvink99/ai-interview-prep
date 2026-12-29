@@ -1,0 +1,120 @@
+import { ConstrainedViz } from '../../viz/ConstrainedViz'
+
+export const meta = {
+  title: 'Grammars as interfaces for AI',
+  summary: 'Grammar-constrained decoding: at every step, an incremental parser tells the language model which tokens may come next.',
+  plain: 'A language model writes text one small piece at a time, choosing each piece by how likely it seems, with no built-in guarantee that the result will be valid JSON or a valid chart description. Grammar-constrained decoding puts a parser next to the model. Before each step, the parser works out which pieces could still lead to a valid result, and the model may only choose among those, like a form that greys out the options that no longer make sense.',
+  terms: [
+    ['token (in a language model)', 'One of the small pieces of text, often a word or part of a word, that a language model produces one at a time.'],
+    ['vocabulary', 'The fixed set of all tokens a language model can produce.'],
+    ['decoding', 'The process of producing output from a language model by repeatedly choosing a next token.'],
+    ['logits', 'The raw scores a language model assigns to every possible next token, before they are turned into probabilities.'],
+    ['viable prefix', 'A partial output that can still be completed into a valid one.'],
+    ['masking', 'Setting the probability of forbidden tokens to zero, so they cannot be chosen.'],
+    ['renormalize', 'Rescale the remaining probabilities so that they add up to 1 again.'],
+    ['grammar-constrained decoding', 'Decoding in which a parser allows only the tokens that keep the output a viable prefix of a grammar\'s language.'],
+    ['incremental parser', 'A parser that can be fed its input piece by piece, and after each piece knows what may come next.'],
+    ['tokenizer', 'The component that splits text into a language model\'s tokens, usually learned from data by a method such as byte-pair encoding (BPE).'],
+  ],
+  goals: [
+    'Define a viable prefix and the allowed-next-token set allowed(w)',
+    'Explain how an incremental parser (Earley) computes allowed(w)',
+    'Explain how masking logits guarantees syntactically valid output',
+    'Name the limits: tokenizer mismatch, distortion of the distribution, semantic validity',
+  ],
+  notation: [
+    ['w \\in \\text{Pref}(L)', 'w is a viable prefix', 'Some completion u gives wu ∈ L'],
+    ['\\text{allowed}(w) = \\{ t \\mid wt \\in \\text{Pref}(L) \\}', 'allowed next tokens', 'Tokens that keep the output completable'],
+    ['p(t \\mid w)', 'probability of t given w', 'The model\'s probability for next token t after output w'],
+    ['p\'(t \\mid w) \\propto p(t \\mid w) \\cdot [t \\in \\text{allowed}(w)]', 'masked distribution', 'Zero out illegal tokens, renormalize'],
+    ['[\\, P \\,]', 'Iverson bracket', '1 if the condition P holds, else 0'],
+  ],
+}
+
+This lesson brings the course together on one problem: getting a language model to produce output that is guaranteed to be well-formed.
+
+## How a language model writes
+
+A language model produces text as a sequence of **tokens**: small pieces of text, often a word or part of a word, drawn from a fixed **vocabulary**. It writes one token at a time. At each step it assigns a raw score, called a **logit**, to every token in the vocabulary, and turns those scores into probabilities. We write the probability of token $t$ coming next, given the output $w$ so far, as $p(t \mid w)$, read "the probability of $t$ given $w$". A token is chosen, appended to $w$, and the process repeats. This loop is called **decoding**.
+
+Nothing in that loop knows about "valid JSON" or "a well-formed chart spec". Grammar-constrained decoding ([Geng et al., 2023](https://arxiv.org/abs/2305.13971)) adds that knowledge, using exactly the machinery of this course.
+
+## Viable prefixes
+
+Picture the output halfway through generation. The question that matters is: *can this still be finished correctly?* A string $w$ is a **viable prefix** of a language $L$ if some continuation $u$ completes it into a member of $L$, that is, $wu \in L$.
+
+Constrained decoding keeps the output a viable prefix at every step. Before choosing each token, it computes the set of tokens that keep it viable. In words: "the allowed tokens are those $t$ for which $w$ followed by $t$ can still be completed":
+
+$$
+\text{allowed}(w) = \{\, t \mid wt \text{ is a viable prefix of } L \,\}
+$$
+
+Then it **masks** every other token: it keeps the model's probability for allowed tokens and sets the rest to zero. The square bracket, called an *Iverson bracket*, is 1 when the condition inside holds and 0 otherwise:
+
+$$
+p'(t \mid w) \;\propto\; p(t \mid w) \cdot [\, t \in \text{allowed}(w) \,]
+$$
+
+The symbol $\propto$ means "proportional to". After masking, the surviving probabilities no longer add up to 1, so they are **renormalized**: each is divided by their total. For example, if only `"bar"` and `"line"` are allowed, with model probabilities 0.2 and 0.1, they become $0.2 / 0.3 \approx 0.67$ and $0.1 / 0.3 \approx 0.33$.
+
+Because every step keeps the output viable, the result is **guaranteed to parse**, provided generation is only allowed to stop once the output is a complete member of $L$.
+
+## Computing allowed(w)
+
+This is an **incremental parsing** problem: feed the parser the output one token at a time, and after each token ask what may come next.
+
+An **Earley parser** ([Earley, 1970](https://doi.org/10.1145/362007.362035), lesson 3.6) does this naturally. It keeps track of every rule it could be in the middle of, as items such as $A \to \alpha \cdot t\beta$: "we are using the rule $A \to \alpha t \beta$, and have matched the part $\alpha$ before the dot". The symbol right after the dot is what the item is waiting for. So after reading the prefix, the terminals $t$ that appear right after a dot in the last chart column are exactly $\text{allowed}(w)$, as long as every nonterminal in the grammar can produce at least one string. Each new token adds one column to the chart, so the cost per step is small.
+
+For simpler grammars there are cheaper methods. For LL grammars, the parser's stack already says what must come next, and the FIRST sets of lesson 3.2 for the symbols on it give the same answer. For regular formats, the current state of a DFA (module 1) is enough: the allowed tokens are those with a transition that can still reach an accepting state.
+
+<ConstrainedViz />
+
+Things to try:
+
+- **Unconstrained**: the toy model opens with `Sure!`. After that single step the output is no longer a viable prefix, and no continuation can fix it.
+- **Constrained**: the same scores, but masked. `Sure!` gets probability 0, the model's later preferences for `"pie"` as the mark and `"title"` as a field are redirected to the best *legal* options, and the output ends as a complete, valid spec.
+- Click tokens yourself: only legal ones are clickable. This is a **structure editor**, an editor that only allows well-formed edits, driven by the same grammar.
+
+## What it does not solve
+
+- **Tokenizer mismatch.** Real language-model tokens do not line up with grammar terminals (compare the tokens of lesson 3.1). Tokenizers are learned from data, typically by **byte-pair encoding** (BPE, [Sennrich et al., 2016](https://arxiv.org/abs/1508.07909)), which repeatedly merges the most frequent adjacent pairs of characters into new tokens. So a single model token may cover parts of several terminals, such as `":"` followed by a space and a quote, or only half of one. Practical systems must work out, for each parser state, which vocabulary tokens are consistent with it. [Outlines](https://arxiv.org/abs/2307.09702) computes this ahead of time, [XGrammar](https://arxiv.org/abs/2411.15100) does so for most tokens, and llama.cpp's [GBNF grammars](https://github.com/ggml-org/llama.cpp/blob/master/grammars/README.md) and [Guidance](https://github.com/guidance-ai/guidance) do it during decoding. That is harder than it looks, and a poor alignment can lower task accuracy ([Beurer-Kellner et al., 2024](https://arxiv.org/abs/2403.06988)).
+- **Distortion.** Masking and renormalizing at each step is *not* the same as sampling from the model's own distribution restricted to valid outputs ([Park et al., 2024](https://arxiv.org/abs/2405.21047)). The mask only looks one step ahead, so the model can be steered into a valid but unlikely corner, one forced token at a time.
+- **Syntax is not meaning.** A valid chart spec can still plot the wrong fields. Types (lesson 4.4) and other semantic checks are the next layers.
+
+<Callout type="lens">
+Here the threads of the course come together into one design pattern for human–AI systems. **The grammar is the interface contract.** It is written once, it is readable (as EBNF or a railroad diagram), it is enforced during generation rather than checked afterwards, and its level in the Chomsky hierarchy (lesson 2.8) determines what can be checked about it. Designing that grammar, deciding its alphabet, its nonterminals, its level in the hierarchy and its abstraction mechanisms, is designing the representation people and models share, and with it the space of intents the system can express.
+</Callout>
+
+## Check yourself
+
+<Question>
+After `{ "mark" :`, is `"pie"` an allowed next token in the figure's grammar?
+
+<Answer>
+No. The grammar's `Mark` rule allows only `"bar"`, `"line"` and `"point"`, so `{ "mark" : "pie"` is not a viable prefix and `"pie"` is masked.
+</Answer>
+</Question>
+
+<Question>
+Is $\{\}$ a viable prefix of the chart-spec language? Is `{ "mark"`?
+
+<Answer>
+`{ }` is not: every spec must have `"mark"` immediately after `{`, so no continuation can help. `{ "mark"` is viable, since it can be completed with `: "bar" , …`.
+</Answer>
+</Question>
+
+<Question>
+After `{ "mark" :`, suppose the model gives `"bar"` 0.1, `"pie"` 0.6, `"line"` 0.2 and `"point"` 0.1, and nothing else. What is the masked, renormalized distribution?
+
+<Answer>
+`"pie"` is masked to 0. The allowed tokens total $0.1 + 0.2 + 0.1 = 0.4$, so after renormalizing: `"bar"` 0.25, `"line"` 0.5, `"point"` 0.25. The model's strong wish for a pie chart becomes a preference for a line chart, which no one asked for: a small example of distortion.
+</Answer>
+</Question>
+
+<Question>
+[JSON Schema](https://json-schema.org/specification) is a common way to constrain LLM output. Where does it sit in the Chomsky hierarchy, and how would you enforce it during decoding?
+
+<Answer>
+A schema without recursive references fixes a maximum nesting depth, provided it leaves no place for arbitrary JSON. By default objects may hold extra properties with any value, so set `additionalProperties` to `false`. Then the set of valid documents is, for the usual type and structure rules, a regular language, although its automaton may be large. A recursive schema (a tree node whose children are tree nodes, say) allows unbounded nesting and needs a context-free grammar, with a stack-based parser. Tools compile the schema to such a grammar or automaton and then apply the allowed-token mask exactly as above.
+</Answer>
+</Question>
